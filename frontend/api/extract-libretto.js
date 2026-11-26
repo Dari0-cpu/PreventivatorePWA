@@ -7,6 +7,13 @@ export const config = {
   },
 };
 
+const DEFAULT_MODEL_CHAIN = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
+];
+
 const SYSTEM_PROMPT = `Sei un tecnico termotecnico esperto in libretti di impianto di climatizzazione (Regione Lazio R.R. 30/2020 - D.M. 10/02/2014).
 Analizza TUTTE le foto di targhette tecniche ricevute. Ogni foto può raffigurare:
 - Unità esterna / Pompa di calore / Climatizzatore / Gruppo frigo (type: "macchina_frigo") -> Scheda 4.4
@@ -63,6 +70,41 @@ Restituisci ESCLUSIVAMENTE un JSON valido con questa struttura esatta:
   "avvisi": []
 }`;
 
+function isFallbackError(status, message) {
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+  return /high demand|overload|unavailable|try again|rate limit|resource exhausted|no longer available/i.test(
+    String(message || ''),
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGeminiModel({ model, apiKey, parts }) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        thinkingConfig: {
+          thinkingLevel: 'low',
+        },
+      },
+    }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, payload };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -103,35 +145,47 @@ export default async function handler(req, res) {
       });
     });
 
-    const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const envModel = (process.env.GEMINI_MODEL || '').trim();
+    const modelsToTry = envModel
+      ? [envModel, ...DEFAULT_MODEL_CHAIN.filter((m) => m !== envModel)]
+      : DEFAULT_MODEL_CHAIN;
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          thinkingConfig: {
-            thinkingLevel: 'low',
-          },
-        },
-      }),
-    });
+    let successfulPayload = null;
+    let usedModel = '';
+    let lastStatus = 503;
+    let lastErrorMessage = 'Tutti i modelli Gemini sono temporaneamente sovraccarichi.';
 
-    const payload = await response.json();
+    for (let i = 0; i < modelsToTry.length; i += 1) {
+      const model = modelsToTry[i];
+      const { ok, status, payload } = await callGeminiModel({ model, apiKey, parts });
 
-    if (!response.ok) {
-      const msg = payload?.error?.message || `Errore Gemini HTTP ${response.status}`;
-      return res.status(response.status).json({ error: msg });
+      if (ok) {
+        successfulPayload = payload;
+        usedModel = model;
+        break;
+      }
+
+      const msg = payload?.error?.message || `Errore Gemini HTTP ${status}`;
+      lastStatus = status;
+      lastErrorMessage = `[${model}] ${msg}`;
+
+      if (!isFallbackError(status, msg)) {
+        return res.status(status).json({ error: lastErrorMessage });
+      }
+
+      if (i < modelsToTry.length - 1) {
+        await sleep(350);
+      }
+    }
+
+    if (!successfulPayload) {
+      return res.status(lastStatus).json({
+        error: `${lastErrorMessage} — Riprova tra qualche secondo.`,
+      });
     }
 
     const rawText =
-      payload?.candidates?.[0]?.content?.parts
+      successfulPayload?.candidates?.[0]?.content?.parts
         ?.filter((p) => !p.thought && typeof p.text === 'string')
         .map((p) => p.text)
         .join('')
@@ -146,6 +200,7 @@ export default async function handler(req, res) {
     const parsed = JSON.parse(cleanedJson);
 
     return res.status(200).json({
+      model_used: usedModel,
       macchine_frigo: Array.isArray(parsed.macchine_frigo) ? parsed.macchine_frigo : [],
       unita_interne: Array.isArray(parsed.unita_interne) ? parsed.unita_interne : [],
       caldaie: Array.isArray(parsed.caldaie) ? parsed.caldaie : [],
