@@ -832,3 +832,151 @@ body {
     break-before: page;
   }
 }
+
+/* ==========================================================================
+   LIBRETTO IMPIANTO CLIMATIZZAZIONE LAZIO — COPERTINA & SCHEDE A4
+   ========================================================================== */
+.lib-cover-page {
+  border: 2px solid #14532d;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f4f9f5 0%, #ffffff 30%, #ffffff 100%);
+}
+
+.lib-cover-ribbon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 12px;
+  background: #14532d;
+  color: #ffffff;
+  font-size: 7.8pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: 3px;
+}
+
+.lib-cover-hero {
+  text-align: center;
+  padding: 26px 14px 20px;
+}
+
+.lib-cover-logo {
+  max-height: 92px;
+  max-width: 240px;
+  object-fit: contain;
+  margin: 0 auto 16px;
+}
+
+.lib-cover-eyebrow {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #14532d;
+  margin-bottom: 6px;
+}
+
+.lib-cover-main-title {
+  font-size: 20pt;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.lib-cover-divider {
+  width: 68px;
+  height: 3px;
+  background: #14532d;
+  margin: 14px auto;
+  border-radius: 2px;
+}
+
+.lib-cover-credit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 9pt;
+  color: #475569;
+}
+
+.lib-cover-credit strong {
+  font-size: 13pt;
+  color: #14532d;
+  letter-spacing: 0.02em;
+}
+
+.lib-cover-summary-card {
+  margin-top: 10px;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #14532d;
+  border-radius: 4px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+
+.lib-cover-summary-title {
+  font-size: 8pt;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #14532d;
+  margin-bottom: 10px;
+}
+
+.lib-cover-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.lib-k {
+  display: block;
+  font-size: 7.4pt;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.lib-v {
+  display: block;
+  font-size: 9.2pt;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 1px;
+}
+
+.lib-cover-note {
+  margin-top: 14px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 4px;
+  font-size: 8pt;
+  color: #475569;
+  text-align: center;
+}
+
+.lib-cover-footer-card {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1.5px solid #0f172a;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 8.2pt;
+  color: #334155;
+}
+
+.lib-machine-card {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.lib-machine-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  background: #14532d;
+  color: #ffffff;
+  font-size: 8.4pt;
+}

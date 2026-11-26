@@ -47,6 +47,17 @@ import {
 import { todayIso, formatDate, formatCurrency } from '../lib/format';
 import { computeQuoteTotals } from '../lib/totals';
 
+
+import { LibrettoView } from '../libretto/LibrettoView';
+import { LibrettoPrintPreview } from '../libretto/LibrettoPrintPreview';
+import {
+  createEmptyLibretto,
+  computeNextLibrettoNumber,
+  getSavedLibretti,
+  saveLibrettoToArchive,
+  deleteLibrettoFromArchive,
+} from '../libretto/librettoModel';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -62,6 +73,13 @@ const IconArchive = () => (
     <polyline points="21 8 21 21 3 21 3 8" />
     <rect x="1" y="3" width="22" height="5" />
     <line x1="10" y1="12" x2="14" y2="12" />
+  </svg>
+);
+
+const IconBook = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
   </svg>
 );
 
@@ -170,6 +188,9 @@ export default function QuoteBuilder() {
   const [dicos, setDicos] = useState([]);
   const [activeDico, setActiveDico] = useState(() => createEmptyDico('1'));
 
+  const [libretti, setLibretti] = useState([]);
+  const [activeLibretto, setActiveLibretto] = useState(() => createEmptyLibretto('1'));
+
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -197,6 +218,15 @@ export default function QuoteBuilder() {
         prev.client?.name || prev.impianto_descrizione
           ? prev
           : createEmptyDico(computeNextDicoNumber(list)),
+      );
+    });
+
+    getSavedLibretti().then((list) => {
+      setLibretti(list);
+      setActiveLibretto((prev) =>
+        prev.committente_nome || (prev.macchine_frigo?.length || 0) > 0
+          ? prev
+          : createEmptyLibretto(computeNextLibrettoNumber(list)),
       );
     });
 
@@ -499,6 +529,38 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo Libretto Impianto (Regione Lazio) --- */
+  const handleSaveLibretto = async (libData) => {
+    const updatedList = await saveLibrettoToArchive(libData);
+    setLibretti(updatedList);
+  };
+
+  const handleDeleteLibretto = async (libId) => {
+    if (!window.confirm('Eliminare definitivamente questo Libretto Impianto?')) return;
+    const updatedList = await deleteLibrettoFromArchive(libId);
+    setLibretti(updatedList);
+    if (activeLibretto.id === libId) {
+      setActiveLibretto(
+        updatedList[0] || createEmptyLibretto(computeNextLibrettoNumber(updatedList)),
+      );
+    }
+  };
+
+  const handleNewLibretto = () => {
+    setActiveLibretto(createEmptyLibretto(computeNextLibrettoNumber(libretti)));
+  };
+
+  const handlePrintLibretto = () => {
+    const previousTitle = document.title;
+    const num = (activeLibretto.libretto_number || 'bozza').trim();
+    const client = (activeLibretto.committente_nome || 'Impianto').trim().replace(/\s+/g, '_');
+    document.title = `Libretto_Impianto_Lazio_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -529,6 +591,14 @@ export default function QuoteBuilder() {
         ? `DiCo 37/08 N° ${activeDico.dico_number}`
         : 'Dichiarazione di Conformità',
       sub: activeDico.client?.name?.trim() || 'Allegato I, Disegno CAD, Materiali e Foto',
+    },
+    libretto: {
+      title: activeLibretto.libretto_number
+        ? `Libretto Impianto N° ${activeLibretto.libretto_number}`
+        : 'Libretto Impianto (Lazio)',
+      sub:
+        activeLibretto.committente_nome?.trim() ||
+        'Regione Lazio R.R. 30/2020 · Compilazione AI da targhette',
     },
   }[activeView];
 
@@ -613,6 +683,16 @@ export default function QuoteBuilder() {
               <IconShield />
               <span>DiCo 37/08</span>
               <span className="nav-badge">{dicos.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'libretto' ? 'is-active' : ''}`}
+              onClick={() => switchView('libretto')}
+            >
+              <IconBook/>
+              <span>Libretto Impianto</span>
+              <span className="nav-badge">{libretti.length}</span>
             </button>
           </nav>
 
@@ -715,20 +795,6 @@ export default function QuoteBuilder() {
                 </button>
               ) : null}
 
-              {activeView === 'dico' ? (
-              <DicoView
-                dicos={dicos}
-                activeDico={activeDico}
-                onChangeDico={setActiveDico}
-                onSelectDico={setActiveDico}
-                onNewDico={handleNewDico}
-                onSaveDico={handleSaveDico}
-                onDeleteDico={handleDeleteDico}
-                onPrintDico={handlePrintDico}
-                clients={clients}
-                issuer={quote.issuer}
-              />
-            ) : null}
             </div>
           </header>
 
@@ -933,6 +999,36 @@ export default function QuoteBuilder() {
                 jumpTodayTrigger={jumpTodayTrigger}
               />
             ) : null}
+
+            {activeView === 'dico'
+              ? React.createElement(DicoView, {
+                  dicos,
+                  activeDico,
+                  onChangeDico: setActiveDico,
+                  onSelectDico: setActiveDico,
+                  onNewDico: handleNewDico,
+                  onSaveDico: handleSaveDico,
+                  onDeleteDico: handleDeleteDico,
+                  onPrintDico: handlePrintDico,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'libretto'
+              ? React.createElement(LibrettoView, {
+                  libretti,
+                  activeLibretto,
+                  onChangeLibretto: setActiveLibretto,
+                  onSelectLibretto: setActiveLibretto,
+                  onNewLibretto: handleNewLibretto,
+                  onSaveLibretto: handleSaveLibretto,
+                  onDeleteLibretto: handleDeleteLibretto,
+                  onPrintLibretto: handlePrintLibretto,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
           </main>
 
           {activeView === 'editor' ? (
@@ -967,11 +1063,17 @@ export default function QuoteBuilder() {
 
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}
       <div className="print-area">
-        {activeView === 'dico' ? (
-          <DicoPrintPreview dico={activeDico} issuer={quote.issuer} />
-        ) : (
-          <QuotePreview quote={quote} />
-        )}
+        {activeView === 'dico'
+          ? React.createElement(DicoPrintPreview, {
+              dico: activeDico,
+              issuer: quote.issuer,
+            })
+          : activeView === 'libretto'
+            ? React.createElement(LibrettoPrintPreview, {
+                libretto: activeLibretto,
+                issuer: quote.issuer,
+              })
+            : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );
