@@ -104,18 +104,21 @@ export default async function handler(req, res) {
     });
 
     const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-      apiKey,
-    )}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
         generationConfig: {
-          temperature: 0.1,
           responseMimeType: 'application/json',
+          thinkingConfig: {
+            thinkingLevel: 'low',
+          },
         },
       }),
     });
@@ -129,7 +132,8 @@ export default async function handler(req, res) {
 
     const rawText =
       payload?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || '')
+        ?.filter((p) => !p.thought && typeof p.text === 'string')
+        .map((p) => p.text)
         .join('')
         .trim() || '{}';
 
