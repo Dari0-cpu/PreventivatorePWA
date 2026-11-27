@@ -18,7 +18,7 @@ import {
 import { LibrettoPrintPreview } from './LibrettoPrintPreview';
 import { clientLabel, clientSubLabel } from '../quote/quoteModel';
 import { formatDate } from '../lib/format';
-import getLastLibrettoSyncError from '../libretto/getLastLibrettoSyncError';
+
 
 
 const TABS = [
