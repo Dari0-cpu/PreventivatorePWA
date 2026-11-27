@@ -18,6 +18,8 @@ import {
 import { LibrettoPrintPreview } from './LibrettoPrintPreview';
 import { clientLabel, clientSubLabel } from '../quote/quoteModel';
 import { formatDate } from '../lib/format';
+import getLastLibrettoSyncError from '../libretto/getLastLibrettoSyncError';
+
 
 const TABS = [
   { id: 'ident', label: '1. Dati & Responsabile' },
@@ -168,12 +170,13 @@ export function LibrettoView({
     updateField('responsabile', { ...DEFAULT_RESPONSABILE });
   };
 
-  const handleSave = async () => {
-    setSaveNotice('Salvataggio…');
-    await onSaveLibretto(activeLibretto);
-    setSaveNotice('Libretto salvato');
-    window.setTimeout(() => setSaveNotice(''), 2200);
-  };
+const handleSave = async () => {
+  setSaveNotice('Salvataggio…');
+  await onSaveLibretto(activeLibretto);
+  const syncErr = getLastLibrettoSyncError();
+  setSaveNotice(syncErr ? `Salvato in locale (cloud: ${syncErr})` : 'Libretto salvato');
+  window.setTimeout(() => setSaveNotice(''), 3500);
+};
 
   const handleSelectNameplatePhotos = async (event) => {
     const files = Array.from(event.target.files || []);

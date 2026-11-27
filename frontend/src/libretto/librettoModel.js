@@ -333,6 +333,12 @@ export function mergeExtractedIntoLibretto(libretto, extracted) {
 }
 
 /* ---------------- Archivio Supabase + fallback localStorage ---------------- */
+let lastSyncError = '';
+
+export function getLastLibrettoSyncError() {
+  return lastSyncError;
+}
+
 function readLocalLibretti() {
   try {
     const raw = window.localStorage.getItem(LIBRETTO_STORAGE_KEY);
@@ -364,6 +370,9 @@ export function computeNextLibrettoNumber(list = []) {
 }
 
 export async function getSavedLibretti() {
+  const localList = readLocalLibretti();
+  const localOnly = localList.filter((item) => item?._localOnly);
+
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -372,25 +381,42 @@ export async function getSavedLibretti() {
         .order('updated_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        const list = data
+        const remoteList = data
           .filter((row) => row && row.data)
           .map((row) => ({
             ...row.data,
+            _localOnly: false,
             created_at: row.created_at || row.data.created_at,
             updated_at: row.updated_at || row.data.updated_at,
           }));
-        writeLocalLibretti(list);
-        return list;
+
+        const remoteIds = new Set(remoteList.map((item) => item.id));
+        const merged = [
+          ...localOnly.filter((item) => !remoteIds.has(item.id)),
+          ...remoteList,
+        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+
+        writeLocalLibretti(merged);
+        return merged;
+      }
+
+      if (error) {
+        lastSyncError = error.message || 'Errore lettura Supabase';
+        console.error('Errore lettura libretti Supabase:', error);
       }
     } catch (err) {
+      lastSyncError = err?.message || 'Errore connessione Supabase';
       console.error('Errore lettura libretti Supabase:', err);
     }
   }
-  return readLocalLibretti();
+
+  return localList;
 }
 
 export async function saveLibrettoToArchive(libretto) {
   const now = new Date().toISOString();
+  lastSyncError = '';
+
   const entry = {
     ...libretto,
     id: libretto.id || makeId('lib'),
@@ -398,44 +424,82 @@ export async function saveLibrettoToArchive(libretto) {
     updated_at: now,
   };
 
-  const currentLocal = readLocalLibretti();
-  const idx = currentLocal.findIndex((item) => item.id === entry.id);
-  if (idx >= 0) currentLocal[idx] = entry;
-  else currentLocal.unshift(entry);
-  writeLocalLibretti(currentLocal);
+  let cloudOk = false;
 
   if (supabase) {
-    const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune].filter(Boolean).join(', ');
-    const { error } = await supabase.from('libretti_impianto').upsert(
-      {
-        id: entry.id,
-        libretto_number: String(entry.libretto_number || '').trim(),
-        codice_catasto: String(entry.codice_catasto || '').trim(),
-        libretto_date: String(entry.date || ''),
-        client_name: String(entry.committente_nome || entry.responsabile?.ragione_sociale || '').trim(),
-        location: loc,
-        data: entry,
-        created_at: entry.created_at,
-        updated_at: entry.updated_at,
-      },
-      { onConflict: 'id' },
-    );
-    if (error) {
-      console.error('Errore salvataggio libretto Supabase:', error);
+    try {
+      const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune]
+        .filter(Boolean)
+        .join(', ');
+      const { _localOnly, ...cleanEntry } = entry;
+
+      const { error } = await supabase.from('libretti_impianto').upsert(
+        {
+          id: cleanEntry.id,
+          libretto_number: String(cleanEntry.libretto_number || '').trim(),
+          codice_catasto: String(cleanEntry.codice_catasto || '').trim(),
+          libretto_date: String(cleanEntry.date || ''),
+          client_name: String(
+            cleanEntry.committente_nome || cleanEntry.responsabile?.ragione_sociale || '',
+          ).trim(),
+          location: loc,
+          data: cleanEntry,
+          created_at: cleanEntry.created_at,
+          updated_at: cleanEntry.updated_at,
+        },
+        { onConflict: 'id' },
+      );
+
+      if (error) {
+        lastSyncError = error.message || 'Salvataggio cloud bloccato';
+        console.error('Errore salvataggio libretto Supabase:', error);
+      } else {
+        cloudOk = true;
+      }
+    } catch (err) {
+      lastSyncError = err?.message || 'Errore connessione Supabase';
+      console.error('Errore salvataggio libretto Supabase:', err);
     }
   }
 
-  return await getSavedLibretti();
+  const localEntry = { ...entry, _localOnly: !cloudOk };
+  const currentLocal = readLocalLibretti();
+  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
+  if (idx >= 0) currentLocal[idx] = localEntry;
+  else currentLocal.unshift(localEntry);
+
+  const sortedLocal = [...currentLocal].sort((a, b) =>
+    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
+  );
+  writeLocalLibretti(sortedLocal);
+
+  if (cloudOk) {
+    return await getSavedLibretti();
+  }
+
+  return sortedLocal;
 }
 
 export async function deleteLibrettoFromArchive(librettoId) {
-  if (supabase) {
-    const { error } = await supabase.from('libretti_impianto').delete().eq('id', librettoId);
-    if (error) {
-      console.error('Errore eliminazione libretto Supabase:', error);
-    }
-  }
+  lastSyncError = '';
   const nextLocal = readLocalLibretti().filter((item) => item.id !== librettoId);
   writeLocalLibretti(nextLocal);
-  return await getSavedLibretti();
+
+  if (supabase) {
+    try {
+      const { error } = await supabase.from('libretti_impianto').delete().eq('id', librettoId);
+      if (error) {
+        lastSyncError = error.message || 'Errore eliminazione Supabase';
+        console.error('Errore eliminazione libretto Supabase:', error);
+        return nextLocal;
+      }
+      return await getSavedLibretti();
+    } catch (err) {
+      lastSyncError = err?.message || 'Errore connessione Supabase';
+      console.error('Errore eliminazione libretto Supabase:', err);
+      return nextLocal;
+    }
+  }
+
+  return nextLocal;
 }
