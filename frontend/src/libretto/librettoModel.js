@@ -43,6 +43,16 @@ export const DESTINAZIONI_USO_LAZIO = [
   'E.8 Edifici adibiti ad attività industriali ed artigianali',
 ];
 
+export const TIPOLOGIE_UNITA_INTERNA = [
+  'Split a parete',
+  'Canalizzato',
+  'Cassetta a soffitto',
+  'Console / Pavimento',
+  'Soffitto / Pavimento',
+  'Ventilconvettore (Fancoil)',
+  'Unità interna VRF / VRV',
+];
+
 export const GWP_MAP = {
   R32: 675,
   R410A: 2088,

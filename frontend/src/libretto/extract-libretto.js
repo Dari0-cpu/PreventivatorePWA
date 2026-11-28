@@ -15,6 +15,11 @@ Analizza TUTTE le foto di targhette tecniche ricevute. Ogni foto può raffigurar
 
 Estrai i dati tecnici con la massima precisione. Se un dato non è leggibile o assente, lascia stringa vuota "".
 Se la potenza è espressa in BTU/h, convertila in kW (1 kW = 3412 BTU/h) arrotondando a 2 decimali.
+
+Per il campo "tipologia" in "unita_interne", usa se possibile uno di questi valori esatti:
+"Split a parete", "Canalizzato", "Cassetta a soffitto", "Console / Pavimento", "Soffitto / Pavimento", "Ventilconvettore (Fancoil)".
+Se dalla targhetta non risulta chiaramente che è canalizzato, cassetta o fancoil, imposta "Split a parete" (non inventare diciture miste come "Canalizzato / Unità interna").
+
 Restituisci ESCLUSIVAMENTE un JSON valido con questa struttura esatta:
 {
   "macchine_frigo": [

@@ -6,6 +6,7 @@ import {
   PHOTO_BATCH_SIZE,
   QUALIFICHE_RESPONSABILE,
   TIPOLOGIE_INTERVENTO_LIBRETTO,
+  TIPOLOGIE_UNITA_INTERNA,
   analyzePhotoBatchWithGemini,
   compressNameplateImage,
   computeLibrettoTotals,
@@ -13,6 +14,7 @@ import {
   createEmptyControllo,
   createEmptyMacchinaFrigo,
   createEmptyUnitaInterna,
+  getLastLibrettoSyncError,
   mergeExtractedIntoLibretto,
 } from './librettoModel';
 import { LibrettoPrintPreview } from './LibrettoPrintPreview';
@@ -74,6 +76,47 @@ function renderTextAreaField({ id, label, value, onChange, rows = 2, placeholder
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
+    </div>
+  );
+}
+
+function TipologiaComboField({ id, label = 'Tipologia', value, onChange, options }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="field suggest-wrap">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        autoComplete="off"
+        value={value ?? ''}
+        placeholder="Scegli o scrivi tipologia…"
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 130)}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {open ? (
+        <div className="suggest" role="listbox">
+          {options.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              className="suggest-item"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onChange(opt);
+                setOpen(false);
+              }}
+            >
+              {opt}
+              {opt === value ? <small>Attuale</small> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1140,9 +1183,27 @@ const handleSave = async () => {
               <div className="small muted">Nessuna unità interna separata.</div>
             ) : (
               <div className="stack-sm">
-                {activeLibretto.unita_interne.map((u) => (
+                {activeLibretto.unita_interne.map((u, idx) => (
                   <div key={u.id} className="section-card">
+                    <div className="row-between" style={{ marginBottom: 10 }}>
+                      <span className="step-num">{u.sigla || `UI ${idx + 1}`}</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm btn-danger"
+                        onClick={() => removeListItem('unita_interne', u.id)}
+                      >
+                        Rimuovi UI
+                      </button>
+                    </div>
+
                     <div className="grid-3">
+                      <TipologiaComboField
+                        id={`ui-tip-${u.id}`}
+                        label="Tipologia (scegli o scrivi)"
+                        value={u.tipologia}
+                        options={TIPOLOGIE_UNITA_INTERNA}
+                        onChange={(v) => updateListItem('unita_interne', u.id, 'tipologia', v)}
+                      />
                       {renderInputField({
                         id: `ui-loc-${u.id}`,
                         label: 'Locale (es. Soggiorno)',
@@ -1171,18 +1232,14 @@ const handleSave = async () => {
                         id: `ui-pf-${u.id}`,
                         label: 'Pot. Frigo (kW)',
                         value: u.potenza_frigo_kw,
-                        onChange: (v) =>
-                          updateListItem('unita_interne', u.id, 'potenza_frigo_kw', v),
+                        onChange: (v) => updateListItem('unita_interne', u.id, 'potenza_frigo_kw', v),
                       })}
-                      <div className="field" style={{ justifyContent: 'flex-end' }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm btn-danger"
-                          onClick={() => removeListItem('unita_interne', u.id)}
-                        >
-                          Rimuovi UI
-                        </button>
-                      </div>
+                      {renderInputField({
+                        id: `ui-pt-${u.id}`,
+                        label: 'Pot. Termica (kW)',
+                        value: u.potenza_termica_kw,
+                        onChange: (v) => updateListItem('unita_interne', u.id, 'potenza_termica_kw', v),
+                      })}
                     </div>
                   </div>
                 ))}
