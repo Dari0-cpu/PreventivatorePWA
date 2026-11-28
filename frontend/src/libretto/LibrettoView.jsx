@@ -492,6 +492,25 @@ const handleSave = async () => {
             >
               Stampa / PDF Libretto
             </button>
+          </div>
+        </div>
+
+        {/* GENERAZIONE RAPIDA DOCUMENTI DAL LIBRETTO */}
+        {onConvertToDico || onCreateRcee || onCreateContratto ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border, #e2e8f0)',
+            }}
+          >
+            <span className="small muted" style={{ fontWeight: 600 }}>
+              Genera da questo Libretto:
+            </span>
             {onConvertToDico ? (
               <button
                 type="button"
@@ -504,7 +523,6 @@ const handleSave = async () => {
                 Trasforma in Di.Co. →
               </button>
             ) : null}
-
             {onCreateRcee ? (
               <button
                 type="button"
@@ -517,7 +535,6 @@ const handleSave = async () => {
                 Crea RCEE Tipo 2 →
               </button>
             ) : null}
-
             {onCreateContratto ? (
               <button
                 type="button"
@@ -531,6 +548,7 @@ const handleSave = async () => {
               </button>
             ) : null}
           </div>
+        ) : null}
         </div>
 
         {/* DRAWER ARCHIVIO */}
