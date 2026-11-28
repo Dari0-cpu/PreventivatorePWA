@@ -4,8 +4,12 @@ import {
   TERZO_RESPONSABILE_CRIMA,
   createEmptyResponsabile,
   DESTINAZIONI_USO_LAZIO,
+  FLUIDI_UTENZE_PDC,
+  GWP_MAP,
   PHOTO_BATCH_SIZE,
   QUALIFICHE_RESPONSABILE,
+  SORGENTI_ESTERNE_PDC,
+  TIPOLOGIE_CICLO_PDC,
   TIPOLOGIE_INTERVENTO_LIBRETTO,
   TIPOLOGIE_UNITA_INTERNA,
   analyzePhotoBatchWithGemini,
@@ -81,7 +85,14 @@ function renderTextAreaField({ id, label, value, onChange, rows = 2, placeholder
   );
 }
 
-function TipologiaComboField({ id, label = 'Tipologia', value, onChange, options }) {
+function TipologiaComboField({
+  id,
+  label = 'Tipologia',
+  value,
+  onChange,
+  options,
+  placeholder = 'Scegli o scrivi…',
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -94,7 +105,7 @@ function TipologiaComboField({ id, label = 'Tipologia', value, onChange, options
         className="input"
         autoComplete="off"
         value={value ?? ''}
-        placeholder="Scegli o scrivi tipologia…"
+        placeholder={placeholder}
         onFocus={() => setOpen(true)}
         onBlur={() => window.setTimeout(() => setOpen(false), 130)}
         onChange={(e) => onChange(e.target.value)}
@@ -121,7 +132,6 @@ function TipologiaComboField({ id, label = 'Tipologia', value, onChange, options
     </div>
   );
 }
-
 export function LibrettoView({
   libretti,
   activeLibretto,
@@ -145,6 +155,12 @@ export function LibrettoView({
   const [aiProgress, setAiProgress] = useState('');
   const [aiError, setAiError] = useState('');
   const [aiSummary, setAiSummary] = useState('');
+
+  const [expandedMachines, setExpandedMachines] = useState({});
+
+  const toggleMachineAdvanced = (id) => {
+    setExpandedMachines((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const fileInputRef = useRef(null);
   const totals = useMemo(() => computeLibrettoTotals(activeLibretto), [activeLibretto]);
@@ -376,6 +392,23 @@ const handleSave = async () => {
       setIsAnalyzing(false);
       setAiProgress('');
     }
+  };
+
+  const updateMacchinaGas = (id, gasValue) => {
+    const gasKey = String(gasValue || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const mappedGwp = GWP_MAP[gasKey];
+    updateField(
+      'macchine_frigo',
+      (activeLibretto.macchine_frigo || []).map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              fluido_frigorigeno: gasValue,
+              ...(mappedGwp ? { gwp: String(mappedGwp) } : {}),
+            }
+          : row,
+      ),
+    );
   };
 
   const updateListItem = (listKey, id, field, value) => {

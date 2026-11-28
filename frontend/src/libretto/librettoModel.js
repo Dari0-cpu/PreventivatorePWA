@@ -73,6 +73,26 @@ export const TIPOLOGIE_UNITA_INTERNA = [
   'Unità interna VRF / VRV',
 ];
 
+export const TIPOLOGIE_CICLO_PDC = [
+  'Compressione di vapore a motore elettrico',
+  'Compressione di vapore a motore endotermico',
+  'Ad assorbimento a fiamma diretta',
+  'Ad assorbimento a recupero di calore',
+];
+
+export const SORGENTI_ESTERNE_PDC = [
+  'Aria',
+  'Acqua di falda',
+  'Acqua superficiale',
+  'Terreno (geotermica)',
+];
+
+export const FLUIDI_UTENZE_PDC = [
+  'Aria',
+  'Acqua',
+  'Espansione diretta (Refrigerante)',
+];
+
 export const GWP_MAP = {
   R32: 675,
   R410A: 2088,

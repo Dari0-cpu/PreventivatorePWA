@@ -66,8 +66,73 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
     </div>
   );
 
+  const escapeCss = (str) =>
+    String(str || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"');
+
+  const printDate = escapeCss(
+    formatDate(libretto.date) || new Date().toLocaleDateString('it-IT'),
+  );
+  const printTitle = escapeCss(
+    `Libretto Impianto N° ${libretto.libretto_number || '—'}${
+      libretto.committente_nome ? ` — ${libretto.committente_nome}` : ''
+    }`,
+  );
+
   return (
     <div className="dico-doc lib-doc" id="documento-libretto">
+      <style>{`
+        @page {
+          size: A4 portrait;
+          margin: 12mm 10mm;
+
+          @top-left {
+            content: "${printDate}";
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 8pt;
+            color: #475569;
+            vertical-align: bottom;
+            padding-bottom: 3mm;
+          }
+
+          @top-center {
+            content: "${printTitle}";
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 8pt;
+            color: #475569;
+            vertical-align: bottom;
+            padding-bottom: 3mm;
+          }
+
+          @bottom-right {
+            content: counter(page) "/" counter(pages);
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 8pt;
+            color: #475569;
+            vertical-align: top;
+            padding-top: 3mm;
+          }
+        }
+        ${
+          opts.include_cover
+            ? `
+        @page :first {
+          margin: 0;
+          @top-left { content: none; }
+          @top-center { content: none; }
+          @bottom-right { content: none; }
+        }
+        @media print {
+          .lib-cover-page {
+            box-sizing: border-box;
+            padding: 12mm 10mm !important;
+          }
+        }
+        `
+            : ''
+        }
+      `}</style>
       {/* ==================== COPERTINA BRANDIZZATA CRI.MA. ==================== */}
       {opts.include_cover ? (
         <section className="dico-page lib-cover-page">
@@ -367,12 +432,14 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
                 m.fluido_frigorigeno,
                 m.gwp,
               );
-              const assorbita = [
-                m.potenza_assorbita_frigo_kw ? `${m.potenza_assorbita_frigo_kw} kW` : '',
-                m.potenza_assorbita_risc_kw ? `${m.potenza_assorbita_risc_kw} kW` : '',
-              ]
-                .filter(Boolean)
-                .join(' / ');
+              const hasAssFrigo = Boolean(String(m.potenza_assorbita_frigo_kw || '').trim());
+              const hasAssRisc = Boolean(String(m.potenza_assorbita_risc_kw || '').trim());
+              const assorbita =
+                hasAssFrigo || hasAssRisc
+                  ? `${hasAssFrigo ? `${m.potenza_assorbita_frigo_kw} kW` : '—'} / ${
+                      hasAssRisc ? `${m.potenza_assorbita_risc_kw} kW` : '—'
+                    }`
+                  : '—';
 
               return (
                 <div key={m.id} className="lib-machine-card">
