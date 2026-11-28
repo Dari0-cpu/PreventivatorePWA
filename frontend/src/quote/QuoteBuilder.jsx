@@ -81,6 +81,18 @@ import {
   deleteContrattoFromArchive,
 } from '../contratti/contrattoModel';
 
+
+import { Rcee1View } from '../rcee1/Rcee1View';
+import { Rcee1PrintPreview } from '../rcee1/Rcee1PrintPreview';
+import {
+  createEmptyRcee1,
+  createRcee1FromLibretto,
+  computeNextRcee1Number,
+  getSavedRcee1s,
+  saveRcee1ToArchive,
+  deleteRcee1FromArchive,
+} from '../rcee1/rcee1Model';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -183,6 +195,12 @@ const IconClipboard = () => (
   </svg>
 );
 
+const IconFlame = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  </svg>
+);
+
 const IconContract = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -230,6 +248,9 @@ export default function QuoteBuilder() {
   const [libretti, setLibretti] = useState([]);
   const [activeLibretto, setActiveLibretto] = useState(() => createEmptyLibretto('1'));
 
+  const [rcee1s, setRcee1s] = useState([]);
+  const [activeRcee1, setActiveRcee1] = useState(() => createEmptyRcee1('1'));
+
   const [rcees, setRcees] = useState([]);
   const [activeRcee, setActiveRcee] = useState(() => createEmptyRcee('1'));
 
@@ -272,6 +293,15 @@ export default function QuoteBuilder() {
         prev.committente_nome || (prev.macchine_frigo?.length || 0) > 0
           ? prev
           : createEmptyLibretto(computeNextLibrettoNumber(list)),
+      );
+    });
+
+    getSavedRcee1s().then((list) => {
+      setRcee1s(list);
+      setActiveRcee1((prev) =>
+        prev.responsabile?.ragione_sociale || prev.ubicazione?.indirizzo
+          ? prev
+          : createEmptyRcee1(computeNextRcee1Number(list)),
       );
     });
 
@@ -676,6 +706,50 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo RCEE Tipo 1 (Caldaie / Gruppi Termici) --- */
+  const handleSaveRcee1 = async (rcee1Data) => {
+    const updatedList = await saveRcee1ToArchive(rcee1Data);
+    setRcee1s(updatedList);
+  };
+
+  const handleDeleteRcee1 = async (rcee1Id) => {
+    if (!window.confirm('Eliminare definitivamente questo Rapporto RCEE Tipo 1?')) return;
+    const updatedList = await deleteRcee1FromArchive(rcee1Id);
+    setRcee1s(updatedList);
+    if (activeRcee1.id === rcee1Id) {
+      setActiveRcee1(updatedList[0] || createEmptyRcee1(computeNextRcee1Number(updatedList)));
+    }
+  };
+
+  const handleNewRcee1 = () => {
+    setActiveRcee1(createEmptyRcee1(computeNextRcee1Number(rcee1s)));
+  };
+
+  const handleCreateRcee1FromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextRcee1Number(rcee1s);
+    const draft = createRcee1FromLibretto(sourceLibretto, nextNum);
+    setActiveRcee1(draft);
+    setActiveView('rcee1');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintRcee1 = () => {
+    const previousTitle = document.title;
+    const num = (activeRcee1.rcee_number || 'bozza').trim();
+    const client = (
+      activeRcee1.responsabile?.ragione_sociale ||
+      activeRcee1.responsabile?.cognome ||
+      'Impianto'
+    )
+      .trim()
+      .replace(/\s+/g, '_');
+    document.title = `RCEE_Tipo1_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   /* --- Azioni modulo Contratti di Manutenzione --- */
   const handleSaveContratto = async (cntData) => {
     const updatedList = await saveContrattoToArchive(cntData);
@@ -782,6 +856,17 @@ export default function QuoteBuilder() {
         activeLibretto.committente_nome?.trim() ||
         'Regione Lazio R.R. 30/2020 · Compilazione AI da targhette',
     },
+
+    rcee1: {
+      title: activeRcee1.rcee_number
+        ? `RCEE Tipo 1 N° ${activeRcee1.rcee_number}`
+        : 'Rapporto RCEE Tipo 1',
+      sub:
+        activeRcee1.responsabile?.ragione_sociale ||
+        activeRcee1.ubicazione?.indirizzo ||
+        'Allegato II (Caldaie / Gruppi Termici) · Compilabile in loco',
+    },
+
     rcee: {
       title: activeRcee.rcee_number
         ? `RCEE Tipo 2 N° ${activeRcee.rcee_number}`
@@ -894,6 +979,16 @@ export default function QuoteBuilder() {
               <IconBook/>
               <span>Libretto Impianto</span>
               <span className="nav-badge">{libretti.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'rcee1' ? 'is-active' : ''}`}
+              onClick={() => switchView('rcee1')}
+            >
+              <IconFlame />
+              <span>RCEE Tipo 1</span>
+              <span className="nav-badge">{rcee1s.length}</span>
             </button>
 
             <button
@@ -1248,7 +1343,23 @@ export default function QuoteBuilder() {
                   onPrintLibretto: handlePrintLibretto,
                   onConvertToDico: handleCreateDicoFromLibretto,
                   onCreateRcee: handleCreateRceeFromLibretto,
-                  onCreateContratto: handleCreateContrattoFromLibretto, // <--- AGGIUNGI QUESTA RIGA
+                  onCreateRcee1: handleCreateRcee1FromLibretto,
+                  onCreateContratto: handleCreateContrattoFromLibretto,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'rcee1'
+              ? React.createElement(Rcee1View, {
+                  rcee1s,
+                  activeRcee1,
+                  onChangeRcee1: setActiveRcee1,
+                  onSelectRcee1: setActiveRcee1,
+                  onNewRcee1: handleNewRcee1,
+                  onSaveRcee1: handleSaveRcee1,
+                  onDeleteRcee1: handleDeleteRcee1,
+                  onPrintRcee1: handlePrintRcee1,
                   clients,
                   issuer: quote.issuer,
                 })
@@ -1332,12 +1443,17 @@ export default function QuoteBuilder() {
                   rcee: activeRcee,
                   issuer: quote.issuer,
                 })
-              : activeView === 'contratti'
-                ? React.createElement(ContrattoPrintPreview, {
-                    contratto: activeContratto,
+              : activeView === 'rcee1'
+                ? React.createElement(Rcee1PrintPreview, {
+                    rcee1: activeRcee1,
                     issuer: quote.issuer,
                   })
-                : React.createElement(QuotePreview, { quote })}
+                : activeView === 'contratti'
+                  ? React.createElement(ContrattoPrintPreview, {
+                      contratto: activeContratto,
+                      issuer: quote.issuer,
+                    })
+                  : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );

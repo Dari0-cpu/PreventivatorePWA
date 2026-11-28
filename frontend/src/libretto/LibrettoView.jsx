@@ -142,6 +142,7 @@ export function LibrettoView({
   onPrintLibretto,
   onConvertToDico,
   onCreateRcee,
+  onCreateRcee1,
   onCreateContratto,
   clients,
   issuer,
@@ -496,7 +497,7 @@ const handleSave = async () => {
         </div>
 
         {/* GENERAZIONE RAPIDA DOCUMENTI DAL LIBRETTO */}
-        {onConvertToDico || onCreateRcee || onCreateContratto ? (
+        {onConvertToDico || onCreateRcee || onCreateRcee1 || onCreateContratto ? (
           <div
             style={{
               display: 'flex',
@@ -523,6 +524,20 @@ const handleSave = async () => {
                 Trasforma in Di.Co. →
               </button>
             ) : null}
+
+            {onCreateRcee1 ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateRcee1(activeLibretto);
+                }}
+              >
+                Crea RCEE Tipo 1 →
+              </button>
+            ) : null}
+
             {onCreateRcee ? (
               <button
                 type="button"
