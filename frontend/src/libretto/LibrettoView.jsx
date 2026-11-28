@@ -1183,99 +1183,232 @@ const handleSave = async () => {
               </div>
             ) : (
               <div className="stack-md">
-                {activeLibretto.macchine_frigo.map((m) => (
-                  <div key={m.id} className="section-card">
-                    <div className="row-between" style={{ marginBottom: 10 }}>
-                      <span className="step-num">{m.sigla || 'GF'}</span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm btn-danger"
-                        onClick={() => removeListItem('macchine_frigo', m.id)}
+                {activeLibretto.macchine_frigo.map((m) => {
+                  const isExpanded = Boolean(expandedMachines[m.id]);
+
+                  return (
+                    <div key={m.id} className="section-card">
+                      <div className="row-between" style={{ marginBottom: 10 }}>
+                        <span className="step-num">{m.sigla || 'GF'}</span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm btn-danger"
+                          onClick={() => removeListItem('macchine_frigo', m.id)}
+                        >
+                          Elimina macchina
+                        </button>
+                      </div>
+
+                      <div className="grid-3">
+                        {renderInputField({
+                          id: `gf-sigla-${m.id}`,
+                          label: 'Sigla',
+                          value: m.sigla,
+                          onChange: (v) => updateListItem('macchine_frigo', m.id, 'sigla', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-fab-${m.id}`,
+                          label: 'Fabbricante / Marca',
+                          value: m.fabbricante,
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'fabbricante', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-mod-${m.id}`,
+                          label: 'Modello',
+                          value: m.modello,
+                          onChange: (v) => updateListItem('macchine_frigo', m.id, 'modello', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-mat-${m.id}`,
+                          label: 'Matricola (S/N)',
+                          value: m.matricola,
+                          onChange: (v) => updateListItem('macchine_frigo', m.id, 'matricola', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-anno-${m.id}`,
+                          label: 'Anno fabbricazione',
+                          value: m.anno_fabbricazione,
+                          inputMode: 'numeric',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'anno_fabbricazione', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-alim-${m.id}`,
+                          label: 'Alimentazione',
+                          value: m.alimentazione,
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'alimentazione', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-pf-${m.id}`,
+                          label: 'Potenza frigorifera nom. (kW)',
+                          value: m.potenza_frigorifera_kw,
+                          inputMode: 'decimal',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'potenza_frigorifera_kw', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-pt-${m.id}`,
+                          label: 'Potenza termica nom. (kW)',
+                          value: m.potenza_termica_kw,
+                          inputMode: 'decimal',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'potenza_termica_kw', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-circ-${m.id}`,
+                          label: 'N° circuiti frigoriferi',
+                          value: m.num_circuiti,
+                          inputMode: 'numeric',
+                          placeholder: '1',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'num_circuiti', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-paf-${m.id}`,
+                          label: 'Pot. assorbita Raffr. (kW)',
+                          value: m.potenza_assorbita_frigo_kw,
+                          inputMode: 'decimal',
+                          placeholder: 'Nominale (es. 3.45)',
+                          onChange: (v) =>
+                            updateListItem(
+                              'macchine_frigo',
+                              m.id,
+                              'potenza_assorbita_frigo_kw',
+                              v,
+                            ),
+                        })}
+                        {renderInputField({
+                          id: `gf-par-${m.id}`,
+                          label: 'Pot. assorbita Risc. (kW)',
+                          value: m.potenza_assorbita_risc_kw,
+                          inputMode: 'decimal',
+                          placeholder: 'Nominale (es. 3.10)',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'potenza_assorbita_risc_kw', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-gas-${m.id}`,
+                          label: 'Fluido frigorigeno (es. R32)',
+                          value: m.fluido_frigorigeno,
+                          onChange: (v) => updateMacchinaGas(m.id, v),
+                        })}
+                        {renderInputField({
+                          id: `gf-kg-${m.id}`,
+                          label: 'Carica refrigerante (kg)',
+                          value: m.carica_refrigerante_kg,
+                          inputMode: 'decimal',
+                          onChange: (v) =>
+                            updateListItem('macchine_frigo', m.id, 'carica_refrigerante_kg', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-gwp-${m.id}`,
+                          label: 'GWP',
+                          value: m.gwp,
+                          inputMode: 'numeric',
+                          onChange: (v) => updateListItem('macchine_frigo', m.id, 'gwp', v),
+                        })}
+                        {renderInputField({
+                          id: `gf-note-${m.id}`,
+                          label: 'Note',
+                          value: m.note,
+                          onChange: (v) => updateListItem('macchine_frigo', m.id, 'note', v),
+                        })}
+                      </div>
+
+                      {/* DETTAGLI AVANZATI ESPANDIBILI */}
+                      <div
+                        style={{
+                          marginTop: 12,
+                          paddingTop: 10,
+                          borderTop: '1px solid var(--border, #e2e8f0)',
+                        }}
                       >
-                        Elimina macchina
-                      </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleMachineAdvanced(m.id)}
+                          style={{
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                          }}
+                        >
+                          <span>
+                            Altri campi (Ciclo, Sorgente, Fluido, Data install.) ·{' '}
+                            <span className="muted">
+                              {m.sorgente_esterna || 'Aria'} → {m.fluido_utenze || 'Aria'}
+                            </span>
+                          </span>
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            style={{
+                              transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                              transition: 'transform 0.18s ease',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <polyline points="6 9 12 15 18 9" />
+                          </svg>
+                        </button>
+
+                        {isExpanded ? (
+                          <div className="grid-2" style={{ marginTop: 10 }}>
+                            <TipologiaComboField
+                              id={`gf-ciclo-${m.id}`}
+                              label="Tipologia ciclo"
+                              value={m.tipologia_ciclo}
+                              options={TIPOLOGIE_CICLO_PDC}
+                              placeholder="Scegli o scrivi ciclo…"
+                              onChange={(v) =>
+                                updateListItem('macchine_frigo', m.id, 'tipologia_ciclo', v)
+                              }
+                            />
+                            {renderInputField({
+                              id: `gf-inst-${m.id}`,
+                              label: 'Data installazione',
+                              type: 'date',
+                              value: m.data_installazione,
+                              onChange: (v) =>
+                                updateListItem('macchine_frigo', m.id, 'data_installazione', v),
+                            })}
+                            <TipologiaComboField
+                              id={`gf-sorg-${m.id}`}
+                              label="Sorgente lato esterno"
+                              value={m.sorgente_esterna}
+                              options={SORGENTI_ESTERNE_PDC}
+                              placeholder="Es. Aria, Acqua di falda…"
+                              onChange={(v) =>
+                                updateListItem('macchine_frigo', m.id, 'sorgente_esterna', v)
+                              }
+                            />
+                            <TipologiaComboField
+                              id={`gf-fluido-${m.id}`}
+                              label="Fluido lato utenze"
+                              value={m.fluido_utenze}
+                              options={FLUIDI_UTENZE_PDC}
+                              placeholder="Es. Aria, Acqua…"
+                              onChange={(v) =>
+                                updateListItem('macchine_frigo', m.id, 'fluido_utenze', v)
+                              }
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
-                    <div className="grid-3">
-                      {renderInputField({
-                        id: `gf-sigla-${m.id}`,
-                        label: 'Sigla',
-                        value: m.sigla,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'sigla', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-fab-${m.id}`,
-                        label: 'Fabbricante / Marca',
-                        value: m.fabbricante,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'fabbricante', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-mod-${m.id}`,
-                        label: 'Modello',
-                        value: m.modello,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'modello', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-mat-${m.id}`,
-                        label: 'Matricola (S/N)',
-                        value: m.matricola,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'matricola', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-anno-${m.id}`,
-                        label: 'Anno fabbricazione',
-                        value: m.anno_fabbricazione,
-                        onChange: (v) =>
-                          updateListItem('macchine_frigo', m.id, 'anno_fabbricazione', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-alim-${m.id}`,
-                        label: 'Alimentazione',
-                        value: m.alimentazione,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'alimentazione', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-pf-${m.id}`,
-                        label: 'Potenza frigorifera (kW)',
-                        value: m.potenza_frigorifera_kw,
-                        onChange: (v) =>
-                          updateListItem('macchine_frigo', m.id, 'potenza_frigorifera_kw', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-pt-${m.id}`,
-                        label: 'Potenza termica (kW)',
-                        value: m.potenza_termica_kw,
-                        onChange: (v) =>
-                          updateListItem('macchine_frigo', m.id, 'potenza_termica_kw', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-gas-${m.id}`,
-                        label: 'Fluido frigorigeno (es. R32)',
-                        value: m.fluido_frigorigeno,
-                        onChange: (v) =>
-                          updateListItem('macchine_frigo', m.id, 'fluido_frigorigeno', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-kg-${m.id}`,
-                        label: 'Carica refrigerante (kg)',
-                        value: m.carica_refrigerante_kg,
-                        onChange: (v) =>
-                          updateListItem('macchine_frigo', m.id, 'carica_refrigerante_kg', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-gwp-${m.id}`,
-                        label: 'GWP',
-                        value: m.gwp,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'gwp', v),
-                      })}
-                      {renderInputField({
-                        id: `gf-note-${m.id}`,
-                        label: 'Note',
-                        value: m.note,
-                        onChange: (v) => updateListItem('macchine_frigo', m.id, 'note', v),
-                      })}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
