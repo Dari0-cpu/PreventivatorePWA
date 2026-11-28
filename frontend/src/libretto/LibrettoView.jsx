@@ -142,6 +142,7 @@ export function LibrettoView({
   onPrintLibretto,
   onConvertToDico,
   onCreateRcee,
+  onCreateContratto,
   clients,
   issuer,
 }) {
@@ -514,6 +515,19 @@ const handleSave = async () => {
                 }}
               >
                 Crea RCEE Tipo 2 →
+              </button>
+            ) : null}
+
+            {onCreateContratto ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateContratto(activeLibretto);
+                }}
+              >
+                Contratto Manut. →
               </button>
             ) : null}
           </div>

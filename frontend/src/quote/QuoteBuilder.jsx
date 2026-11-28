@@ -70,6 +70,17 @@ import {
   deleteRceeFromArchive,
 } from '../rcee/rceeModel';
 
+import { ContrattoView } from '../contratti/ContrattoView';
+import { ContrattoPrintPreview } from '../contratti/ContrattoPrintPreview';
+import {
+  createEmptyContratto,
+  createContrattoFromLibretto,
+  computeNextContrattoNumber,
+  getSavedContratti,
+  saveContrattoToArchive,
+  deleteContrattoFromArchive,
+} from '../contratti/contrattoModel';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -172,6 +183,14 @@ const IconClipboard = () => (
   </svg>
 );
 
+const IconContract = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <path d="M9 15l2 2 4-4" />
+  </svg>
+);
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -213,6 +232,9 @@ export default function QuoteBuilder() {
 
   const [rcees, setRcees] = useState([]);
   const [activeRcee, setActiveRcee] = useState(() => createEmptyRcee('1'));
+
+  const [contratti, setContratti] = useState([]);
+  const [activeContratto, setActiveContratto] = useState(() => createEmptyContratto('1'));
 
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -259,6 +281,15 @@ export default function QuoteBuilder() {
         prev.responsabile?.ragione_sociale || prev.ubicazione?.indirizzo
           ? prev
           : createEmptyRcee(computeNextRceeNumber(list)),
+      );
+    });
+
+    getSavedContratti().then((list) => {
+      setContratti(list);
+      setActiveContratto((prev) =>
+        prev.committente?.ragione_sociale || prev.ubicazione?.indirizzo
+          ? prev
+          : createEmptyContratto(computeNextContrattoNumber(list)),
       );
     });
 
@@ -645,6 +676,73 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo Contratti di Manutenzione --- */
+  const handleSaveContratto = async (cntData) => {
+    const updatedList = await saveContrattoToArchive(cntData);
+    setContratti(updatedList);
+  };
+
+  const handleDeleteContratto = async (cntId) => {
+    if (!window.confirm('Eliminare definitivamente questo Contratto di Manutenzione?')) return;
+    const updatedList = await deleteContrattoFromArchive(cntId);
+    setContratti(updatedList);
+    if (activeContratto.id === cntId) {
+      setActiveContratto(
+        updatedList[0] || createEmptyContratto(computeNextContrattoNumber(updatedList)),
+      );
+    }
+  };
+
+  const handleNewContratto = () => {
+    setActiveContratto(createEmptyContratto(computeNextContrattoNumber(contratti)));
+  };
+
+  const handleCreateContrattoFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextContrattoNumber(contratti);
+    const draft = createContrattoFromLibretto(sourceLibretto, nextNum);
+    setActiveContratto(draft);
+    setActiveView('contratti');
+    setSidebarOpen(false);
+  };
+
+  const handleScheduleFromContratto = (cnt) => {
+    const clientName =
+      cnt.committente?.ragione_sociale ||
+      [cnt.committente?.cognome, cnt.committente?.nome].filter(Boolean).join(' ') ||
+      '';
+    const addr = [cnt.ubicazione?.indirizzo, cnt.ubicazione?.civico, cnt.ubicazione?.comune]
+      .filter(Boolean)
+      .join(', ');
+    setCalendarPrefill({
+      client_name: clientName,
+      address: addr,
+      phone: cnt.committente?.telefono || cnt.telefono_loco || '',
+      title: `Manutenzione programmata (Contratto N° ${cnt.contratto_number || '—'})`,
+      notes: cnt.prossimo_controllo
+        ? `Scadenza prevista: ${formatDate(cnt.prossimo_controllo)}`
+        : '',
+    });
+    setActiveView('calendar');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintContratto = () => {
+    const previousTitle = document.title;
+    const num = (activeContratto.contratto_number || 'bozza').trim();
+    const client = (
+      activeContratto.committente?.ragione_sociale ||
+      activeContratto.committente?.cognome ||
+      'Cliente'
+    )
+      .trim()
+      .replace(/\s+/g, '_');
+    document.title = `Contratto_Manutenzione_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -692,6 +790,16 @@ export default function QuoteBuilder() {
         activeRcee.responsabile?.ragione_sociale ||
         activeRcee.ubicazione?.indirizzo ||
         'Allegato III (Gruppi Frigo / PdC) · Compilabile in loco',
+    },
+
+    contratti: {
+      title: activeContratto.contratto_number
+        ? `Contratto Manutenzione N° ${activeContratto.contratto_number}`
+        : 'Contratto di Manutenzione',
+      sub:
+        activeContratto.committente?.ragione_sociale ||
+        activeContratto.ubicazione?.indirizzo ||
+        'Piano di manutenzione programmata D.P.R. 74/2013 & R.R. Lazio 30/2020',
     },
   }[activeView];
 
@@ -796,6 +904,16 @@ export default function QuoteBuilder() {
               <IconClipboard />
               <span>RCEE Tipo 2</span>
               <span className="nav-badge">{rcees.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'contratti' ? 'is-active' : ''}`}
+              onClick={() => switchView('contratti')}
+            >
+              <IconContract />
+              <span>Contratti Manut.</span>
+              <span className="nav-badge">{contratti.length}</span>
             </button>
           </nav>
 
@@ -1135,6 +1253,41 @@ export default function QuoteBuilder() {
                 })
               : null}
 
+
+            {activeView === 'libretto'
+              ? React.createElement(LibrettoView, {
+                  libretti,
+                  activeLibretto,
+                  onChangeLibretto: setActiveLibretto,
+                  onSelectLibretto: setActiveLibretto,
+                  onNewLibretto: handleNewLibretto,
+                  onSaveLibretto: handleSaveLibretto,
+                  onDeleteLibretto: handleDeleteLibretto,
+                  onPrintLibretto: handlePrintLibretto,
+                  onConvertToDico: handleCreateDicoFromLibretto,
+                  onCreateRcee: handleCreateRceeFromLibretto,
+                  onCreateContratto: handleCreateContrattoFromLibretto,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'contratti'
+              ? React.createElement(ContrattoView, {
+                  contratti,
+                  activeContratto,
+                  onChangeContratto: setActiveContratto,
+                  onSelectContratto: setActiveContratto,
+                  onNewContratto: handleNewContratto,
+                  onSaveContratto: handleSaveContratto,
+                  onDeleteContratto: handleDeleteContratto,
+                  onPrintContratto: handlePrintContratto,
+                  onScheduleInCalendar: handleScheduleFromContratto,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
             {activeView === 'rcee'
               ? React.createElement(RceeView, {
                   rcees,
@@ -1197,7 +1350,12 @@ export default function QuoteBuilder() {
                   rcee: activeRcee,
                   issuer: quote.issuer,
                 })
-              : React.createElement(QuotePreview, { quote })}
+              : activeView === 'contratti'
+                ? React.createElement(ContrattoPrintPreview, {
+                    contratto: activeContratto,
+                    issuer: quote.issuer,
+                  })
+                : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );
