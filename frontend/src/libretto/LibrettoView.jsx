@@ -549,7 +549,7 @@ const handleSave = async () => {
             ) : null}
           </div>
         ) : null}
-        </div>
+
 
         {/* DRAWER ARCHIVIO */}
         {showArchiveDrawer ? (
@@ -628,7 +628,7 @@ const handleSave = async () => {
           ))}
         </div>
       </div>
-
+  
       {/* ==================== STEP 1: IDENTIFICAZIONE & RESPONSABILE ==================== */}
       {activeTab === 'ident' ? (
         <div className="stack-md">
