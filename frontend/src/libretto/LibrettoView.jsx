@@ -1,4 +1,3 @@
-// frontend/src/libretto/LibrettoView.jsx
 import React, { useMemo, useRef, useState } from 'react';
 import {
   TERZO_RESPONSABILE_CRIMA,
@@ -12,9 +11,11 @@ import {
   TIPOLOGIE_CICLO_PDC,
   TIPOLOGIE_INTERVENTO_LIBRETTO,
   TIPOLOGIE_UNITA_INTERNA,
+  UTILIZZI_ACCUMULO,
   analyzePhotoBatchWithGemini,
   compressNameplateImage,
   computeLibrettoTotals,
+  createEmptyAccumulo,
   createEmptyCaldaia,
   createEmptyControllo,
   createEmptyMacchinaFrigo,
@@ -25,8 +26,6 @@ import {
 import { LibrettoPrintPreview } from './LibrettoPrintPreview';
 import { clientLabel, clientSubLabel } from '../quote/quoteModel';
 import { formatDate } from '../lib/format';
-import UTILIZZI_ACCUMULO from './librettoModel';
-import createEmptyAccumulo from './librettoModel';
 
 const TABS = [
   { id: 'ident', label: '1. Dati & Responsabile' },
