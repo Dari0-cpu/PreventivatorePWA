@@ -93,6 +93,29 @@ export const FLUIDI_UTENZE_PDC = [
   'Espansione diretta (Refrigerante)',
 ];
 
+export const UTILIZZI_ACCUMULO = [
+  'Acqua calda sanitaria (ACS)',
+  'Riscaldamento (Puffer)',
+  'Combinato (Riscaldamento + ACS)',
+  'Raffrescamento (Inerziale)',
+];
+
+export function createEmptyAccumulo(index = 1, overrides = {}) {
+  return {
+    id: makeId('ac'),
+    sigla: `AC ${index}`,
+    data_installazione: todayIso(),
+    fabbricante: '',
+    modello: '',
+    matricola: '',
+    capacita_litri: '',
+    utilizzo: 'Acqua calda sanitaria (ACS)',
+    coibentazione: 'Presente',
+    note: '',
+    ...overrides,
+  };
+}
+
 export const GWP_MAP = {
   R32: 675,
   R410A: 2088,

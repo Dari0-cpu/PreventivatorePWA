@@ -25,8 +25,8 @@ import {
 import { LibrettoPrintPreview } from './LibrettoPrintPreview';
 import { clientLabel, clientSubLabel } from '../quote/quoteModel';
 import { formatDate } from '../lib/format';
-
-
+import UTILIZZI_ACCUMULO from './librettoModel';
+import createEmptyAccumulo from './librettoModel';
 
 const TABS = [
   { id: 'ident', label: '1. Dati & Responsabile' },
@@ -141,6 +141,7 @@ export function LibrettoView({
   onSaveLibretto,
   onDeleteLibretto,
   onPrintLibretto,
+  onConvertToDico,
   clients,
   issuer,
 }) {
@@ -424,6 +425,7 @@ const handleSave = async () => {
     macchine_frigo: 'GF',
     unita_interne: 'UI',
     caldaie: 'GT',
+    accumuli: 'AC',
   };
 
   const renumberList = (listKey, list) => {
@@ -489,6 +491,18 @@ const handleSave = async () => {
             >
               Stampa / PDF Libretto
             </button>
+            {onConvertToDico ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onConvertToDico(activeLibretto);
+                }}
+              >
+                Trasforma in Di.Co. →
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -968,6 +982,16 @@ const handleSave = async () => {
                       }
                     />
                     Includi Schede 5, 6 e 7 (Sottosistemi e Split interni)
+                  </label>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(activeLibretto.cover_options?.include_scheda_8)}
+                      onChange={(e) =>
+                        updateNested('cover_options', 'include_scheda_8', e.target.checked)
+                      }
+                    />
+                    Includi Scheda 8 (Sistemi di accumulo / Bollitori)
                   </label>
                   <label className="check">
                     <input
@@ -1554,6 +1578,142 @@ const handleSave = async () => {
               </div>
             )}
           </div>
+
+
+
+          {/* SCHEDA 8: SISTEMI DI ACCUMULO */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow">Scheda 8 · Sez. 8.1 Sistemi di Accumulo</div>
+                <h2 className="panel-title">
+                  Bollitori / Accumuli ({(activeLibretto.accumuli || []).length})
+                </h2>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {(activeLibretto.accumuli || []).length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      updateField(
+                        'accumuli',
+                        renumberList('accumuli', activeLibretto.accumuli || []),
+                      )
+                    }
+                  >
+                    Rinumera AC
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    onChangeLibretto({
+                      ...activeLibretto,
+                      accumuli: [
+                        ...(activeLibretto.accumuli || []),
+                        createEmptyAccumulo((activeLibretto.accumuli || []).length + 1),
+                      ],
+                      cover_options: {
+                        ...(activeLibretto.cover_options || {}),
+                        include_scheda_8: true,
+                      },
+                    })
+                  }
+                >
+                  + Aggiungi Accumulo (AC)
+                </button>
+              </div>
+            </div>
+
+            {(activeLibretto.accumuli || []).length === 0 ? (
+              <div className="small muted">
+                Nessun accumulo inserito. Aggiungilo se è presente un bollitore/puffer o se richiesto per ACS.
+              </div>
+            ) : (
+              <div className="stack-sm">
+                {activeLibretto.accumuli.map((ac, idx) => (
+                  <div key={ac.id} className="section-card">
+                    <div className="row-between" style={{ marginBottom: 10 }}>
+                      <span className="step-num">{ac.sigla || `AC ${idx + 1}`}</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm btn-danger"
+                        onClick={() => removeListItem('accumuli', ac.id)}
+                      >
+                        Rimuovi Accumulo
+                      </button>
+                    </div>
+                    <div className="grid-3">
+                      {renderInputField({
+                        id: `ac-sigla-${ac.id}`,
+                        label: 'Sigla',
+                        value: ac.sigla,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'sigla', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-fab-${ac.id}`,
+                        label: 'Fabbricante',
+                        value: ac.fabbricante,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'fabbricante', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-mod-${ac.id}`,
+                        label: 'Modello',
+                        value: ac.modello,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'modello', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-mat-${ac.id}`,
+                        label: 'Matricola',
+                        value: ac.matricola,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'matricola', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-lit-${ac.id}`,
+                        label: 'Capacità (Litri)',
+                        value: ac.capacita_litri,
+                        inputMode: 'numeric',
+                        placeholder: 'Es. 200',
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'capacita_litri', v),
+                      })}
+                      <TipologiaComboField
+                        id={`ac-uti-${ac.id}`}
+                        label="Utilizzo"
+                        value={ac.utilizzo}
+                        options={UTILIZZI_ACCUMULO}
+                        onChange={(v) => updateListItem('accumuli', ac.id, 'utilizzo', v)}
+                      />
+                      {renderInputField({
+                        id: `ac-coib-${ac.id}`,
+                        label: 'Coibentazione',
+                        value: ac.coibentazione,
+                        placeholder: 'Presente / Assente',
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'coibentazione', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-inst-${ac.id}`,
+                        label: 'Data installazione',
+                        type: 'date',
+                        value: ac.data_installazione,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'data_installazione', v),
+                      })}
+                      {renderInputField({
+                        id: `ac-note-${ac.id}`,
+                        label: 'Note',
+                        value: ac.note,
+                        onChange: (v) => updateListItem('accumuli', ac.id, 'note', v),
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+
+
 
           {/* CALDAIE EVENTUALI (SEZ. 4.1) */}
           {(activeLibretto.caldaie || []).length > 0 ? (

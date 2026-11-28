@@ -15,6 +15,7 @@ import { DicoView } from '../dico/DicoView';
 import { DicoPrintPreview } from '../dico/DicoPrintPreview';
 import {
   createEmptyDico,
+  createDicoFromLibretto,
   computeNextDicoNumber,
   getSavedDicos,
   saveDicoToArchive,
@@ -514,6 +515,14 @@ export default function QuoteBuilder() {
       },
       impianto_descrizione: sourceQuote.object_title || '',
     });
+    setActiveView('dico');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateDicoFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextDicoNumber(dicos);
+    const newDico = createDicoFromLibretto(sourceLibretto, nextNum);
+    setActiveDico(newDico);
     setActiveView('dico');
     setSidebarOpen(false);
   };
@@ -1025,6 +1034,7 @@ export default function QuoteBuilder() {
                   onSaveLibretto: handleSaveLibretto,
                   onDeleteLibretto: handleDeleteLibretto,
                   onPrintLibretto: handlePrintLibretto,
+                  onConvertToDico: handleCreateDicoFromLibretto,
                   clients,
                   issuer: quote.issuer,
                 })

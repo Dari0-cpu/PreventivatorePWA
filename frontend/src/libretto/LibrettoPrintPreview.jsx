@@ -659,6 +659,60 @@ const formatCivico = (civ) => {
         </section>
       ) : null}
 
+      {/* ==================== SCHEDA 8: SISTEMI DI ACCUMULO ==================== */}
+      {opts.include_scheda_8 || (libretto.accumuli || []).length > 0 ? (
+        <section className="dico-page dico-page-break">
+          <div className="dico-sub-header">
+            <div>
+              <strong>8. SISTEMI DI ACCUMULO — SEZ. 8.1 ACCUMULI</strong>
+              <div className="dico-min-sub">
+                Bollitori acqua calda sanitaria (ACS) e serbatoi inerziali / puffer
+              </div>
+            </div>
+            <strong>Totale accumuli: {(libretto.accumuli || []).length}</strong>
+          </div>
+
+          {(libretto.accumuli || []).length === 0 ? (
+            <div className="dico-quadro-box" style={{ color: '#64748b' }}>
+              Nessun accumulo separato installato (eventuale accumulo incorporato nel generatore censito in Scheda 4.4).
+            </div>
+          ) : (
+            <table className="dico-mat-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '8%' }}>Sigla</th>
+                  <th style={{ width: '14%' }}>Fabbricante</th>
+                  <th style={{ width: '16%' }}>Modello</th>
+                  <th style={{ width: '14%' }}>Matricola</th>
+                  <th style={{ width: '10%' }}>Capacità</th>
+                  <th style={{ width: '18%' }}>Utilizzo</th>
+                  <th style={{ width: '10%' }}>Coibent.</th>
+                  <th style={{ width: '10%' }}>Installaz.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {libretto.accumuli.map((ac, idx) => (
+                  <tr key={ac.id}>
+                    <td>
+                      <strong>{ac.sigla || `AC ${idx + 1}`}</strong>
+                    </td>
+                    <td>{ac.fabbricante || '—'}</td>
+                    <td>{ac.modello || '—'}</td>
+                    <td>{ac.matricola || '—'}</td>
+                    <td>{ac.capacita_litri ? `${ac.capacita_litri} L` : '—'}</td>
+                    <td>{ac.utilizzo || '—'}</td>
+                    <td>{ac.coibentazione || 'Presente'}</td>
+                    <td>{formatDate(ac.data_installazione) || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {renderPageFooter('Scheda 8 — Sistemi di Accumulo')}
+        </section>
+      ) : null}
+
       {/* ==================== SCHEDE 11.2 & 12: VERIFICHE E MANUTENZIONE ==================== */}
       {opts.include_scheda_11_12 ? (
         <section className="dico-page dico-page-break">

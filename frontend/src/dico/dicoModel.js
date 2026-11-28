@@ -745,3 +745,204 @@ export async function deleteDicoFromArchive(dicoId) {
   writeLocalDicos(nextLocal);
   return await getSavedDicos();
 }
+
+/** Converte un Libretto di Impianto in una bozza Di.Co. precompilata (anagrafica, norme e materiali). */
+export function createDicoFromLibretto(libretto, nextDicoNumber = '1') {
+  const base = createEmptyDico(nextDicoNumber);
+  const ub = libretto?.ubicazione || {};
+  const resp = libretto?.responsabile || {};
+  const srv = libretto?.servizi || {};
+  const macchine = Array.isArray(libretto?.macchine_frigo) ? libretto.macchine_frigo : [];
+  const interne = Array.isArray(libretto?.unita_interne) ? libretto.unita_interne : [];
+  const caldaie = Array.isArray(libretto?.caldaie) ? libretto.caldaie : [];
+  const accumuli = Array.isArray(libretto?.accumuli) ? libretto.accumuli : [];
+
+  const respFullName = [resp.cognome, resp.nome].filter(Boolean).join(' ');
+  const clientName =
+    libretto?.committente_nome ||
+    resp.ragione_sociale ||
+    respFullName ||
+    '';
+
+  const dest = String(ub.destinazione_uso || '').toUpperCase();
+  const buildingUse = dest.startsWith('E.8')
+    ? 'industriale'
+    : dest.startsWith('E.2') || dest.startsWith('E.5')
+      ? 'commercio'
+      : 'civile';
+
+  const interventionMap = {
+    nuova_installazione: 'nuovo',
+    ristrutturazione: 'trasformazione',
+    sostituzione_generatore: 'manutenzione_straordinaria',
+    compilazione_esistente: 'altro',
+  };
+  const interventionType = interventionMap[libretto?.tipologia_intervento] || 'nuovo';
+
+  const letters = [];
+  if (macchine.length > 0 || caldaie.length > 0 || srv.climatizzazione_estiva || srv.climatizzazione_invernale) {
+    letters.push('c');
+  }
+  if (srv.produzione_acs || accumuli.length > 0) {
+    letters.push('d');
+  }
+  if (caldaie.length > 0 || ub.pdr) {
+    letters.push('e');
+  }
+  if (letters.length === 0) letters.push('c');
+
+  const norms = [];
+  if (macchine.length > 0) norms.push('UNI EN 378-3 (Impianti di refrigerazione e pompe di calore)');
+  if (srv.produzione_acs || accumuli.length > 0) norms.push('UNI 9182:2014 (Impianti idrico-sanitari)');
+  if (caldaie.length > 0) {
+    norms.push('UNI 7129:2015 (Impianti gas < 35 kW)');
+    norms.push('UNI 10412 (Impianti di riscaldamento)');
+  }
+
+  const parseNum = (v) => {
+    const n = Number.parseFloat(String(v || '').replace(',', '.').replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const totFrigo = macchine.reduce((s, m) => s + parseNum(m.potenza_frigorifera_kw), 0);
+  const totRisc =
+    macchine.reduce((s, m) => s + parseNum(m.potenza_termica_kw), 0) +
+    caldaie.reduce((s, c) => s + parseNum(c.potenza_termica_utile_kw), 0);
+  const maxKw = Math.max(totFrigo, totRisc);
+
+  const materials = [];
+  let refCounter = 1;
+
+  macchine.forEach((m) => {
+    materials.push(
+      createEmptyMaterialRow({
+        location: 'Esterno / Locale tecnico',
+        code: m.sigla || `P${refCounter++}`,
+        description: m.note || `Pompa di calore / Unità esterna ${m.modello || ''}`.trim(),
+        brand: [m.fabbricante, m.modello].filter(Boolean).join(' '),
+        serial: m.matricola || '',
+        material: m.fluido_frigorigeno ? `Gas ${m.fluido_frigorigeno}` : '',
+        qty: '1',
+        dimension: m.potenza_termica_kw
+          ? `${m.potenza_termica_kw} kW`
+          : m.potenza_frigorifera_kw
+            ? `${m.potenza_frigorifera_kw} kW`
+            : '',
+        posa: 'A pavimento / su staffe',
+        norm: 'Marcatura CE / F-Gas',
+      }),
+    );
+  });
+
+  interne.forEach((u) => {
+    materials.push(
+      createEmptyMaterialRow({
+        location: u.locale || 'Interno',
+        code: u.sigla || `P${refCounter++}`,
+        description: `${u.tipologia || 'Unità interna'} ${u.modello || ''}`.trim(),
+        brand: [u.fabbricante, u.modello].filter(Boolean).join(' '),
+        serial: u.matricola || '',
+        qty: '1',
+        dimension: u.potenza_frigo_kw ? `${u.potenza_frigo_kw} kW` : '',
+        posa: 'A parete / controsoffitto',
+        norm: 'Marcatura CE',
+      }),
+    );
+  });
+
+  caldaie.forEach((c) => {
+    materials.push(
+      createEmptyMaterialRow({
+        location: 'Centrale / Cucina',
+        code: c.sigla || `P${refCounter++}`,
+        description: `Caldaia ${c.combustibile || ''} ${c.modello || ''}`.trim(),
+        brand: [c.fabbricante, c.modello].filter(Boolean).join(' '),
+        serial: c.matricola || '',
+        qty: '1',
+        dimension: c.potenza_termica_utile_kw ? `${c.potenza_termica_utile_kw} kW` : '',
+        posa: 'A parete',
+        norm: 'Marcatura CE / ErP',
+      }),
+    );
+  });
+
+  accumuli.forEach((ac) => {
+    materials.push(
+      createEmptyMaterialRow({
+        location: 'Locale tecnico',
+        code: ac.sigla || `P${refCounter++}`,
+        description: `Accumulo ${ac.utilizzo || 'ACS'} ${ac.modello || ''}`.trim(),
+        brand: [ac.fabbricante, ac.modello].filter(Boolean).join(' '),
+        serial: ac.matricola || '',
+        qty: '1',
+        dimension: ac.capacita_litri ? `${ac.capacita_litri} L` : '',
+        posa: 'A pavimento',
+        norm: 'Marcatura CE',
+      }),
+    );
+  });
+
+  const serviziText = [
+    srv.climatizzazione_estiva ? 'climatizzazione estiva' : '',
+    srv.climatizzazione_invernale ? 'climatizzazione invernale' : '',
+    srv.produzione_acs ? 'produzione ACS' : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return {
+    ...base,
+    date: libretto?.date || base.date,
+    client: {
+      ...base.client,
+      name: clientName,
+      tax_id: resp.p_iva || resp.codice_fiscale || '',
+      address: resp.indirizzo || ub.indirizzo || '',
+      cap: resp.cap || ub.cap || '',
+      city: resp.comune || ub.comune || '',
+      province: resp.provincia || ub.provincia || 'RM',
+      phone: resp.telefono || '',
+      email: resp.email || '',
+    },
+    same_owner: true,
+    location: {
+      ...base.location,
+      address: ub.indirizzo || '',
+      civico: ub.civico || '',
+      cap: ub.cap || '',
+      city: ub.comune || '',
+      province: ub.provincia || 'RM',
+      scala: ub.scala || '',
+      piano: ub.piano || '',
+      interno: ub.interno || '',
+      foglio: ub.foglio || '',
+      particella: ub.particella || '',
+      subalterno: ub.subalterno || '',
+    },
+    building_use: buildingUse,
+    letters,
+    intervention_type: interventionType,
+    impianto_descrizione: `Impianto di ${serviziText || 'climatizzazione'} (Rif. Libretto N° ${
+      libretto?.libretto_number || '—'
+    }).`,
+    norms: norms.join('\n') || base.norms,
+    relazione_schematica: {
+      ...base.relazione_schematica,
+      pdr: ub.pdr || '',
+      nuovo_impianto: interventionType === 'nuovo',
+      modifica_esistente: interventionType !== 'nuovo',
+      potenza_kw: maxKw > 0 ? String(Math.round(maxKw * 100) / 100) : '',
+      altro_testo: `Installazione di ${macchine.length} unità esterne/PdC e ${interne.length} unità interne.`,
+    },
+    attachments: {
+      ...base.attachments,
+      relazione_materiali: materials.length > 0,
+      schema_impianto: false,
+    },
+    document_options: {
+      ...base.document_options,
+      libretto_type: caldaie.length > 0 && macchine.length === 0 ? 'termico' : 'clima',
+    },
+    materials,
+    notes: libretto?.note_generali || '',
+  };
+}
