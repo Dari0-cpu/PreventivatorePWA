@@ -6,7 +6,25 @@ import { makeId } from '../quote/quoteModel';
 const LIBRETTO_STORAGE_KEY = 'crima_libretti_archive_v1';
 export const PHOTO_BATCH_SIZE = 3;
 
-export const DEFAULT_RESPONSABILE = {
+export function createEmptyResponsabile(qualifica = 'proprietario', overrides = {}) {
+  return {
+    qualifica,
+    cognome: '',
+    nome: '',
+    codice_fiscale: '',
+    ragione_sociale: '',
+    p_iva: '',
+    indirizzo: '',
+    comune: '',
+    provincia: 'RM',
+    cap: '',
+    telefono: '',
+    email: '',
+    ...overrides,
+  };
+}
+
+export const TERZO_RESPONSABILE_CRIMA = {
   qualifica: 'terzo_responsabile',
   cognome: 'Pimpini',
   nome: 'Mario',
@@ -21,11 +39,13 @@ export const DEFAULT_RESPONSABILE = {
   email: 'info.crimaimpianti@gmail.com',
 };
 
+export const DEFAULT_RESPONSABILE = createEmptyResponsabile();
+
 export const QUALIFICHE_RESPONSABILE = [
-  { id: 'terzo_responsabile', label: 'Terzo Responsabile' },
   { id: 'proprietario', label: 'Proprietario' },
   { id: 'occupante', label: 'Occupante / Conduttore' },
   { id: 'amministratore', label: 'Amministratore di condominio' },
+  { id: 'terzo_responsabile', label: 'Terzo Responsabile' },
 ];
 
 export const TIPOLOGIE_INTERVENTO_LIBRETTO = [

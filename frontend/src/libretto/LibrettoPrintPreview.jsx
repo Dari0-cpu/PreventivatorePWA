@@ -50,7 +50,8 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
     ub.interno ? `Int. ${ub.interno}` : '',
   ].filter(Boolean);
 
-  const fullResponsabile = [resp.cognome, resp.nome].filter(Boolean).join(' ') || '—';
+  const fullResponsabile = [resp.cognome, resp.nome].filter(Boolean).join(' ');
+  const responsabileDisplay = fullResponsabile || resp.ragione_sociale || '—';
   const qualificaLabel =
     QUALIFICHE_RESPONSABILE.find((q) => q.id === resp.qualifica)?.label || 'Responsabile';
 
@@ -124,8 +125,9 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
               <div>
                 <span className="lib-k">Responsabile dell’impianto ({qualificaLabel})</span>
                 <span className="lib-v">
-                  {fullResponsabile}
-                  {resp.ragione_sociale ? ` — ${resp.ragione_sociale}` : ''}
+                  {fullResponsabile && resp.ragione_sociale
+  ? `${fullResponsabile} — ${resp.ragione_sociale}`
+  : responsabileDisplay}
                 </span>
               </div>
               <div>

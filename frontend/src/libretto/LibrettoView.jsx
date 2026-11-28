@@ -1,7 +1,8 @@
 // frontend/src/libretto/LibrettoView.jsx
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_RESPONSABILE,
+  TERZO_RESPONSABILE_CRIMA,
+  createEmptyResponsabile,
   DESTINAZIONI_USO_LAZIO,
   PHOTO_BATCH_SIZE,
   QUALIFICHE_RESPONSABILE,
@@ -194,10 +195,41 @@ export function LibrettoView({
     });
   };
 
+const isCrimaResponsabile = (resp) =>
+    resp?.p_iva === TERZO_RESPONSABILE_CRIMA.p_iva ||
+    resp?.codice_fiscale === TERZO_RESPONSABILE_CRIMA.codice_fiscale;
+
+  const handleSelectQualifica = (qualificaId) => {
+    if (qualificaId === 'terzo_responsabile') {
+      updateField('responsabile', { ...TERZO_RESPONSABILE_CRIMA });
+      return;
+    }
+    const current = activeLibretto.responsabile || {};
+    if (isCrimaResponsabile(current)) {
+      updateField('responsabile', createEmptyResponsabile(qualificaId));
+    } else {
+      updateNested('responsabile', 'qualifica', qualificaId);
+    }
+  };
+
   const applyClientFromDirectory = (clientData) => {
+    const rawName = String(clientData.name || '').trim();
+    const isCompany =
+      Boolean(clientData.vat || clientData.p_iva) ||
+      /\b(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|s\.?s\.?|immobiliare|condominio|soc\.|cooperativa|studio|impresa|ditta)\b/i.test(
+        rawName,
+      );
+
+    const parts = rawName.split(/\s+/).filter(Boolean);
+    const parsedNome = !isCompany && parts.length >= 2 ? parts[0] : '';
+    const parsedCognome = !isCompany ? (parts.length >= 2 ? parts.slice(1).join(' ') : rawName) : '';
+
+    const currentResp = activeLibretto.responsabile || {};
+    const keepTerzo = currentResp.qualifica === 'terzo_responsabile';
+
     onChangeLibretto({
       ...activeLibretto,
-      committente_nome: clientData.name || '',
+      committente_nome: rawName,
       ubicazione: {
         ...activeLibretto.ubicazione,
         indirizzo: clientData.address || activeLibretto.ubicazione?.indirizzo || '',
@@ -205,12 +237,43 @@ export function LibrettoView({
         comune: clientData.city || activeLibretto.ubicazione?.comune || '',
         provincia: clientData.province || activeLibretto.ubicazione?.provincia || 'RM',
       },
+      responsabile: keepTerzo
+        ? currentResp
+        : createEmptyResponsabile(currentResp.qualifica || 'proprietario', {
+            ragione_sociale: isCompany ? rawName : '',
+            nome: parsedNome,
+            cognome: parsedCognome,
+            codice_fiscale: clientData.cf || clientData.codice_fiscale || '',
+            p_iva: clientData.vat || clientData.p_iva || '',
+            indirizzo: clientData.address || '',
+            cap: clientData.cap || '',
+            comune: clientData.city || '',
+            provincia: clientData.province || 'RM',
+            telefono: clientData.phone || clientData.telefono || '',
+            email: clientData.email || '',
+          }),
     });
     setClientSuggestOpen(false);
   };
 
-  const resetResponsabileDefault = () => {
-    updateField('responsabile', { ...DEFAULT_RESPONSABILE });
+  const copyUbicazioneToResponsabile = () => {
+    const ub = activeLibretto.ubicazione || {};
+    const fullVia = [ub.indirizzo, ub.civico].filter(Boolean).join(' ');
+    updateField('responsabile', {
+      ...(activeLibretto.responsabile || createEmptyResponsabile()),
+      indirizzo: fullVia,
+      cap: ub.cap || '',
+      comune: ub.comune || '',
+      provincia: ub.provincia || 'RM',
+    });
+  };
+
+  const clearResponsabile = () => {
+    const q = activeLibretto.responsabile?.qualifica;
+    updateField(
+      'responsabile',
+      createEmptyResponsabile(q === 'terzo_responsabile' ? 'proprietario' : q || 'proprietario'),
+    );
   };
 
 const handleSave = async () => {
@@ -465,19 +528,25 @@ const handleSave = async () => {
             <div className="panel-head">
               <div>
                 <div className="eyebrow">Scheda 1 · Sez. 1.6</div>
-                <h2 className="panel-title">Responsabile dell’Impianto (precompilato)</h2>
+                <h2 className="panel-title">Responsabile dell’Impianto (Cliente)</h2>
                 <p className="panel-sub">
-                  Precompilato con i dati di Mario Pimpini / CRI.MA. IMPIANTI S.R.L. — modificabile
-                  liberamente per ogni singolo libretto.
+                  Inserisci i dati del proprietario, occupante o amministratore (si compila in
+                  automatico scegliendo il cliente dalla rubrica). Usa «Terzo Responsabile» solo in
+                  caso di delega scritta a CRI.MA. IMPIANTI.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={resetResponsabileDefault}
-              >
-                Ripristina CRI.MA.
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={copyUbicazioneToResponsabile}
+                >
+                  Copia indirizzo impianto
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={clearResponsabile}>
+                  Svuota
+                </button>
+              </div>
             </div>
 
             <div className="chip-row" style={{ marginBottom: 14 }}>
@@ -488,7 +557,7 @@ const handleSave = async () => {
                   className={`chip ${
                     activeLibretto.responsabile?.qualifica === q.id ? 'is-chip-selected' : ''
                   }`}
-                  onClick={() => updateNested('responsabile', 'qualifica', q.id)}
+                  onClick={() => handleSelectQualifica(q.id)}
                 >
                   {q.label}
                 </button>
@@ -498,41 +567,40 @@ const handleSave = async () => {
             <div className="grid-3">
               {renderInputField({
                 id: 'lib-resp-cognome',
-                label: 'Cognome',
+                label: 'Cognome (o Legale Rapp.)',
                 value: activeLibretto.responsabile?.cognome || '',
                 onChange: (v) => updateNested('responsabile', 'cognome', v),
-                placeholder: 'Pimpini',
+                placeholder: 'Es. Rossi',
               })}
               {renderInputField({
                 id: 'lib-resp-nome',
                 label: 'Nome',
                 value: activeLibretto.responsabile?.nome || '',
                 onChange: (v) => updateNested('responsabile', 'nome', v),
-                placeholder: 'Mario',
+                placeholder: 'Es. Mario',
               })}
               {renderInputField({
                 id: 'lib-resp-cf',
                 label: 'Codice Fiscale',
                 value: activeLibretto.responsabile?.codice_fiscale || '',
                 onChange: (v) => updateNested('responsabile', 'codice_fiscale', v.toUpperCase()),
-                placeholder: 'PMPMRA69R30L182U',
+                placeholder: 'Opzionale se azienda',
               })}
             </div>
 
             <div className="grid-2" style={{ marginTop: 12 }}>
               {renderInputField({
                 id: 'lib-resp-rs',
-                label: 'Ragione Sociale',
+                label: 'Ragione Sociale (se società / condominio)',
                 value: activeLibretto.responsabile?.ragione_sociale || '',
                 onChange: (v) => updateNested('responsabile', 'ragione_sociale', v),
-                placeholder: 'CRI.MA. IMPIANTI S.R.L.',
+                placeholder: 'Es. ABITARE 2003 IMMOBILIARE S.R.L.',
               })}
               {renderInputField({
                 id: 'lib-resp-piva',
                 label: 'Partita IVA',
                 value: activeLibretto.responsabile?.p_iva || '',
                 onChange: (v) => updateNested('responsabile', 'p_iva', v),
-                placeholder: '17953441007',
               })}
             </div>
 
@@ -550,11 +618,34 @@ const handleSave = async () => {
                 onChange: (v) => updateNested('responsabile', 'comune', v),
               })}
               {renderInputField({
+                id: 'lib-resp-cap',
+                label: 'CAP',
+                value: activeLibretto.responsabile?.cap || '',
+                onChange: (v) => updateNested('responsabile', 'cap', v),
+                inputMode: 'numeric',
+              })}
+            </div>
+
+            <div className="grid-3" style={{ marginTop: 12 }}>
+              {renderInputField({
+                id: 'lib-resp-prov',
+                label: 'Provincia',
+                value: activeLibretto.responsabile?.provincia || '',
+                onChange: (v) => updateNested('responsabile', 'provincia', v.toUpperCase()),
+              })}
+              {renderInputField({
                 id: 'lib-resp-tel',
                 label: 'Telefono',
                 value: activeLibretto.responsabile?.telefono || '',
                 onChange: (v) => updateNested('responsabile', 'telefono', v),
                 inputMode: 'tel',
+              })}
+              {renderInputField({
+                id: 'lib-resp-email',
+                label: 'Email / PEC',
+                value: activeLibretto.responsabile?.email || '',
+                onChange: (v) => updateNested('responsabile', 'email', v),
+                type: 'email',
               })}
             </div>
           </div>
