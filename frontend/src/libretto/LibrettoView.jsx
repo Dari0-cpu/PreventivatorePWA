@@ -141,6 +141,7 @@ export function LibrettoView({
   onDeleteLibretto,
   onPrintLibretto,
   onConvertToDico,
+  onCreateRcee,
   clients,
   issuer,
 }) {
@@ -500,6 +501,19 @@ const handleSave = async () => {
                 }}
               >
                 Trasforma in Di.Co. →
+              </button>
+            ) : null}
+
+            {onCreateRcee ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateRcee(activeLibretto);
+                }}
+              >
+                Crea RCEE Tipo 2 →
               </button>
             ) : null}
           </div>

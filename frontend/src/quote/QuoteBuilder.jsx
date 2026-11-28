@@ -59,6 +59,17 @@ import {
   deleteLibrettoFromArchive,
 } from '../libretto/librettoModel';
 
+import { RceeView } from '../rcee/RceeView';
+import { RceePrintPreview } from '../rcee/RceePrintPreview';
+import {
+  createEmptyRcee,
+  createRceeFromLibretto,
+  computeNextRceeNumber,
+  getSavedRcees,
+  saveRceeToArchive,
+  deleteRceeFromArchive,
+} from '../rcee/rceeModel';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -153,6 +164,14 @@ const IconMenu = () => (
   </svg>
 );
 
+const IconClipboard = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+    <path d="M9 14l2 2 4-4" />
+  </svg>
+);
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -192,6 +211,9 @@ export default function QuoteBuilder() {
   const [libretti, setLibretti] = useState([]);
   const [activeLibretto, setActiveLibretto] = useState(() => createEmptyLibretto('1'));
 
+  const [rcees, setRcees] = useState([]);
+  const [activeRcee, setActiveRcee] = useState(() => createEmptyRcee('1'));
+
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -228,6 +250,15 @@ export default function QuoteBuilder() {
         prev.committente_nome || (prev.macchine_frigo?.length || 0) > 0
           ? prev
           : createEmptyLibretto(computeNextLibrettoNumber(list)),
+      );
+    });
+
+    getSavedRcees().then((list) => {
+      setRcees(list);
+      setActiveRcee((prev) =>
+        prev.responsabile?.ragione_sociale || prev.ubicazione?.indirizzo
+          ? prev
+          : createEmptyRcee(computeNextRceeNumber(list)),
       );
     });
 
@@ -570,6 +601,50 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo RCEE Tipo 2 --- */
+  const handleSaveRcee = async (rceeData) => {
+    const updatedList = await saveRceeToArchive(rceeData);
+    setRcees(updatedList);
+  };
+
+  const handleDeleteRcee = async (rceeId) => {
+    if (!window.confirm('Eliminare definitivamente questo Rapporto RCEE Tipo 2?')) return;
+    const updatedList = await deleteRceeFromArchive(rceeId);
+    setRcees(updatedList);
+    if (activeRcee.id === rceeId) {
+      setActiveRcee(updatedList[0] || createEmptyRcee(computeNextRceeNumber(updatedList)));
+    }
+  };
+
+  const handleNewRcee = () => {
+    setActiveRcee(createEmptyRcee(computeNextRceeNumber(rcees)));
+  };
+
+  const handleCreateRceeFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextRceeNumber(rcees);
+    const draft = createRceeFromLibretto(sourceLibretto, nextNum);
+    setActiveRcee(draft);
+    setActiveView('rcee');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintRcee = () => {
+    const previousTitle = document.title;
+    const num = (activeRcee.rcee_number || 'bozza').trim();
+    const client = (
+      activeRcee.responsabile?.ragione_sociale ||
+      activeRcee.responsabile?.cognome ||
+      'Impianto'
+    )
+      .trim()
+      .replace(/\s+/g, '_');
+    document.title = `RCEE_Tipo2_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -608,6 +683,15 @@ export default function QuoteBuilder() {
       sub:
         activeLibretto.committente_nome?.trim() ||
         'Regione Lazio R.R. 30/2020 · Compilazione AI da targhette',
+    },
+    rcee: {
+      title: activeRcee.rcee_number
+        ? `RCEE Tipo 2 N° ${activeRcee.rcee_number}`
+        : 'Rapporto RCEE Tipo 2',
+      sub:
+        activeRcee.responsabile?.ragione_sociale ||
+        activeRcee.ubicazione?.indirizzo ||
+        'Allegato III (Gruppi Frigo / PdC) · Compilabile in loco',
     },
   }[activeView];
 
@@ -702,6 +786,16 @@ export default function QuoteBuilder() {
               <IconBook/>
               <span>Libretto Impianto</span>
               <span className="nav-badge">{libretti.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'rcee' ? 'is-active' : ''}`}
+              onClick={() => switchView('rcee')}
+            >
+              <IconClipboard />
+              <span>RCEE Tipo 2</span>
+              <span className="nav-badge">{rcees.length}</span>
             </button>
           </nav>
 
@@ -1035,7 +1129,22 @@ export default function QuoteBuilder() {
                   onDeleteLibretto: handleDeleteLibretto,
                   onPrintLibretto: handlePrintLibretto,
                   onConvertToDico: handleCreateDicoFromLibretto,
+                  onCreateRcee: handleCreateRceeFromLibretto,
                   clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'rcee'
+              ? React.createElement(RceeView, {
+                  rcees,
+                  activeRcee,
+                  onChangeRcee: setActiveRcee,
+                  onSelectRcee: setActiveRcee,
+                  onNewRcee: handleNewRcee,
+                  onSaveRcee: handleSaveRcee,
+                  onDeleteRcee: handleDeleteRcee,
+                  onPrintRcee: handlePrintRcee,
                   issuer: quote.issuer,
                 })
               : null}
@@ -1083,7 +1192,12 @@ export default function QuoteBuilder() {
                 libretto: activeLibretto,
                 issuer: quote.issuer,
               })
-            : React.createElement(QuotePreview, { quote })}
+            : activeView === 'rcee'
+              ? React.createElement(RceePrintPreview, {
+                  rcee: activeRcee,
+                  issuer: quote.issuer,
+                })
+              : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );
