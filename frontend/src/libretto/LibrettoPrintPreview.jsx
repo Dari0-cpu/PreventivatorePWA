@@ -34,9 +34,19 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
   const companyPhone = issuer?.phone || '+39 348 3352372';
   const companyEmail = issuer?.email || 'info.crimaimpianti@gmail.com';
 
+const formatCivico = (civ) => {
+    const clean = String(civ || '').trim();
+    if (!clean) return '';
+    if (/^(s\.?\s*n\.?\s*c\.?|s\.?\s*c\.?)$/i.test(clean)) return 's.n.c.';
+    if (/^(n°|n\.|num)/i.test(clean)) return clean;
+    return `n° ${clean}`;
+  };
+
+  const formattedCivico = formatCivico(ub.civico);
+
   const fullAddress = [
     ub.indirizzo,
-    ub.civico ? `n° ${ub.civico}` : '',
+    formattedCivico,
     ub.cap,
     ub.comune,
     ub.provincia ? `(${ub.provincia})` : '',
@@ -52,6 +62,10 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
 
   const fullResponsabile = [resp.cognome, resp.nome].filter(Boolean).join(' ');
   const responsabileDisplay = fullResponsabile || resp.ragione_sociale || '—';
+  const responsabileSignLabel =
+    fullResponsabile && resp.ragione_sociale
+      ? `${fullResponsabile} — ${resp.ragione_sociale}`
+      : fullResponsabile || resp.ragione_sociale || 'Firma del Responsabile';
   const qualificaLabel =
     QUALIFICHE_RESPONSABILE.find((q) => q.id === resp.qualifica)?.label || 'Responsabile';
 
@@ -185,7 +199,7 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
               </div>
               <div>
                 <span className="lib-k">Committente / Utente</span>
-                <span className="lib-v">{libretto.committente_nome || fullResponsabile}</span>
+                <span className="lib-v">{libretto.committente_nome || responsabileDisplay}</span>
               </div>
               <div>
                 <span className="lib-k">Responsabile dell’impianto ({qualificaLabel})</span>
@@ -254,7 +268,7 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
           <div className="dico-quadro-grid">
             <div>
               <strong>Indirizzo:</strong> {ub.indirizzo || '—'}{' '}
-              {ub.civico ? `n° ${ub.civico}` : ''}
+              {formattedCivico}
             </div>
             <div>
               <strong>Comune / Prov. / CAP:</strong>{' '}
@@ -264,7 +278,7 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
             </div>
             <div>
               <strong>Scala / Piano / Interno:</strong>{' '}
-              {[ub.scala, ub.piano, ub.interno].filter(Boolean).join(' / ') || '—'}
+              {subAddressParts.join(' · ') || '—'}
             </div>
             <div>
               <strong>Dati Catastali (Lazio):</strong> Foglio <strong>{ub.foglio || '—'}</strong> ·
@@ -363,7 +377,7 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
 
           <div className="dico-quadro-grid">
             <div>
-              <strong>Cognome e Nome:</strong> {fullResponsabile}
+              <strong>Cognome e Nome:</strong> {fullResponsabile || '—'}
             </div>
             <div>
               <strong>Codice Fiscale:</strong> {resp.codice_fiscale || '—'}
@@ -400,7 +414,7 @@ export function LibrettoPrintPreview({ libretto, issuer }) {
           </div>
           <div className="dico-sign-box">
             <div>Il Responsabile dell’Impianto</div>
-            <div className="dico-sign-line">{fullResponsabile}</div>
+            <div className="dico-sign-line">{responsabileSignLabel}</div>
           </div>
         </div>
 

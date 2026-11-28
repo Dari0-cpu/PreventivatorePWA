@@ -420,11 +420,27 @@ const handleSave = async () => {
     );
   };
 
+  const SIGLA_PREFIX = {
+    macchine_frigo: 'GF',
+    unita_interne: 'UI',
+    caldaie: 'GT',
+  };
+
+  const renumberList = (listKey, list) => {
+    const prefix = SIGLA_PREFIX[listKey];
+    if (!prefix) return list;
+    const defaultPattern = new RegExp(`^${prefix}\\s*\\d+$`, 'i');
+    return list.map((row, idx) => {
+      const current = String(row.sigla || '').trim();
+      return !current || defaultPattern.test(current)
+        ? { ...row, sigla: `${prefix} ${idx + 1}` }
+        : row;
+    });
+  };
+
   const removeListItem = (listKey, id) => {
-    updateField(
-      listKey,
-      (activeLibretto[listKey] || []).filter((row) => row.id !== id),
-    );
+    const filtered = (activeLibretto[listKey] || []).filter((row) => row.id !== id);
+    updateField(listKey, renumberList(listKey, filtered));
   };
 
   const pendingPhotosCount = queuedPhotos.filter(
@@ -1435,6 +1451,34 @@ const handleSave = async () => {
                 + Aggiungi Unità Interna
               </button>
             </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {(activeLibretto.unita_interne || []).length > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      updateField(
+                        'unita_interne',
+                        renumberList('unita_interne', activeLibretto.unita_interne || []),
+                      )
+                    }
+                  >
+                    Rinumera UI
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    updateField('unita_interne', [
+                      ...(activeLibretto.unita_interne || []),
+                      createEmptyUnitaInterna((activeLibretto.unita_interne || []).length + 1),
+                    ])
+                  }
+                >
+                  + Aggiungi Unità Interna
+                </button>
+              </div>
 
             {(activeLibretto.unita_interne || []).length === 0 ? (
               <div className="small muted">Nessuna unità interna separata.</div>
@@ -1461,6 +1505,13 @@ const handleSave = async () => {
                         options={TIPOLOGIE_UNITA_INTERNA}
                         onChange={(v) => updateListItem('unita_interne', u.id, 'tipologia', v)}
                       />
+                      {renderInputField({
+                        id: `ui-sigla-${u.id}`,
+                        label: 'Sigla',
+                        value: u.sigla,
+                        placeholder: `UI ${idx + 1}`,
+                        onChange: (v) => updateListItem('unita_interne', u.id, 'sigla', v),
+                      })}
                       {renderInputField({
                         id: `ui-loc-${u.id}`,
                         label: 'Locale (es. Soggiorno)',
