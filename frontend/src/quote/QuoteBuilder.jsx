@@ -1248,25 +1248,7 @@ export default function QuoteBuilder() {
                   onPrintLibretto: handlePrintLibretto,
                   onConvertToDico: handleCreateDicoFromLibretto,
                   onCreateRcee: handleCreateRceeFromLibretto,
-                  clients,
-                  issuer: quote.issuer,
-                })
-              : null}
-
-
-            {activeView === 'libretto'
-              ? React.createElement(LibrettoView, {
-                  libretti,
-                  activeLibretto,
-                  onChangeLibretto: setActiveLibretto,
-                  onSelectLibretto: setActiveLibretto,
-                  onNewLibretto: handleNewLibretto,
-                  onSaveLibretto: handleSaveLibretto,
-                  onDeleteLibretto: handleDeleteLibretto,
-                  onPrintLibretto: handlePrintLibretto,
-                  onConvertToDico: handleCreateDicoFromLibretto,
-                  onCreateRcee: handleCreateRceeFromLibretto,
-                  onCreateContratto: handleCreateContrattoFromLibretto,
+                  onCreateContratto: handleCreateContrattoFromLibretto, // <--- AGGIUNGI QUESTA RIGA
                   clients,
                   issuer: quote.issuer,
                 })
