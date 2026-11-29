@@ -671,6 +671,61 @@ export function DashboardView({
             grid-template-columns: 1fr;
           }
         }
+
+        /* --- PULSANTE FLOTTANTE TOOLBOX --- */
+        .dash-fab-toolbox {
+          position: fixed;
+          right: 24px;
+          bottom: 24px;
+          z-index: 35;
+          height: 54px;
+          min-width: 54px;
+          padding: 0 15px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: #14532d;
+          color: #ffffff;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0;
+          cursor: pointer;
+          box-shadow: 0 10px 26px rgba(20, 83, 45, 0.34);
+          transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, gap 0.2s ease, padding 0.2s ease;
+        }
+        .dash-fab-toolbox:hover {
+          background: #166534;
+          transform: translateY(-3px);
+          box-shadow: 0 14px 32px rgba(20, 83, 45, 0.42);
+          gap: 9px;
+          padding: 0 18px;
+        }
+        .dash-fab-toolbox:active {
+          transform: translateY(-1px) scale(0.97);
+        }
+        .dash-fab-label {
+          max-width: 0;
+          overflow: hidden;
+          white-space: nowrap;
+          font-size: 13.5px;
+          font-weight: 600;
+          opacity: 0;
+          transition: max-width 0.22s ease, opacity 0.18s ease;
+        }
+        .dash-fab-toolbox:hover .dash-fab-label,
+        .dash-fab-toolbox:focus-visible .dash-fab-label {
+          max-width: 140px;
+          opacity: 1;
+        }
+        @media (max-width: 600px) {
+          .dash-fab-toolbox {
+            right: 16px;
+            bottom: 18px;
+            height: 52px;
+            min-width: 52px;
+            padding: 0 14px;
+          }
+        }
       `}</style>
 
       {/* ==================== 1. BARRA SPOTLIGHT + CREA NUOVO ==================== */}
@@ -992,6 +1047,39 @@ export function DashboardView({
           )}
         </div>
       </div>
+
+      {/* ==================== PULSANTE FLOTTANTE TOOLBOX CALCOLI ==================== */}
+      <button
+        type="button"
+        className="dash-fab-toolbox no-print"
+        onClick={() => onNavigateView?.('toolbox')}
+        title="Apri Toolbox Calcoli da Cantiere"
+        aria-label="Apri Toolbox Calcoli"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ flexShrink: 0 }}
+        >
+          <rect x="4" y="2" width="16" height="20" rx="2" />
+          <line x1="8" y1="6" x2="16" y2="6" />
+          <line x1="8" y1="11" x2="8.01" y2="11" />
+          <line x1="12" y1="11" x2="12.01" y2="11" />
+          <line x1="16" y1="11" x2="16.01" y2="11" />
+          <line x1="8" y1="15" x2="8.01" y2="15" />
+          <line x1="12" y1="15" x2="12.01" y2="15" />
+          <line x1="16" y1="15" x2="16.01" y2="15" />
+          <line x1="8" y1="19" x2="16" y2="19" />
+        </svg>
+        <span className="dash-fab-label">Toolbox Calcoli</span>
+      </button>
     </div>
   );
 }
