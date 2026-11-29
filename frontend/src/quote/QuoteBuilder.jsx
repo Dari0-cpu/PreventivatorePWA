@@ -1903,6 +1903,7 @@ export default function QuoteBuilder() {
                   interventi,
                   fgasList,
                   verbali,
+                  raees,
                   getQuoteTotal: (q) => computeQuoteTotals(q?.sections || []).total,
                   onOpenItem: handleOpenFromDashboard,
                   onCreateNew: handleCreateFromDashboard,

@@ -90,6 +90,7 @@ export function DashboardView({
   interventi = [],
   fgasList = [],
   verbali = [],
+  raees = [],
   getQuoteTotal,
   onOpenItem,
   onCreateNew,
@@ -130,6 +131,7 @@ export function DashboardView({
         interventi,
         fgasList,
         verbali,
+        raees,
         getQuoteTotal,
       }),
     [
@@ -144,6 +146,7 @@ export function DashboardView({
       interventi,
       fgasList,
       verbali,
+      raees,
       getQuoteTotal,
     ],
   );

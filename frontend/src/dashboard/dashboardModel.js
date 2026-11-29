@@ -118,6 +118,7 @@ export function buildDashboardData({
   interventi = [],
   fgasList = [],
   verbali = [],
+  raees = [],
   getQuoteTotal,
 } = {}) {
   const today = todayIso();
