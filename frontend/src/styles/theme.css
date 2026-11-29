@@ -2232,3 +2232,283 @@ a {
   background: var(--danger-soft);
   color: var(--danger);
 }
+
+/* ============================================================
+   PULSANTE SOLE / LUNA (ANIMAZIONE)
+   ============================================================ */
+.theme-toggle-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.theme-toggle-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.theme-icon-stack {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-icon {
+  position: absolute;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+/* Tema chiaro: Sole visibile, Luna nascosta */
+.theme-icon-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.theme-icon-moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+/* Tema scuro: Sole ruota via, appare la Luna */
+.theme-toggle-btn.is-dark .theme-icon-sun {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+.theme-toggle-btn.is-dark .theme-icon-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+
+/* ============================================================
+   TEMA SCURO GLOBALE (SOLO SCHERMO — STAMPE A4 SEMPRE BIANCHE)
+   ============================================================ */
+@media screen {
+  html[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --surface: #131c2e;
+    --surface-2: #1b263b;
+    --border: #263449;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --ink: #f1f5f9;
+  }
+
+  html[data-theme='dark'] body,
+  html[data-theme='dark'] .app-shell,
+  html[data-theme='dark'] .app-main {
+    background: #0b1220;
+    color: #f1f5f9;
+  }
+
+  /* Sidebar e Topbar */
+  html[data-theme='dark'] .app-sidebar,
+  html[data-theme='dark'] .app-topbar,
+  html[data-theme='dark'] .totals-bar,
+  html[data-theme='dark'] .preview-mobile-open {
+    background: #111827;
+    border-color: #263449;
+    color: #f1f5f9;
+  }
+
+  html[data-theme='dark'] .topbar-title,
+  html[data-theme='dark'] .sidebar-brand-name,
+  html[data-theme='dark'] .panel-title,
+  html[data-theme='dark'] .dash-resume-title,
+  html[data-theme='dark'] .dash-kpi-val,
+  html[data-theme='dark'] .dash-card-title,
+  html[data-theme='dark'] .dash-tl-title,
+  html[data-theme='dark'] .dash-spot-title,
+  html[data-theme='dark'] .dash-create-option strong,
+  html[data-theme='dark'] .archive-client {
+    color: #f8fafc;
+  }
+
+  html[data-theme='dark'] .topbar-sub,
+  html[data-theme='dark'] .sidebar-brand-sub,
+  html[data-theme='dark'] .sidebar-section-label,
+  html[data-theme='dark'] .sidebar-footer,
+  html[data-theme='dark'] .panel-sub,
+  html[data-theme='dark'] .eyebrow,
+  html[data-theme='dark'] .muted,
+  html[data-theme='dark'] .field-label,
+  html[data-theme='dark'] .dash-resume-eyebrow,
+  html[data-theme='dark'] .dash-resume-sub,
+  html[data-theme='dark'] .dash-kpi-label,
+  html[data-theme='dark'] .dash-kpi-sub,
+  html[data-theme='dark'] .dash-tl-sub,
+  html[data-theme='dark'] .dash-tl-date,
+  html[data-theme='dark'] .dash-spot-sub,
+  html[data-theme='dark'] .dash-seg-legend,
+  html[data-theme='dark'] .dash-create-option span,
+  html[data-theme='dark'] .dash-econ-table th,
+  html[data-theme='dark'] .archive-obj {
+    color: #94a3b8;
+  }
+
+  /* Voci Sidebar */
+  html[data-theme='dark'] .nav-item {
+    color: #cbd5e1;
+  }
+  html[data-theme='dark'] .nav-item:hover {
+    background: #1e293b;
+    color: #f8fafc;
+  }
+  html[data-theme='dark'] .nav-item.is-active {
+    background: rgba(34, 197, 94, 0.16);
+    color: #86efac;
+  }
+  html[data-theme='dark'] .nav-badge {
+    background: #1e293b;
+    color: #cbd5e1;
+  }
+  html[data-theme='dark'] .nav-badge-accent {
+    background: #166534;
+    color: #dcfce7;
+  }
+
+  /* Pannelli, Card, Dashboard, Archivi */
+  html[data-theme='dark'] .panel,
+  html[data-theme='dark'] .dash-resume-card,
+  html[data-theme='dark'] .dash-kpi-card,
+  html[data-theme='dark'] .dash-card,
+  html[data-theme='dark'] .dash-spotlight-panel,
+  html[data-theme='dark'] .dash-create-menu,
+  html[data-theme='dark'] .archive-table-wrap,
+  html[data-theme='dark'] .dico-archive-box,
+  html[data-theme='dark'] .suggest {
+    background: #131c2e;
+    border-color: #263449;
+    color: #f1f5f9;
+  }
+
+  html[data-theme='dark'] .section-card,
+  html[data-theme='dark'] .dico-archive-item {
+    background: #1b263b;
+    border-color: #2c3d55;
+    color: #f1f5f9;
+  }
+
+  html[data-theme='dark'] .dico-archive-item.is-selected {
+    background: rgba(34, 197, 94, 0.14);
+    border-color: #22c55e;
+  }
+
+  /* Input, Select, Textarea, Ricerca */
+  html[data-theme='dark'] .input,
+  html[data-theme='dark'] .select,
+  html[data-theme='dark'] .textarea,
+  html[data-theme='dark'] .dash-search-input {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+
+  html[data-theme='dark'] .input::placeholder,
+  html[data-theme='dark'] .textarea::placeholder,
+  html[data-theme='dark'] .dash-search-input::placeholder {
+    color: #64748b;
+  }
+
+  html[data-theme='dark'] .dash-search-clear {
+    background: #1e293b;
+    color: #cbd5e1;
+  }
+
+  /* Pulsanti secondari, Chip, Tab */
+  html[data-theme='dark'] .btn-ghost,
+  html[data-theme='dark'] .btn-icon,
+  html[data-theme='dark'] .theme-toggle-btn {
+    background: #1b263b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
+  html[data-theme='dark'] .btn-ghost:hover,
+  html[data-theme='dark'] .btn-icon:hover,
+  html[data-theme='dark'] .theme-toggle-btn:hover {
+    background: #25344f;
+    color: #ffffff;
+  }
+
+  html[data-theme='dark'] .theme-toggle-btn.is-dark {
+    color: #fde047;
+    border-color: #3b4c6b;
+  }
+
+  html[data-theme='dark'] .chip,
+  html[data-theme='dark'] .dico-tab {
+    background: #1b263b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  html[data-theme='dark'] .chip.is-chip-selected,
+  html[data-theme='dark'] .dico-tab.is-active {
+    background: #166534;
+    border-color: #22c55e;
+    color: #ffffff;
+  }
+
+  html[data-theme='dark'] .status-pill {
+    background: rgba(34, 197, 94, 0.16);
+    color: #86efac;
+  }
+
+  /* Hover liste, Timeline e Tabelle */
+  html[data-theme='dark'] .dash-tl-row,
+  html[data-theme='dark'] .dash-spot-item,
+  html[data-theme='dark'] .dash-econ-table td,
+  html[data-theme='dark'] .dico-archive-open,
+  html[data-theme='dark'] .suggest-item {
+    color: #f1f5f9;
+  }
+
+  html[data-theme='dark'] .dash-tl-row:hover,
+  html[data-theme='dark'] .dash-spot-item:hover,
+  html[data-theme='dark'] .dash-create-option:hover,
+  html[data-theme='dark'] .dash-econ-table tbody tr:hover,
+  html[data-theme='dark'] .suggest-item:hover {
+    background: #1e293b;
+  }
+
+  html[data-theme='dark'] .dash-tl-row:not(:last-child)::before {
+    background: #263449;
+  }
+
+  html[data-theme='dark'] .dash-econ-table th,
+  html[data-theme='dark'] .dash-econ-table td,
+  html[data-theme='dark'] .archive-row,
+  html[data-theme='dark'] .dico-tabs {
+    border-color: #263449;
+  }
+
+  html[data-theme='dark'] .dash-seg-bar {
+    background: #1e293b;
+  }
+
+  /* Anteprima fogli A4: cornice scura ma FOGLIO SEMPRE BIANCO CARTA */
+  html[data-theme='dark'] .doc-frame {
+    background: #0f172a;
+    border-color: #263449;
+  }
+
+  html[data-theme='dark'] .dico-doc,
+  html[data-theme='dark'] .dico-page,
+  html[data-theme='dark'] #documento-preventivo {
+    background: #ffffff;
+    color: #0f172a;
+  }
+}

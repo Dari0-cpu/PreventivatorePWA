@@ -298,6 +298,59 @@ const IconCalculator = () => (
   </svg>
 );
 
+const ThemeToggleBtn = ({ theme, onToggle }) => {
+  const isDark = theme === 'dark';
+  return (
+    <button
+      type="button"
+      className={`btn btn-icon theme-toggle-btn ${isDark ? 'is-dark' : ''}`}
+      onClick={onToggle}
+      title={isDark ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+      aria-label={isDark ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+    >
+      <span className="theme-icon-stack" aria-hidden="true">
+        {/* Sole */}
+        <svg
+          className="theme-icon theme-icon-sun"
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="5" />
+          <line x1="12" y1="1" x2="12" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="23" />
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+          <line x1="1" y1="12" x2="3" y2="12" />
+          <line x1="21" y1="12" x2="23" y2="12" />
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+        </svg>
+
+        {/* Luna */}
+        <svg
+          className="theme-icon theme-icon-moon"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </span>
+    </button>
+  );
+};
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -324,6 +377,26 @@ export default function QuoteBuilder() {
 
   // Di base apre sempre su Preventivo nuovo ('editor')
   const [activeView, setActiveView] = useState('dashboard');
+
+  const [theme, setTheme] = useState(() => {
+    try {
+      return window.localStorage.getItem('crima_theme') || 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem('crima_theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobilePreview, setMobilePreview] = useState(false);
 
@@ -1642,9 +1715,9 @@ export default function QuoteBuilder() {
                 </button>
               ) : null}
 
+              <ThemeToggleBtn theme={theme} onToggle={toggleTheme} />
             </div>
           </header>
-
           <main className="tp-container">
             {activeView === 'dashboard'
               ? React.createElement(DashboardView, {
