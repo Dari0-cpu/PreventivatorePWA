@@ -93,6 +93,18 @@ import {
   deleteRcee1FromArchive,
 } from '../rcee1/rcee1Model';
 
+import { InterventoView } from '../interventi/InterventoView';
+import { InterventoPrintPreview } from '../interventi/InterventoPrintPreview';
+import {
+  createEmptyIntervento,
+  createInterventoFromLibretto,
+  computeNextInterventoNumber,
+  getSavedInterventi,
+  saveInterventoToArchive,
+  deleteInterventoFromArchive,
+  getInterventoLocationString,
+} from '../interventi/interventoModel';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -209,6 +221,12 @@ const IconContract = () => (
   </svg>
 );
 
+const IconWrench = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </svg>
+);
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -256,6 +274,9 @@ export default function QuoteBuilder() {
 
   const [contratti, setContratti] = useState([]);
   const [activeContratto, setActiveContratto] = useState(() => createEmptyContratto('1'));
+
+  const [interventi, setInterventi] = useState([]);
+  const [activeIntervento, setActiveIntervento] = useState(() => createEmptyIntervento('1'));
 
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -320,6 +341,15 @@ export default function QuoteBuilder() {
         prev.committente?.ragione_sociale || prev.ubicazione?.indirizzo
           ? prev
           : createEmptyContratto(computeNextContrattoNumber(list)),
+      );
+    });
+
+    getSavedInterventi().then((list) => {
+      setInterventi(list);
+      setActiveIntervento((prev) =>
+        prev.committente?.nome || prev.lavoro_eseguito
+          ? prev
+          : createEmptyIntervento(computeNextInterventoNumber(list)),
       );
     });
 
@@ -817,6 +847,120 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo Rapporti di Intervento --- */
+  const handleSaveIntervento = async (intData) => {
+    const updatedList = await saveInterventoToArchive(intData);
+    setInterventi(updatedList);
+  };
+
+  const handleDeleteIntervento = async (intId) => {
+    if (!window.confirm('Eliminare definitivamente questo Rapporto di Intervento?')) return;
+    const updatedList = await deleteInterventoFromArchive(intId);
+    setInterventi(updatedList);
+    if (activeIntervento.id === intId) {
+      setActiveIntervento(
+        updatedList[0] || createEmptyIntervento(computeNextInterventoNumber(updatedList)),
+      );
+    }
+  };
+
+  const handleNewIntervento = () => {
+    setActiveIntervento(createEmptyIntervento(computeNextInterventoNumber(interventi)));
+  };
+
+  const handleCreateInterventoFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextInterventoNumber(interventi);
+    const draft = createInterventoFromLibretto(sourceLibretto, nextNum);
+    setActiveIntervento(draft);
+    setActiveView('interventi');
+    setSidebarOpen(false);
+  };
+
+  const handleScheduleFromIntervento = (item) => {
+    const isFgas = Boolean(item.fgas?.attivo && !item.fgas?.trasmesso_banca_dati);
+    const addr = getInterventoLocationString(item);
+    setCalendarPrefill({
+      client_name: item.committente?.nome || '',
+      address: addr,
+      phone: item.committente?.telefono || item.telefono_loco || '',
+      title: isFgas
+        ? `Trasmissione Banca Dati F-Gas (Rapp. N° ${item.rapporto_number || '—'})`
+        : `Follow-up intervento (Rapp. N° ${item.rapporto_number || '—'})`,
+      notes: isFgas
+        ? `SCADENZA 30 GIORNI da ${formatDate(item.date)}: caricare su bancadati.fgas.it (${
+            item.fgas.fluido || 'Gas'
+          } ${item.fgas.kg_aggiunti || item.fgas.kg_recuperati || ''} kg).`
+        : item.raccomandazioni || item.titolo_intervento || '',
+    });
+    setActiveView('calendar');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateQuoteFromIntervento = async (item) => {
+    const hasDraftContent = quote.client.name.trim() || quote.object_title.trim();
+    if (
+      hasDraftContent &&
+      !window.confirm(
+        'Creare un nuovo preventivo da questo Rapporto di Intervento? La bozza corrente verrà sostituita.',
+      )
+    ) {
+      return;
+    }
+
+    const nextNum = await fetchNextQuoteNumber();
+    startNewQuote();
+    setField('quote_number', nextNum);
+    applyClient({
+      name: item.committente?.nome || '',
+      tax_id: item.committente?.p_iva_cf || '',
+      address: item.committente?.indirizzo || '',
+      cap: item.committente?.cap || '',
+      city: item.committente?.comune || '',
+      province: item.committente?.provincia || 'RM',
+      phone: item.committente?.telefono || '',
+      email: item.committente?.email || '',
+    });
+    setField(
+      'object_title',
+      item.titolo_intervento ||
+        `Preventivo lavori (Rif. Rapporto Intervento N° ${item.rapporto_number || '—'})`,
+    );
+
+    const bodyLines = [
+      item.difetto_segnalato ? `Riscontro sopralluogo: ${item.difetto_segnalato}` : '',
+      item.raccomandazioni ? `Intervento proposto: ${item.raccomandazioni}` : '',
+      ...(item.materiali || [])
+        .filter((m) => m.descrizione)
+        .map((m) => `- ${m.descrizione} (${m.quantita || 1} ${m.unita || 'pz'})`),
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    if (bodyLines) {
+      const firstSection = {
+        ...createEmptySection(item.titolo_intervento || 'Preventivo di spesa'),
+        body: noteBodyToQuoteHtml(bodyLines),
+      };
+      setField('sections', [firstSection]);
+    }
+
+    setActiveView('editor');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintIntervento = () => {
+    const previousTitle = document.title;
+    const num = (activeIntervento.rapporto_number || 'bozza').trim();
+    const client = (activeIntervento.committente?.nome || 'Cliente')
+      .trim()
+      .replace(/\s+/g, '_');
+    document.title = `Rapporto_Intervento_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -885,6 +1029,15 @@ export default function QuoteBuilder() {
         activeContratto.committente?.ragione_sociale ||
         activeContratto.ubicazione?.indirizzo ||
         'Piano di manutenzione programmata D.P.R. 74/2013 & R.R. Lazio 30/2020',
+    },
+
+    interventi: {
+      title: activeIntervento.rapporto_number
+        ? `Rapporto Intervento N° ${activeIntervento.rapporto_number}`
+        : 'Rapporto di Intervento',
+      sub:
+        activeIntervento.committente?.nome?.trim() ||
+        'Foglio di lavoro da cantiere con firma su schermo · R.R. Lazio 30/2020',
     },
   }[activeView];
 
@@ -959,6 +1112,16 @@ export default function QuoteBuilder() {
               {todayEventsCount > 0 ? (
                 <span className="nav-badge nav-badge-accent">{todayEventsCount}</span>
               ) : null}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'interventi' ? 'is-active' : ''}`}
+              onClick={() => switchView('interventi')}
+            >
+              <IconWrench />
+              <span>Rapporti Interv.</span>
+              <span className="nav-badge">{interventi.length}</span>
             </button>
 
             <button
@@ -1345,6 +1508,24 @@ export default function QuoteBuilder() {
                   onCreateRcee: handleCreateRceeFromLibretto,
                   onCreateRcee1: handleCreateRcee1FromLibretto,
                   onCreateContratto: handleCreateContrattoFromLibretto,
+                  onCreateIntervento: handleCreateInterventoFromLibretto,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'interventi'
+              ? React.createElement(InterventoView, {
+                  interventi,
+                  activeIntervento,
+                  onChangeIntervento: setActiveIntervento,
+                  onSelectIntervento: setActiveIntervento,
+                  onNewIntervento: handleNewIntervento,
+                  onSaveIntervento: handleSaveIntervento,
+                  onDeleteIntervento: handleDeleteIntervento,
+                  onPrintIntervento: handlePrintIntervento,
+                  onScheduleFollowUp: handleScheduleFromIntervento,
+                  onCreateQuoteFromIntervento: handleCreateQuoteFromIntervento,
                   clients,
                   issuer: quote.issuer,
                 })
@@ -1453,7 +1634,12 @@ export default function QuoteBuilder() {
                       contratto: activeContratto,
                       issuer: quote.issuer,
                     })
-                  : React.createElement(QuotePreview, { quote })}
+                  : activeView === 'interventi'
+                    ? React.createElement(InterventoPrintPreview, {
+                        intervento: activeIntervento,
+                        issuer: quote.issuer,
+                      })
+                    : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );

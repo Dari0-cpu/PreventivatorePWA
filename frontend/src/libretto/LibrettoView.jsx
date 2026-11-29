@@ -144,6 +144,7 @@ export function LibrettoView({
   onCreateRcee,
   onCreateRcee1,
   onCreateContratto,
+  onCreateIntervento,
   clients,
   issuer,
 }) {
@@ -497,7 +498,7 @@ const handleSave = async () => {
         </div>
 
         {/* GENERAZIONE RAPIDA DOCUMENTI DAL LIBRETTO */}
-        {onConvertToDico || onCreateRcee || onCreateRcee1 || onCreateContratto ? (
+        {onConvertToDico || onCreateRcee || onCreateRcee1 || onCreateContratto || onCreateIntervento ? (
           <div
             style={{
               display: 'flex',
@@ -560,6 +561,19 @@ const handleSave = async () => {
                 }}
               >
                 Contratto Manut. →
+              </button>
+            ) : null}
+
+            {onCreateIntervento ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateIntervento(activeLibretto);
+                }}
+              >
+                Rapporto Intervento →
               </button>
             ) : null}
           </div>
