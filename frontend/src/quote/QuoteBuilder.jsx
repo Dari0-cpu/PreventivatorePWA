@@ -132,6 +132,8 @@ import {
 } from '../verbali/verbaliModel';
 import { ToolboxView } from '../toolbox/ToolboxView';
 
+import { DashboardView } from '../dashboard/DashboardView';
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -154,6 +156,15 @@ const IconBook = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+  </svg>
+);
+
+const IconDashboard = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="14" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
   </svg>
 );
 
@@ -312,7 +323,7 @@ export default function QuoteBuilder() {
   } = useQuote();
 
   // Di base apre sempre su Preventivo nuovo ('editor')
-  const [activeView, setActiveView] = useState('editor');
+  const [activeView, setActiveView] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobilePreview, setMobilePreview] = useState(false);
 
@@ -1155,12 +1166,120 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Navigazione e apertura documenti dalla Dashboard --- */
+  const handleOpenFromDashboard = (item) => {
+    if (!item) return;
+    switch (item.module) {
+      case 'quote':
+        if (typeof handleLoadQuote === 'function') {
+          handleLoadQuote(item.raw);
+        } else if (typeof loadQuote === 'function') {
+          loadQuote(item.raw);
+          setActiveView('editor');
+        } else {
+          setActiveView('archive');
+        }
+        break;
+      case 'interventi':
+        setActiveIntervento(item.raw);
+        setActiveView('interventi');
+        break;
+      case 'libretto':
+        setActiveLibretto(item.raw);
+        setActiveView('libretto');
+        break;
+      case 'dico':
+        setActiveDico(item.raw);
+        setActiveView('dico');
+        break;
+      case 'fgas':
+        setActiveFgas(item.raw);
+        setActiveView('fgas');
+        break;
+      case 'rcee1':
+        setActiveRcee1(item.raw);
+        setActiveView('rcee1');
+        break;
+      case 'rcee':
+        setActiveRcee(item.raw);
+        setActiveView('rcee');
+        break;
+      case 'contratti':
+        setActiveContratto(item.raw);
+        setActiveView('contratti');
+        break;
+      case 'verbali':
+        setActiveVerbale(item.raw);
+        setActiveView('verbali');
+        break;
+      case 'notes':
+        setActiveView('notes');
+        break;
+      default:
+        setActiveView('dashboard');
+    }
+    setSidebarOpen(false);
+  };
+
+  const handleCreateFromDashboard = (target) => {
+    switch (target) {
+      case 'editor':
+        if (typeof handleNewQuote === 'function') handleNewQuote();
+        else if (typeof startNewQuote === 'function') startNewQuote();
+        setActiveView('editor');
+        break;
+      case 'interventi':
+        handleNewIntervento();
+        setActiveView('interventi');
+        break;
+      case 'libretto':
+        handleNewLibretto();
+        setActiveView('libretto');
+        break;
+      case 'dico':
+        handleNewDico();
+        setActiveView('dico');
+        break;
+      case 'fgas':
+        handleNewFgas();
+        setActiveView('fgas');
+        break;
+      case 'rcee1':
+        handleNewRcee1();
+        setActiveView('rcee1');
+        break;
+      case 'rcee':
+        handleNewRcee();
+        setActiveView('rcee');
+        break;
+      case 'contratti':
+        handleNewContratto();
+        setActiveView('contratti');
+        break;
+      case 'verbali':
+        handleNewVerbale('prova_gas');
+        setActiveView('verbali');
+        break;
+      case 'calendar':
+        setActiveView('calendar');
+        break;
+      default:
+        setActiveView(target);
+    }
+    setSidebarOpen(false);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
   };
 
   const topbarMeta = {
+    dashboard: {
+      title: 'Dashboard',
+      sub: `${quote.issuer.name || 'CRI.MA. IMPIANTI S.R.L.'} · Panoramica operativa ed economica`,
+    },
+
     editor: {
       title: quote.quote_number ? `Preventivo N° ${quote.quote_number}` : 'Preventivo nuovo',
       sub: quote.client?.name?.trim() || 'Compila i campi per generare il documento',
@@ -1288,6 +1407,15 @@ export default function QuoteBuilder() {
 
           <nav className="sidebar-nav">
             <div className="sidebar-section-label">Menu</div>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'dashboard' ? 'is-active' : ''}`}
+              onClick={() => switchView('dashboard')}
+            >
+              <IconDashboard />
+              <span>Dashboard</span>
+            </button>
 
             <button
               type="button"
@@ -1525,6 +1653,25 @@ export default function QuoteBuilder() {
           </header>
 
           <main className="tp-container">
+            {activeView === 'dashboard'
+              ? React.createElement(DashboardView, {
+                  quotes: savedQuotes,
+                  notes,
+                  events: calendarEvents,
+                  dicos,
+                  libretti,
+                  rcees,
+                  rcee1s,
+                  contratti,
+                  interventi,
+                  fgasList,
+                  verbali,
+                  onOpenItem: handleOpenFromDashboard,
+                  onCreateNew: handleCreateFromDashboard,
+                  onNavigateView: switchView,
+                })
+              : null}
+
             {activeView === 'editor' ? (
               <div className="tp-layout">
                 <div className="tp-col">
