@@ -135,6 +135,7 @@ export function InterventoView({
   onPrintIntervento,
   onScheduleFollowUp,
   onCreateQuoteFromIntervento,
+  onCreateFgas,
   clients,
   issuer,
 }) {
@@ -416,6 +417,19 @@ export function InterventoView({
               onClick={() => onCreateQuoteFromIntervento(activeIntervento)}
             >
               Crea Preventivo →
+            </button>
+          ) : null}
+
+          {onCreateFgas ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={async () => {
+                await onSaveIntervento(activeIntervento);
+                onCreateFgas(activeIntervento);
+              }}
+            >
+              Scheda F-Gas →
             </button>
           ) : null}
         </div>

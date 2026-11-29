@@ -105,6 +105,23 @@ import {
   getInterventoLocationString,
 } from '../interventi/interventoModel';
 
+
+import { FgasView } from '../fgas/FgasView';
+import { FgasPrintPreview } from '../fgas/FgasPrintPreview';
+import {
+  createEmptyFgas,
+  createFgasFromLibretto,
+  createFgasFromIntervento,
+  computeNextFgasNumber,
+  computeFgasDeadlineInfo,
+  getFgasLocationDisplay,
+  getFgasOperatorDisplay,
+  getSavedFgasList,
+  saveFgasToArchive,
+  deleteFgasFromArchive,
+} from '../fgas/fgasModel';
+
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -227,6 +244,17 @@ const IconWrench = () => (
   </svg>
 );
 
+const IconSnowflake = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <line x1="12" y1="2" x2="12" y2="22" />
+    <path d="M20 16l-4-4 4-4" />
+    <path d="M4 8l4 4-4 4" />
+    <path d="M16 4l-4 4-4-4" />
+    <path d="M8 20l4-4 4 4" />
+  </svg>
+);
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -277,6 +305,9 @@ export default function QuoteBuilder() {
 
   const [interventi, setInterventi] = useState([]);
   const [activeIntervento, setActiveIntervento] = useState(() => createEmptyIntervento('1'));
+
+  const [fgasList, setFgasList] = useState([]);
+  const [activeFgas, setActiveFgas] = useState(() => createEmptyFgas('1'));
 
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -353,6 +384,15 @@ export default function QuoteBuilder() {
       );
     });
 
+    getSavedFgasList().then((list) => {
+      setFgasList(list);
+      setActiveFgas((prev) =>
+        prev.operatore?.ragione_sociale || prev.operatore?.cognome
+          ? prev
+          : createEmptyFgas(computeNextFgasNumber(list)),
+      );
+    });
+
     if (!quote.quote_number) {
       fetchNextQuoteNumber().then((nextNum) => setField('quote_number', nextNum));
     }
@@ -363,6 +403,11 @@ export default function QuoteBuilder() {
     const today = todayIso();
     return calendarEvents.filter((ev) => ev.date === today && !ev.done).length;
   }, [calendarEvents]);
+
+  const pendingFgasCount = useMemo(
+    () => fgasList.filter((item) => !item.trasmessa).length,
+    [fgasList],
+  );
 
   const filteredArchive = useMemo(() => {
     const q = archiveQuery.trim().toLowerCase();
@@ -961,6 +1006,73 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo Scheda Banca Dati F-Gas --- */
+  const handleSaveFgas = async (fgasData) => {
+    const updatedList = await saveFgasToArchive(fgasData);
+    setFgasList(updatedList);
+  };
+
+  const handleDeleteFgas = async (fgasId) => {
+    if (!window.confirm('Eliminare definitivamente questa Scheda F-Gas?')) return;
+    const updatedList = await deleteFgasFromArchive(fgasId);
+    setFgasList(updatedList);
+    if (activeFgas.id === fgasId) {
+      setActiveFgas(updatedList[0] || createEmptyFgas(computeNextFgasNumber(updatedList)));
+    }
+  };
+
+  const handleNewFgas = () => {
+    setActiveFgas(createEmptyFgas(computeNextFgasNumber(fgasList)));
+  };
+
+  const handleCreateFgasFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextFgasNumber(fgasList);
+    const draft = createFgasFromLibretto(sourceLibretto, nextNum);
+    setActiveFgas(draft);
+    setActiveView('fgas');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateFgasFromIntervento = (sourceIntervento) => {
+    const nextNum = computeNextFgasNumber(fgasList);
+    const draft = createFgasFromIntervento(sourceIntervento, nextNum);
+    setActiveFgas(draft);
+    setActiveView('fgas');
+    setSidebarOpen(false);
+  };
+
+  const handleScheduleFgasAlert = (scheda) => {
+    const dl = computeFgasDeadlineInfo(scheda.data_intervento, scheda.trasmessa);
+    const appsSummary = (scheda.apparecchi || [])
+      .map((a) => `${a.fabbricante || ''} ${a.modello || ''} (${a.fluido_frigorigeno || 'Gas'})`.trim())
+      .join('; ');
+    setCalendarPrefill({
+      date: dl.reminderIso || undefined,
+      client_name: getFgasOperatorDisplay(scheda.operatore),
+      address: getFgasLocationDisplay(scheda),
+      phone: scheda.operatore?.telefono || '',
+      title: `Invio Banca Dati F-Gas — Scheda N° ${scheda.scheda_number || '—'}`,
+      notes: `SCADENZA TASSATIVA 30 GG: ${formatDate(dl.deadlineIso) || '—'} (intervento del ${
+        formatDate(scheda.data_intervento) || '—'
+      }). Caricare su bancadati.fgas.it: ${appsSummary}.`,
+    });
+    setActiveView('calendar');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintFgas = () => {
+    const previousTitle = document.title;
+    const num = (activeFgas.scheda_number || 'bozza').trim();
+    const op = (getFgasOperatorDisplay(activeFgas.operatore) || 'Impianto')
+      .trim()
+      .replace(/\s+/g, '_');
+    document.title = `Scheda_FGas_${num}_${op}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -1039,6 +1151,15 @@ export default function QuoteBuilder() {
         activeIntervento.committente?.nome?.trim() ||
         'Foglio di lavoro da cantiere con firma su schermo · R.R. Lazio 30/2020',
     },
+
+    fgas: {
+      title: activeFgas.scheda_number
+        ? `Scheda F-Gas N° ${activeFgas.scheda_number}`
+        : 'Scheda Banca Dati F-Gas',
+      sub:
+        getFgasOperatorDisplay(activeFgas.operatore) ||
+        'D.P.R. 146/2018 · Trasmissione bancadati.fgas.it entro 30 gg',
+    },
   }[activeView];
 
   return (
@@ -1112,6 +1233,18 @@ export default function QuoteBuilder() {
               {todayEventsCount > 0 ? (
                 <span className="nav-badge nav-badge-accent">{todayEventsCount}</span>
               ) : null}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'fgas' ? 'is-active' : ''}`}
+              onClick={() => switchView('fgas')}
+            >
+              <IconSnowflake />
+              <span>Banca Dati F-Gas</span>
+              <span className={`nav-badge ${pendingFgasCount > 0 ? 'nav-badge-accent' : ''}`}>
+                {fgasList.length}
+              </span>
             </button>
 
             <button
@@ -1509,6 +1642,7 @@ export default function QuoteBuilder() {
                   onCreateRcee1: handleCreateRcee1FromLibretto,
                   onCreateContratto: handleCreateContrattoFromLibretto,
                   onCreateIntervento: handleCreateInterventoFromLibretto,
+                  onCreateFgas: handleCreateFgasFromLibretto,
                   clients,
                   issuer: quote.issuer,
                 })
@@ -1526,10 +1660,28 @@ export default function QuoteBuilder() {
                   onPrintIntervento: handlePrintIntervento,
                   onScheduleFollowUp: handleScheduleFromIntervento,
                   onCreateQuoteFromIntervento: handleCreateQuoteFromIntervento,
+                  onCreateFgas: handleCreateFgasFromIntervento,
                   clients,
                   issuer: quote.issuer,
                 })
               : null}
+
+            {activeView === 'fgas'
+              ? React.createElement(FgasView, {
+                  fgasList,
+                  activeFgas,
+                  onChangeFgas: setActiveFgas,
+                  onSelectFgas: setActiveFgas,
+                  onNewFgas: handleNewFgas,
+                  onSaveFgas: handleSaveFgas,
+                  onDeleteFgas: handleDeleteFgas,
+                  onPrintFgas: handlePrintFgas,
+                  onScheduleFgasAlert: handleScheduleFgasAlert,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
 
             {activeView === 'rcee1'
               ? React.createElement(Rcee1View, {
@@ -1639,7 +1791,12 @@ export default function QuoteBuilder() {
                         intervento: activeIntervento,
                         issuer: quote.issuer,
                       })
-                    : React.createElement(QuotePreview, { quote })}
+                    : activeView === 'fgas'
+                      ? React.createElement(FgasPrintPreview, {
+                          scheda: activeFgas,
+                          issuer: quote.issuer,
+                        })
+                      : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );

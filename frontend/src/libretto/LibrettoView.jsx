@@ -145,6 +145,7 @@ export function LibrettoView({
   onCreateRcee1,
   onCreateContratto,
   onCreateIntervento,
+  onCreateFgas,
   clients,
   issuer,
 }) {
@@ -498,7 +499,12 @@ const handleSave = async () => {
         </div>
 
         {/* GENERAZIONE RAPIDA DOCUMENTI DAL LIBRETTO */}
-        {onConvertToDico || onCreateRcee || onCreateRcee1 || onCreateContratto || onCreateIntervento ? (
+        {onConvertToDico ||
+        onCreateRcee ||
+        onCreateRcee1 ||
+        onCreateContratto ||
+        onCreateIntervento ||
+        onCreateFgas ? (
           <div
             style={{
               display: 'flex',
@@ -574,6 +580,19 @@ const handleSave = async () => {
                 }}
               >
                 Rapporto Intervento →
+              </button>
+            ) : null}
+
+            {onCreateFgas ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateFgas(activeLibretto);
+                }}
+              >
+                Scheda F-Gas →
               </button>
             ) : null}
           </div>
