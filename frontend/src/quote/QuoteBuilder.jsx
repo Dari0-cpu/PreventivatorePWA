@@ -121,6 +121,16 @@ import {
   deleteFgasFromArchive,
 } from '../fgas/fgasModel';
 
+import { VerbaliView } from '../verbali/VerbaliView';
+import { VerbaliPrintPreview } from '../verbali/VerbaliPrintPreview';
+import {
+  createEmptyVerbale,
+  computeNextVerbaleNumber,
+  getSavedVerbali,
+  saveVerbaleToArchive,
+  deleteVerbaleFromArchive,
+} from '../verbali/verbaliModel';
+import { ToolboxView } from '../toolbox/ToolboxView';
 
 /* Icone SVG minimali */
 const IconFile = () => (
@@ -255,6 +265,28 @@ const IconSnowflake = () => (
   </svg>
 );
 
+const IconFileCheck = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <path d="M9 15l2 2 4-4" />
+  </svg>
+);
+
+const IconCalculator = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="4" y="2" width="16" height="20" rx="2" />
+    <line x1="8" y1="6" x2="16" y2="6" />
+    <line x1="8" y1="11" x2="8.01" y2="11" />
+    <line x1="12" y1="11" x2="12.01" y2="11" />
+    <line x1="16" y1="11" x2="16.01" y2="11" />
+    <line x1="8" y1="15" x2="8.01" y2="15" />
+    <line x1="12" y1="15" x2="12.01" y2="15" />
+    <line x1="16" y1="15" x2="16.01" y2="15" />
+    <line x1="8" y1="19" x2="16" y2="19" />
+  </svg>
+);
+
 export default function QuoteBuilder() {
   const {
     quote,
@@ -308,6 +340,9 @@ export default function QuoteBuilder() {
 
   const [fgasList, setFgasList] = useState([]);
   const [activeFgas, setActiveFgas] = useState(() => createEmptyFgas('1'));
+
+  const [verbali, setVerbali] = useState([]);
+  const [activeVerbale, setActiveVerbale] = useState(() => createEmptyVerbale('1'));
 
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -390,6 +425,15 @@ export default function QuoteBuilder() {
         prev.operatore?.ragione_sociale || prev.operatore?.cognome
           ? prev
           : createEmptyFgas(computeNextFgasNumber(list)),
+      );
+    });
+
+    getSavedVerbali().then((list) => {
+      setVerbali(list);
+      setActiveVerbale((prev) =>
+        prev.committente?.nome || prev.i40?.pdr || prev.prova_gas?.pdr
+          ? prev
+          : createEmptyVerbale(computeNextVerbaleNumber(list)),
       );
     });
 
@@ -1073,6 +1117,44 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo Verbali Tecnici Rapidi --- */
+  const handleSaveVerbale = async (vrbData) => {
+    const updatedList = await saveVerbaleToArchive(vrbData);
+    setVerbali(updatedList);
+  };
+
+  const handleDeleteVerbale = async (vrbId) => {
+    if (!window.confirm('Eliminare definitivamente questo Verbale?')) return;
+    const updatedList = await deleteVerbaleFromArchive(vrbId);
+    setVerbali(updatedList);
+    if (activeVerbale.id === vrbId) {
+      setActiveVerbale(updatedList[0] || createEmptyVerbale(computeNextVerbaleNumber(updatedList)));
+    }
+  };
+
+  const handleNewVerbale = (tipo = 'prova_gas') => {
+    setActiveVerbale(createEmptyVerbale(computeNextVerbaleNumber(verbali), tipo));
+  };
+
+  const handlePrintVerbale = () => {
+    const previousTitle = document.title;
+    const num = (activeVerbale.verbale_number || 'bozza').trim();
+    const client = (activeVerbale.committente?.nome || 'Impianto')
+      .trim()
+      .replace(/\s+/g, '_');
+    const prefix =
+      activeVerbale.tipo === 'allegato_i40'
+        ? 'Allegato_I40'
+        : activeVerbale.tipo === 'collaudo'
+          ? 'Verbale_Collaudo'
+          : 'Verbale_Prova_Gas';
+    document.title = `${prefix}_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 80);
+  };
+
   const switchView = (view) => {
     setActiveView(view);
     setSidebarOpen(false);
@@ -1160,6 +1242,19 @@ export default function QuoteBuilder() {
         getFgasOperatorDisplay(activeFgas.operatore) ||
         'D.P.R. 146/2018 · Trasmissione bancadati.fgas.it entro 30 gg',
     },
+
+    verbali: {
+      title: activeVerbale.verbale_number
+        ? `Verbale Rapido N° ${activeVerbale.verbale_number}`
+        : 'Verbali Tecnici Rapidi',
+      sub:
+        activeVerbale.committente?.nome?.trim() ||
+        'Prova Tenuta Gas · Allegato I/40 ARERA · Collaudo e Fine Lavori',
+    },
+    toolbox: {
+      title: 'Toolbox da Cantiere',
+      sub: 'BTU/kW · Stima Split · Vaso Espansione · Calcolatore F-Gas (Offline)',
+    },
   }[activeView];
 
   return (
@@ -1245,6 +1340,25 @@ export default function QuoteBuilder() {
               <span className={`nav-badge ${pendingFgasCount > 0 ? 'nav-badge-accent' : ''}`}>
                 {fgasList.length}
               </span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'verbali' ? 'is-active' : ''}`}
+              onClick={() => switchView('verbali')}
+            >
+              <IconFileCheck />
+              <span>Verbali Rapidi</span>
+              <span className="nav-badge">{verbali.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'toolbox' ? 'is-active' : ''}`}
+              onClick={() => switchView('toolbox')}
+            >
+              <IconCalculator />
+              <span>Toolbox Calcoli</span>
             </button>
 
             <button
@@ -1682,6 +1796,25 @@ export default function QuoteBuilder() {
                 })
               : null}
 
+              {activeView === 'verbali'
+              ? React.createElement(VerbaliView, {
+                  verbali,
+                  activeVerbale,
+                  onChangeVerbale: setActiveVerbale,
+                  onSelectVerbale: setActiveVerbale,
+                  onNewVerbale: handleNewVerbale,
+                  onSaveVerbale: handleSaveVerbale,
+                  onDeleteVerbale: handleDeleteVerbale,
+                  onPrintVerbale: handlePrintVerbale,
+                  clients,
+                  libretti,
+                  dicos,
+                  issuer: quote.issuer,
+                })
+              : null}
+
+            {activeView === 'toolbox' ? React.createElement(ToolboxView) : null}
+
 
             {activeView === 'rcee1'
               ? React.createElement(Rcee1View, {
@@ -1796,7 +1929,12 @@ export default function QuoteBuilder() {
                           scheda: activeFgas,
                           issuer: quote.issuer,
                         })
-                      : React.createElement(QuotePreview, { quote })}
+                      : activeView === 'verbali'
+                        ? React.createElement(VerbaliPrintPreview, {
+                            verbale: activeVerbale,
+                            issuer: quote.issuer,
+                          })
+                        : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );
