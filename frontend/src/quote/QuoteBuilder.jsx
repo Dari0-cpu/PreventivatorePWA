@@ -1171,14 +1171,7 @@ export default function QuoteBuilder() {
     if (!item) return;
     switch (item.module) {
       case 'quote':
-        if (typeof handleLoadQuote === 'function') {
-          handleLoadQuote(item.raw);
-        } else if (typeof loadQuote === 'function') {
-          loadQuote(item.raw);
-          setActiveView('editor');
-        } else {
-          setActiveView('archive');
-        }
+        loadQuoteIntoEditor(item.raw);
         break;
       case 'interventi':
         setActiveIntervento(item.raw);
@@ -1655,7 +1648,7 @@ export default function QuoteBuilder() {
           <main className="tp-container">
             {activeView === 'dashboard'
               ? React.createElement(DashboardView, {
-                  quotes: savedQuotes,
+                  quotes: archivedQuotes,
                   notes,
                   events: calendarEvents,
                   dicos,
@@ -1666,6 +1659,7 @@ export default function QuoteBuilder() {
                   interventi,
                   fgasList,
                   verbali,
+                  getQuoteTotal: (q) => computeQuoteTotals(q?.sections || []).total,
                   onOpenItem: handleOpenFromDashboard,
                   onCreateNew: handleCreateFromDashboard,
                   onNavigateView: switchView,
