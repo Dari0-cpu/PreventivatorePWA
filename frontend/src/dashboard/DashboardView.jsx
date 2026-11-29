@@ -21,6 +21,7 @@ const CREATE_OPTIONS = [
   { id: 'rcee', label: 'RCEE Tipo 2 (Clima / PdC)', sub: 'Gruppi frigo e pompe di calore' },
   { id: 'contratti', label: 'Contratto Manutenzione', sub: 'Canone annuo programmato' },
   { id: 'calendar', label: 'Appuntamento Calendario', sub: 'Agenda sopralluoghi e scadenze' },
+  { id: 'raee', label: 'DDT RAEE 1c1 / RENTRI', sub: 'Ritiro vecchio apparecchio e schedario' },
 ];
 
 function ModuleMiniIcon({ module }) {
@@ -35,6 +36,7 @@ function ModuleMiniIcon({ module }) {
     contratti: { bg: '#fef9c3', fg: '#854d0e' },
     verbali: { bg: '#e0e7ff', fg: '#3730a3' },
     notes: { bg: '#f3f4f6', fg: '#4b5563' },
+    raee: { bg: '#d1fae5', fg: '#065f46' },
   };
   const palette = colorMap[module] || { bg: '#f1f5f9', fg: '#334155' };
 

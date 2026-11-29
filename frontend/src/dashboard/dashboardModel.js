@@ -413,6 +413,49 @@ export function buildDashboardData({
     });
   });
 
+  // 10. Pratiche RAEE & RENTRI
+  (raees || []).forEach((r) => {
+    const num = r.ddt_number || '—';
+    const client = r.cliente?.nome || 'Cliente';
+    const loc = r.luogo_ritiro?.comune || r.cliente?.comune || '';
+    items.push({
+      id: `raee:${r.id}`,
+      rawId: r.id,
+      module: 'raee',
+      moduleLabel: 'RAEE & RENTRI',
+      category: 'normativa',
+      shortType: r.regime === 'ordinario_rentri' ? 'RENTRI' : 'RAEE 1c1',
+      title: `DDT RAEE N° ${num} — ${client}`,
+      clientName: client,
+      subtitle: [
+        r.regime === 'ordinario_rentri'
+          ? `RENTRI ${r.rentri?.numero_xfir || 'xFIR'}`
+          : r.stato === 'conferito'
+            ? 'Conferito ✓'
+            : 'In Deposito D6',
+        loc,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      location: loc,
+      date: r.date || String(r.updated_at || '').slice(0, 10),
+      updatedAt: r.updated_at || r.created_at || r.date || '',
+      amount: 0,
+      amountSuffix: '',
+      searchText: [
+        num,
+        client,
+        loc,
+        r.rentri?.numero_xfir,
+        ...(r.items || []).map((i) => `${i.raggruppamento} ${i.codice_eer} ${i.descrizione}`),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase(),
+      raw: r,
+    });
+  });
+
   // 10. Note di lavoro
   (notes || []).forEach((n) => {
     const title = n.title || n.client_name || 'Nota di lavoro';
@@ -476,7 +519,7 @@ export function buildDashboardData({
     preventivi: quoteItems.length,
     manutenzioni: (contratti || []).length + (rcees || []).length + (rcee1s || []).length,
     interventi: (interventi || []).length + (verbali || []).length,
-    normativa: (libretti || []).length + (dicos || []).length + (fgasList || []).length,
+    normativa: (libretti || []).length + (dicos || []).length + (fgasList || []).length + (raees || []).length,
   };
   const breakdownTotal =
     breakdownCounts.preventivi +

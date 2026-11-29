@@ -136,6 +136,7 @@ export function InterventoView({
   onScheduleFollowUp,
   onCreateQuoteFromIntervento,
   onCreateFgas,
+  onCreateRaee,
   clients,
   issuer,
 }) {
@@ -430,6 +431,19 @@ export function InterventoView({
               }}
             >
               Scheda F-Gas →
+            </button>
+          ) : null}
+
+          {onCreateRaee ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={async () => {
+                await onSaveIntervento(activeIntervento);
+                onCreateRaee(activeIntervento);
+              }}
+            >
+              RAEE 1c1 →
             </button>
           ) : null}
         </div>

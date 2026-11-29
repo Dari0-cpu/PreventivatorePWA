@@ -146,6 +146,7 @@ export function LibrettoView({
   onCreateContratto,
   onCreateIntervento,
   onCreateFgas,
+  onCreateRaee,
   clients,
   issuer,
 }) {
@@ -593,6 +594,19 @@ const handleSave = async () => {
                 }}
               >
                 Scheda F-Gas →
+              </button>
+            ) : null}
+
+            {onCreateRaee ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveLibretto(activeLibretto);
+                  onCreateRaee(activeLibretto);
+                }}
+              >
+                RAEE 1c1 →
               </button>
             ) : null}
           </div>

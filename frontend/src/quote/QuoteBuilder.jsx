@@ -134,6 +134,22 @@ import { ToolboxView } from '../toolbox/ToolboxView';
 
 import { DashboardView } from '../dashboard/DashboardView';
 
+
+import { RaeeView } from '../raee/RaeeView';
+import { RaeePrintPreview } from '../raee/RaeePrintPreview';
+import {
+  createEmptyRaee,
+  createRaeeFromLibretto,
+  createRaeeFromIntervento,
+  computeNextRaeeNumber,
+  computeRaeeTotals,
+  getRaeeOriginLocation,
+  getSavedRaees,
+  saveRaeeToArchive,
+  deleteRaeeFromArchive,
+} from '../raee/raeeModel';
+
+
 /* Icone SVG minimali */
 const IconFile = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -141,6 +157,17 @@ const IconFile = () => (
     <polyline points="14 2 14 8 20 8" />
     <line x1="16" y1="13" x2="8" y2="13" />
     <line x1="16" y1="17" x2="8" y2="17" />
+  </svg>
+);
+
+const IconRecycle = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5" />
+    <path d="M11 19h8.2a1.8 1.8 0 0 0 1.55-.89 1.78 1.78 0 0 0 0-1.78L17.5 10.5" />
+    <path d="M14 4.5l-2-3-2 3" />
+    <path d="M15.5 7.5L12 2 8.5 7.5" />
+    <path d="M7 19l2-2-2-2" />
+    <path d="M19 13l-2 2 2 2" />
   </svg>
 );
 
@@ -428,6 +455,10 @@ export default function QuoteBuilder() {
   const [verbali, setVerbali] = useState([]);
   const [activeVerbale, setActiveVerbale] = useState(() => createEmptyVerbale('1'));
 
+  const [raees, setRaees] = useState([]);
+  const [activeRaee, setActiveRaee] = useState(() => createEmptyRaee('1'));
+  const [raeePrintMode, setRaeePrintMode] = useState('ddt');
+
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -521,6 +552,15 @@ export default function QuoteBuilder() {
       );
     });
 
+    getSavedRaees().then((list) => {
+      setRaees(list);
+      setActiveRaee((prev) =>
+        prev.cliente?.nome || (prev.items || []).some((i) => i.descrizione)
+          ? prev
+          : createEmptyRaee(computeNextRaeeNumber(list)),
+      );
+    });
+
     if (!quote.quote_number) {
       fetchNextQuoteNumber().then((nextNum) => setField('quote_number', nextNum));
     }
@@ -535,6 +575,16 @@ export default function QuoteBuilder() {
   const pendingFgasCount = useMemo(
     () => fgasList.filter((item) => !item.trasmessa).length,
     [fgasList],
+  );
+
+  const openRaeeCount = useMemo(
+    () =>
+      raees.filter(
+        (r) =>
+          (r.regime !== 'ordinario_rentri' && r.stato === 'in_deposito_d6' && !r.data_conferimento_finale) ||
+          (r.regime === 'ordinario_rentri' && !r.rentri?.quarta_copia_ricevuta),
+      ).length,
+    [raees],
   );
 
   const filteredArchive = useMemo(() => {
@@ -1239,6 +1289,95 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
+  /* --- Azioni modulo RAEE 1 contro 1 & RENTRI --- */
+  const handleSaveRaee = async (raeeData) => {
+    const updatedList = await saveRaeeToArchive(raeeData);
+    setRaees(updatedList);
+  };
+
+  const handleDeleteRaee = async (raeeId) => {
+    if (!window.confirm('Eliminare definitivamente questa pratica RAEE?')) return;
+    const updatedList = await deleteRaeeFromArchive(raeeId);
+    setRaees(updatedList);
+    if (activeRaee.id === raeeId) {
+      setActiveRaee(updatedList[0] || createEmptyRaee(computeNextRaeeNumber(updatedList)));
+    }
+  };
+
+  const handleNewRaee = () => {
+    setActiveRaee(createEmptyRaee(computeNextRaeeNumber(raees)));
+  };
+
+  const handleCreateRaeeFromLibretto = (sourceLibretto) => {
+    const nextNum = computeNextRaeeNumber(raees);
+    setActiveRaee(createRaeeFromLibretto(sourceLibretto, nextNum));
+    setActiveView('raee');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateRaeeFromIntervento = (sourceIntervento) => {
+    const nextNum = computeNextRaeeNumber(raees);
+    setActiveRaee(createRaeeFromIntervento(sourceIntervento, nextNum));
+    setActiveView('raee');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateFgasFromRaee = (sourceRaee) => {
+    const nextNum = computeNextFgasNumber(fgasList);
+    const fresh = createEmptyFgas(nextNum);
+    setActiveFgas({
+      ...fresh,
+      tipo_intervento: 'smantellamento',
+      data_intervento: sourceRaee.date || todayIso(),
+      operatore: {
+        ...fresh.operatore,
+        ragione_sociale: sourceRaee.cliente?.nome || '',
+        p_iva: sourceRaee.cliente?.p_iva_cf || '',
+        indirizzo: sourceRaee.cliente?.indirizzo || '',
+        cap: sourceRaee.cliente?.cap || '',
+        comune: sourceRaee.cliente?.comune || '',
+        provincia: sourceRaee.cliente?.provincia || 'RM',
+        telefono: sourceRaee.cliente?.telefono || '',
+      },
+      note_generali: `Smantellamento collegato a DDT RAEE N° ${sourceRaee.ddt_number || '—'}`,
+    });
+    setActiveView('fgas');
+    setSidebarOpen(false);
+  };
+
+  const handleScheduleRaee = (raeeItem) => {
+    const totals = computeRaeeTotals(raeeItem);
+    const isRentri = raeeItem.regime === 'ordinario_rentri';
+    setCalendarPrefill({
+      client_name: raeeItem.cliente?.nome || '',
+      address: getRaeeOriginLocation(raeeItem),
+      phone: raeeItem.cliente?.telefono || '',
+      title: isRentri
+        ? `Verifica 4ª copia RENTRI (DDT RAEE N° ${raeeItem.ddt_number || '—'})`
+        : `Conferimento RAEE a CdR / Impianto (DDT N° ${raeeItem.ddt_number || '—'})`,
+      notes: isRentri
+        ? `Verificare chiusura xFIR ${raeeItem.rentri?.numero_xfir || '—'} sul portale RENTRI.`
+        : `Avviare a conferimento ${totals.totalQty} pz (${totals.totalKg} kg) dal Deposito D6 entro scadenza trimestrale.`,
+    });
+    setActiveView('calendar');
+    setSidebarOpen(false);
+  };
+
+  const handlePrintRaee = (mode = 'ddt') => {
+    setRaeePrintMode(mode);
+    const previousTitle = document.title;
+    const num = (activeRaee.ddt_number || 'bozza').trim();
+    const client = (activeRaee.cliente?.nome || 'Impianto').trim().replace(/\s+/g, '_');
+    document.title =
+      mode === 'schedario'
+        ? `Schedario_RAEE_CRIMA_${todayIso()}`
+        : `DDT_RAEE_${num}_${client}`;
+    window.setTimeout(() => {
+      window.print();
+      document.title = previousTitle;
+    }, 90);
+  };
+
   /* --- Navigazione e apertura documenti dalla Dashboard --- */
   const handleOpenFromDashboard = (item) => {
     if (!item) return;
@@ -1253,6 +1392,11 @@ export default function QuoteBuilder() {
       case 'libretto':
         setActiveLibretto(item.raw);
         setActiveView('libretto');
+        break;
+      // in handleOpenFromDashboard:
+      case 'raee':
+        setActiveRaee(item.raw);
+        setActiveView('raee');
         break;
       case 'dico':
         setActiveDico(item.raw);
@@ -1309,6 +1453,11 @@ export default function QuoteBuilder() {
       case 'fgas':
         handleNewFgas();
         setActiveView('fgas');
+        break;
+      // in handleCreateFromDashboard:
+      case 'raee':
+        handleNewRaee();
+        setActiveView('raee');
         break;
       case 'rcee1':
         handleNewRcee1();
@@ -1436,6 +1585,16 @@ export default function QuoteBuilder() {
         activeVerbale.committente?.nome?.trim() ||
         'Prova Tenuta Gas · Allegato I/40 ARERA · Collaudo e Fine Lavori',
     },
+
+    raee: {
+      title: activeRaee.ddt_number
+        ? `RAEE & RENTRI — DDT N° ${activeRaee.ddt_number}`
+        : 'RAEE 1 contro 1 & RENTRI',
+      sub:
+        activeRaee.cliente?.nome?.trim() ||
+        'D.Lgs. 49/2014 (L. 166/2024) · DDT CdC RAEE D6, Schedario e xFIR RENTRI',
+    },
+
     toolbox: {
       title: 'Toolbox da Cantiere',
       sub: 'BTU/kW · Stima Split · Vaso Espansione · Calcolatore F-Gas (Offline)',
@@ -1533,6 +1692,18 @@ export default function QuoteBuilder() {
               <span>Banca Dati F-Gas</span>
               <span className={`nav-badge ${pendingFgasCount > 0 ? 'nav-badge-accent' : ''}`}>
                 {fgasList.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`nav-item ${activeView === 'raee' ? 'is-active' : ''}`}
+              onClick={() => switchView('raee')}
+            >
+              <IconRecycle />
+              <span>RAEE &amp; RENTRI</span>
+              <span className={`nav-badge ${openRaeeCount > 0 ? 'nav-badge-accent' : ''}`}>
+                {raees.length}
               </span>
             </button>
 
@@ -2010,6 +2181,25 @@ export default function QuoteBuilder() {
                 })
               : null}
 
+              {activeView === 'raee'
+              ? React.createElement(RaeeView, {
+                  raees,
+                  activeRaee,
+                  onChangeRaee: setActiveRaee,
+                  onSelectRaee: setActiveRaee,
+                  onNewRaee: handleNewRaee,
+                  onSaveRaee: handleSaveRaee,
+                  onDeleteRaee: handleDeleteRaee,
+                  printMode: raeePrintMode,
+                  onChangePrintMode: setRaeePrintMode,
+                  onPrintRaee: handlePrintRaee,
+                  onScheduleRaee: handleScheduleRaee,
+                  onCreateFgasFromRaee: handleCreateFgasFromRaee,
+                  clients,
+                  issuer: quote.issuer,
+                })
+              : null}
+
               {activeView === 'verbali'
               ? React.createElement(VerbaliView, {
                   verbali,
@@ -2148,7 +2338,14 @@ export default function QuoteBuilder() {
                             verbale: activeVerbale,
                             issuer: quote.issuer,
                           })
-                        : React.createElement(QuotePreview, { quote })}
+                        : activeView === 'raee'
+                          ? React.createElement(RaeePrintPreview, {
+                              raee: activeRaee,
+                              raees,
+                              printMode: raeePrintMode,
+                              issuer: quote.issuer,
+                            })
+                          : React.createElement(QuotePreview, { quote })}
       </div>
     </>
   );
