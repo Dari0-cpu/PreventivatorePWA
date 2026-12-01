@@ -13,7 +13,7 @@ import { computeQuoteTotals } from '../lib/totals';
 
 const AUTOSAVE_DELAY = 400;
 
-/** Ricostruisce un preventivo coerente anche se la bozza salvata è parziale. */
+/** Ricostruisce un preventivo coerente anche se la bozza salvata è parziale o di versione precedente. */
 function hydrateQuote(draft, issuer) {
   const base = createEmptyQuote();
   if (!draft) return { ...base, issuer: issuer || base.issuer };
@@ -21,10 +21,20 @@ function hydrateQuote(draft, issuer) {
   const sections =
     Array.isArray(draft.sections) && draft.sections.length > 0
       ? draft.sections.map((section) => ({
+          type: 'textual',
+          pricing_mode: 'total',
+          boq_mode: 'metric',
           ...section,
           lines:
             Array.isArray(section.lines) && section.lines.length > 0
-              ? section.lines
+              ? section.lines.map((line) => ({
+                  code: '',
+                  unit: 'a corpo',
+                  quantity: 1,
+                  unit_price: '',
+                  description: '',
+                  ...line,
+                }))
               : [createEmptyLine()],
         }))
       : base.sections;
@@ -32,6 +42,8 @@ function hydrateQuote(draft, issuer) {
   return {
     ...base,
     ...draft,
+    doc_title: draft.doc_title ?? '',
+    intro_text: draft.intro_text ?? '',
     issuer: draft.issuer || issuer || base.issuer,
     client: { ...base.client, ...(draft.client || {}) },
     sections,
@@ -91,9 +103,14 @@ export function useQuote() {
       return { ...prev, [field]: current ? `${current}\n${text}` : text };
     });
   }, []);
-// --- Sezioni ---
-  const addSection = useCallback(() => {
-    setQuote((prev) => ({ ...prev, sections: [...prev.sections, createEmptySection()] }));
+
+  // --- Sezioni ---
+  const addSection = useCallback((type = 'textual') => {
+    const safeType = type === 'boq' ? 'boq' : 'textual';
+    setQuote((prev) => ({
+      ...prev,
+      sections: [...prev.sections, createEmptySection('', safeType)],
+    }));
   }, []);
 
   const updateSection = useCallback((sectionId, field, value) => {
@@ -124,13 +141,13 @@ export function useQuote() {
     });
   }, []);
 
-  // --- Righe ---
+  // --- Righe (Singolo + Computo metrico) ---
   const addLine = useCallback((sectionId) => {
     setQuote((prev) => ({
       ...prev,
       sections: prev.sections.map((section) =>
         section.id === sectionId
-          ? { ...section, lines: [...section.lines, createEmptyLine()] }
+          ? { ...section, lines: [...(section.lines || []), createEmptyLine()] }
           : section,
       ),
     }));
@@ -143,7 +160,7 @@ export function useQuote() {
         section.id === sectionId
           ? {
               ...section,
-              lines: section.lines.map((line) =>
+              lines: (section.lines || []).map((line) =>
                 line.id === lineId ? { ...line, [field]: value } : line,
               ),
             }
@@ -157,10 +174,10 @@ export function useQuote() {
       ...prev,
       sections: prev.sections.map((section) => {
         if (section.id !== sectionId) return section;
-        const index = section.lines.findIndex((line) => line.id === lineId);
+        const lines = [...(section.lines || [])];
+        const index = lines.findIndex((line) => line.id === lineId);
         if (index < 0) return section;
-        const copy = { ...section.lines[index], id: createEmptyLine().id };
-        const lines = [...section.lines];
+        const copy = { ...lines[index], id: createEmptyLine().id };
         lines.splice(index + 1, 0, copy);
         return { ...section, lines };
       }),
@@ -172,7 +189,7 @@ export function useQuote() {
       ...prev,
       sections: prev.sections.map((section) => {
         if (section.id !== sectionId) return section;
-        const remaining = section.lines.filter((line) => line.id !== lineId);
+        const remaining = (section.lines || []).filter((line) => line.id !== lineId);
         return { ...section, lines: remaining.length > 0 ? remaining : [createEmptyLine()] };
       }),
     }));

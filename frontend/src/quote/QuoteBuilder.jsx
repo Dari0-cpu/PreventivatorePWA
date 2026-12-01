@@ -618,6 +618,8 @@ export default function QuoteBuilder() {
       'quote_number',
       'date',
       'object_title',
+      'doc_title',
+      'intro_text',
       'payment_terms',
       'notes',
       'show_total',
@@ -628,6 +630,8 @@ export default function QuoteBuilder() {
     fields.forEach((field) => {
       if (savedQuote[field] !== undefined) {
         setField(field, savedQuote[field]);
+      } else if (field === 'doc_title' || field === 'intro_text') {
+        setField(field, '');
       }
     });
     setActiveView('editor');
@@ -718,15 +722,15 @@ export default function QuoteBuilder() {
         pdf.line(12, 282, 198, 282);
 
         pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(7.5);
+        pdf.setFontSize(6.8);
         pdf.setTextColor(100, 116, 139);
-        pdf.text(leftText, 12, 286.5);
+        pdf.text(leftText, 12, 286.5, { maxWidth: 112 });
         if (rightText) {
-          pdf.text(`${rightText}   |   Pag. ${i} / ${totalPages}`, 198, 286.5, {
+          pdf.text(`${rightText}  |  Pag. ${i}/${totalPages}`, 198, 286.5, {
             align: 'right',
           });
         } else {
-          pdf.text(`Pag. ${i} / ${totalPages}`, 198, 286.5, { align: 'right' });
+          pdf.text(`Pag. ${i}/${totalPages}`, 198, 286.5, { align: 'right' });
         }
       }
 
@@ -1950,14 +1954,24 @@ export default function QuoteBuilder() {
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      style={{ width: '100%', marginTop: 14, borderStyle: 'dashed' }}
-                      onClick={addSection}
-                    >
-                      + Aggiungi sezione
-                    </button>
+                    <div className="add-section-bar">
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ flex: 1, borderStyle: 'dashed' }}
+                        onClick={() => addSection('textual')}
+                      >
+                        + Aggiungi sezione testuale
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ flex: 1, borderStyle: 'dashed' }}
+                        onClick={() => addSection('boq')}
+                      >
+                        + Aggiungi computo metrico / elenco prezzi
+                      </button>
+                    </div>
                   </Panel>
 
                   <TermsPanel quote={quote} onChange={setField} onAppend={appendText} />

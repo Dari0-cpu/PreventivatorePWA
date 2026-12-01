@@ -10,16 +10,17 @@ export function formatCurrency(value) {
 }
 
 /** Interpreta input utente con virgola o punto: "1.234,50" -> 1234.5 */
-export function parseAmount(raw) {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+export function parseAmount(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (value === null || value === undefined) return 0;
+  const raw = String(value).trim();
   if (!raw) return 0;
-  const cleaned = String(raw)
-    .replace(/\s/g, '')
-    .replace(/\.(?=\d{3}\b)/g, '')
-    .replace(',', '.')
-    .replace(/[^0-9.-]/g, '');
-  const numeric = Number.parseFloat(cleaned);
-  return Number.isFinite(numeric) ? numeric : 0;
+  // Gestisce formati tipo "1.250,50" oppure "280,50" oppure "280.50"
+  const normalized = raw.includes(',')
+    ? raw.replace(/\./g, '').replace(',', '.')
+    : raw;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 /** Data ISO (YYYY-MM-DD) -> gg/mm/aaaa. Accetta già formati italiani. */

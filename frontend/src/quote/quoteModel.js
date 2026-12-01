@@ -25,6 +25,21 @@ export const AMOUNT_NOTE_PRESETS = [
   'prezzo a corpo',
 ];
 
+export const UNIT_PRESETS = ['a corpo', 'pz', 'cad.', 'ml', 'mq', 'mc', 'kg', 'h'];
+
+export const INTRO_PRESETS = [
+  {
+    label: 'Richiesta e sopralluogo',
+    value:
+      'A seguito della Vs. cortese richiesta e dal sopralluogo effettuato Vi rimettiamo la nostra migliore offerta.',
+  },
+  {
+    label: 'Richiesta offerta',
+    value:
+      'A seguito della Vs. cortese richiesta, Vi rimettiamo la nostra migliore offerta per quanto di seguito descritto.',
+  },
+];
+
 export const PAYMENT_PRESETS = [
   {
     label: '30% acconto',
@@ -41,6 +56,14 @@ export const PAYMENT_PRESETS = [
 ];
 
 export const NOTE_PRESETS = [
+  {
+    label: 'Tutto il non specificato',
+    value: 'Tutto quello non espressamente specificato.',
+  },
+  {
+    label: 'Opere murarie',
+    value: 'Opere murarie',
+  },
   {
     label: 'Area libera',
     value:
@@ -60,6 +83,7 @@ export const SECTION_TITLE_PRESETS = [
   'IMPIANTO IDRAULICO',
   'CLIMATIZZAZIONE',
   'FORNITURA E INSTALLAZIONE CLIMATIZZATORI',
+  'OPERE MURARIE',
   'LAVORAZIONI AL METRO',
   'OPZIONE 1',
 ];
@@ -111,17 +135,33 @@ export function createEmptyClient() {
   };
 }
 
-export function createEmptySection(title = '') {
+export function createEmptyLine() {
+  return {
+    id: makeId('line'),
+    code: '',
+    description: '',
+    unit: 'a corpo',
+    quantity: 1,
+    unit_price: '',
+  };
+}
+
+export function createEmptySection(title = '', type = 'textual') {
   return {
     id: makeId('sec'),
-    title,
+    type, // 'textual' | 'boq'
+    pricing_mode: 'total', // 'total' | 'single' (usato per type === 'textual')
+    boq_mode: 'metric', // 'metric' (Computo metrico) | 'unit_prices' (Elenco prezzi unitari)
+    title:
+      title ||
+      (type === 'boq' ? 'COMPUTO METRICO ESTIMATIVO' : ''),
     is_optional: false,
     body: '',
     section_notes: '',
     notes_position: 'above',
     amount: '',
     amount_note: DEFAULT_AMOUNT_NOTE,
-    lines: [],
+    lines: [createEmptyLine()],
   };
 }
 
@@ -131,12 +171,14 @@ export function createEmptyQuote() {
     quote_number: getNextQuoteNumber(),
     date: todayIso(),
     object_title: '',
+    doc_title: '',
+    intro_text: '',
     payment_terms: '',
     notes: '',
     show_total: false,
     issuer: { ...DEFAULT_ISSUER },
     client: createEmptyClient(),
-    sections: [createEmptySection('Preventivo di spesa')],
+    sections: [createEmptySection('Preventivo di spesa', 'textual')],
   };
 }
 
@@ -156,15 +198,6 @@ export function clientLabel(client) {
 
 export function clientSubLabel(client) {
   return formatClientAddress(client) || client?.tax_id || '';
-}
-
-export function createEmptyLine() {
-  return {
-    id: makeId('line'),
-    description: '',
-    quantity: 1,
-    unit_price: '',
-  };
 }
 
 /** Legge tutti i preventivi da Supabase (con backup locale se offline). */
@@ -229,7 +262,6 @@ export async function saveQuoteToArchive(quote, totalAmount = 0) {
     saveLastQuoteNumber(entry.quote_number);
   }
 
-  // Salva subito anche in locale
   try {
     const currentLocal = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY) || '[]');
     const idx = currentLocal.findIndex((item) => item.id === entry.id);
@@ -252,7 +284,7 @@ export async function saveQuoteToArchive(quote, totalAmount = 0) {
         data: entry,
         updated_at: entry.updated_at,
       },
-      { onConflict: 'id' }
+      { onConflict: 'id' },
     );
     if (error) {
       console.error('Errore salvataggio Supabase:', error);
@@ -269,7 +301,7 @@ export async function deleteQuoteFromArchive(quoteId) {
   }
   try {
     const local = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY) || '[]').filter(
-      (item) => item.id !== quoteId
+      (item) => item.id !== quoteId,
     );
     localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(local));
   } catch {
