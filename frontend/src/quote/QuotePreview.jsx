@@ -50,30 +50,28 @@ export function QuotePreview({ quote }) {
           <div className="doc-meta-box">
             <div className="doc-quote-num">{docNumber}</div>
             <div className="doc-date">Data: {formatDate(quote.date) || '—'}</div>
+
+            <div className="doc-addressee-canva">
+              <div className="doc-recipient-title">
+                <span className="doc-salutation-inline">
+                  {quote.client.salutation || 'SPETT.LE'}
+                </span>{' '}
+                <span className="doc-client-name-inline">
+                  {hasClient ? quote.client.name : 'Destinatario da compilare'}
+                </span>
+              </div>
+              {quote.client.address ? (
+                <div className="doc-client-addr">{quote.client.address}</div>
+              ) : null}
+              {cityLine ? <div className="doc-client-addr">{cityLine}</div> : null}
+              {quote.client.tax_id ? (
+                <div className="doc-client-addr">P.IVA / C.F.: {quote.client.tax_id}</div>
+              ) : null}
+            </div>
           </div>
         </div>
 
         <div className="doc-header-divider" />
-
-        <div className="doc-recipient-row">
-          <div className="doc-addressee-canva">
-            <div className="doc-recipient-title">
-              <span className="doc-salutation-inline">
-                {quote.client.salutation || 'SPETT.LE'}
-              </span>{' '}
-              <span className="doc-client-name-inline">
-                {hasClient ? quote.client.name : 'Destinatario da compilare'}
-              </span>
-            </div>
-            {quote.client.address ? (
-              <div className="doc-client-addr">{quote.client.address}</div>
-            ) : null}
-            {cityLine ? <div className="doc-client-addr">{cityLine}</div> : null}
-            {quote.client.tax_id ? (
-              <div className="doc-client-addr">P.IVA / C.F.: {quote.client.tax_id}</div>
-            ) : null}
-          </div>
-        </div>
       </header>
 
       {/* 2. OGGETTO + TITOLO + INTESTAZIONE CENTRATA */}

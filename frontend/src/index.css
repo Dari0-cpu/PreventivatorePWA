@@ -73,6 +73,7 @@ body {
 .doc-meta-box {
   text-align: right !important;
   flex-shrink: 0 !important;
+  max-width: 48% !important;
   padding-top: 2px !important;
 }
 
@@ -93,7 +94,7 @@ body {
 .doc-header-divider {
   height: 2.5px !important;
   background: #14532d !important;
-  margin: 12px 0 12px !important;
+  margin: 14px 0 0 !important;
   border-radius: 1px !important;
 }
 
@@ -103,8 +104,8 @@ body {
 }
 
 .doc-addressee-canva {
+  margin-top: 12px !important;
   text-align: right !important;
-  max-width: 65% !important;
   line-height: 1.45 !important;
 }
 
