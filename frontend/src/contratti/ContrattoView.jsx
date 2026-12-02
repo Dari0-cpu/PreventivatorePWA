@@ -1,25 +1,53 @@
 // frontend/src/contratti/ContrattoView.jsx
 import React, { useMemo, useState } from 'react';
 import {
+  CADENZE_FATTURAZIONE,
+  DEFAULT_ESCLUSIONI_CLIMA,
+  DEFAULT_ESCLUSIONI_IDRICO,
   MODALITA_PAGAMENTO_CONTRATTO,
   OPERAZIONI_INCLUSE_PRESET,
   PERIODICITA_VISITE,
+  PROFILI_CONTRATTO,
   QUALIFICHE_RESPONSABILE,
   REGIMI_IVA_CONTRATTO,
   TIPOLOGIE_CONTRATTO,
-  addYearsIso,
+  addYearsMinusOneDayIso,
+  applyProfiloContratto,
+  computeContrattoAnnualFee,
+  computeVoceServizioTotals,
   createEmptyApparecchioContratto,
+  createEmptyVoceServizio,
   getLastContrattoSyncError,
-  parseKw,
+  normalizeContratto,
 } from './contrattoModel';
 import { ContrattoPrintPreview } from './ContrattoPrintPreview';
 import { clientLabel, clientSubLabel } from '../quote/quoteModel';
 import { formatCurrency, formatDate } from '../lib/format';
 
 const TABS = [
-  { id: 'parti', label: '1. Parti & Apparecchi' },
-  { id: 'piano', label: '2. Piano, Canone & Clausole' },
+  { id: 'parti', label: '1. Copertina, Parti & Impianti' },
+  { id: 'piano', label: '2. Servizi, Economico & Clausole' },
   { id: 'preview', label: '3. Anteprima & Stampa' },
+];
+
+const OP_GROUPS = [
+  { id: 'clima', label: 'Climatizzazione & Pompe di calore' },
+  { id: 'caldaia', label: 'Caldaie & Acqua Calda Sanitaria' },
+  { id: 'idrico', label: 'Impianti Idrici, Pompe & Irrigazione' },
+  { id: 'normativa', label: 'Adempimenti Libretto & RCEE' },
+];
+
+const CLAUSOLE_TOGGLES = [
+  { key: 'requisiti_dm37', label: 'Art. Requisiti D.M. 37/08 & CCIAA' },
+  { key: 'rct_personale', label: 'Art. Polizza RCT & Regolarità Personale' },
+  { key: 'scheda_intervento', label: 'Rilascio Scheda Intervento a fine visita' },
+  { key: 'assistenza_extra', label: 'Art. Interventi di Assistenza Extra-Contratto' },
+  { key: 'mancato_accesso', label: 'Art. Spostamenti & Addebito Mancato Accesso' },
+  { key: 'risolutiva_espressa', label: 'Clausola Risolutiva Espressa (art. 1456 c.c.)' },
+  { key: 'adeguamento_tariffe', label: 'Adeguamento Tariffe al Rinnovo Annuale' },
+  { key: 'tariffe_extra', label: 'Art. Tariffe Extra & Diritto di Chiamata' },
+  { key: 'smaltimento_rifiuti', label: 'Art. Smaltimento Rifiuti (D.Lgs. 152/2006)' },
+  { key: 'riferimenti_libretto', label: 'Mostra Cod. Catasto Lazio & Rif. Libretto' },
 ];
 
 function renderInput({ id, label, value, onChange, placeholder = '', type = 'text', inputMode }) {
@@ -44,7 +72,6 @@ function renderInput({ id, label, value, onChange, placeholder = '', type = 'tex
   );
 }
 
-/** Sezione espandibile con freccia giù per tutti i dati extra e clausole avanzate. */
 function CollapsibleExtra({ title, summary, isOpen, onToggle, children }) {
   return (
     <div
@@ -96,7 +123,7 @@ function CollapsibleExtra({ title, summary, isOpen, onToggle, children }) {
 
 export function ContrattoView({
   contratti,
-  activeContratto,
+  activeContratto: rawActiveContratto,
   onChangeContratto,
   onSelectContratto,
   onNewContratto,
@@ -107,6 +134,11 @@ export function ContrattoView({
   clients,
   issuer,
 }) {
+  const activeContratto = useMemo(
+    () => normalizeContratto(rawActiveContratto),
+    [rawActiveContratto],
+  );
+
   const [activeTab, setActiveTab] = useState('parti');
   const [showArchiveDrawer, setShowArchiveDrawer] = useState(false);
   const [search, setSearch] = useState('');
@@ -115,7 +147,8 @@ export function ContrattoView({
 
   const [openExtras, setOpenExtras] = useState({
     anagrafica: false,
-    sla: false,
+    impresa: false,
+    esclusioni: false,
     clausole: false,
   });
 
@@ -129,6 +162,7 @@ export function ContrattoView({
     return contratti.filter((c) =>
       [
         c.contratto_number,
+        c.titolo_copertina,
         c.codice_catasto,
         c.committente?.ragione_sociale,
         c.committente?.cognome,
@@ -181,6 +215,22 @@ export function ContrattoView({
     );
   };
 
+  const updateVoceServizio = (id, field, value) => {
+    updateField(
+      'voci_servizio',
+      (activeContratto.voci_servizio || []).map((v) =>
+        v.id === id ? { ...v, [field]: value } : v,
+      ),
+    );
+  };
+
+  const removeVoceServizio = (id) => {
+    updateField(
+      'voci_servizio',
+      (activeContratto.voci_servizio || []).filter((v) => v.id !== id),
+    );
+  };
+
   const toggleOperazione = (opId) => {
     const current = activeContratto.operazioni_incluse || [];
     const next = current.includes(opId)
@@ -189,11 +239,17 @@ export function ContrattoView({
     updateField('operazioni_incluse', next);
   };
 
+  const appendEsclusionePreset = (text) => {
+    const current = (activeContratto.esclusioni || '').trim();
+    const next = current ? `${current}\n${text}` : text;
+    updateField('esclusioni', next);
+  };
+
   const applyClient = (clientData) => {
     const rawName = String(clientData.name || '').trim();
     const isCompany =
       Boolean(clientData.vat || clientData.p_iva) ||
-      /\b(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|immobiliare|condominio|soc\.|studio|impresa|ditta)\b/i.test(
+      /\b(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|onlus|associazione|immobiliare|condominio|soc\.|studio|impresa|ditta)\b/i.test(
         rawName,
       );
     const parts = rawName.split(/\s+/).filter(Boolean);
@@ -201,11 +257,11 @@ export function ContrattoView({
     onChangeContratto({
       ...activeContratto,
       committente: {
-        ...(activeContratto.committente || {}),
+        ...activeContratto.committente,
         ragione_sociale: isCompany ? rawName : '',
         nome: !isCompany && parts.length >= 2 ? parts[0] : '',
         cognome: !isCompany ? (parts.length >= 2 ? parts.slice(1).join(' ') : rawName) : '',
-        p_iva: clientData.vat || clientData.tax_id || '',
+        p_iva: clientData.vat || clientData.p_iva || '',
         codice_fiscale: clientData.cf || clientData.tax_id || '',
         indirizzo: clientData.address || '',
         cap: clientData.cap || '',
@@ -215,7 +271,7 @@ export function ContrattoView({
         email: clientData.email || '',
       },
       ubicazione: {
-        ...(activeContratto.ubicazione || {}),
+        ...activeContratto.ubicazione,
         indirizzo: activeContratto.ubicazione?.indirizzo || clientData.address || '',
         cap: activeContratto.ubicazione?.cap || clientData.cap || '',
         comune: activeContratto.ubicazione?.comune || clientData.city || '',
@@ -233,7 +289,18 @@ export function ContrattoView({
     window.setTimeout(() => setSaveNotice(''), 3000);
   };
 
-  const canoneNum = parseKw(activeContratto.canone_annuo);
+  const canoneTotale = computeContrattoAnnualFee(activeContratto);
+  const cl = activeContratto.clausole;
+  const activeArticleCount =
+    8 +
+    [
+      cl.requisiti_dm37,
+      cl.rct_personale,
+      cl.assistenza_extra,
+      cl.mancato_accesso,
+      cl.tariffe_extra,
+      cl.smaltimento_rifiuti,
+    ].filter(Boolean).length;
 
   return (
     <div className="dico-workspace">
@@ -251,6 +318,10 @@ export function ContrattoView({
             <button type="button" className="btn btn-ghost btn-sm" onClick={onNewContratto}>
               + Nuovo Contratto
             </button>
+            <span className="status-pill">
+              {activeArticleCount} articoli ·{' '}
+              {activeContratto.include_copertina ? 'Copertina ON' : 'Senza copertina'}
+            </span>
             {saveNotice ? <span className="status-pill">{saveNotice}</span> : null}
           </div>
 
@@ -287,7 +358,7 @@ export function ContrattoView({
             <input
               type="search"
               className="input"
-              placeholder="Cerca contratto per numero, cliente o indirizzo…"
+              placeholder="Cerca contratto per numero, cliente, titolo o indirizzo…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ marginBottom: 10 }}
@@ -297,7 +368,7 @@ export function ContrattoView({
             ) : (
               <div className="dico-archive-list">
                 {filteredContratti.map((item) => {
-                  const fee = parseKw(item.canone_annuo);
+                  const fee = computeContrattoAnnualFee(item);
                   return (
                     <div
                       key={item.id}
@@ -309,19 +380,20 @@ export function ContrattoView({
                         type="button"
                         className="dico-archive-open"
                         onClick={() => {
-                          onSelectContratto(item);
+                          onSelectContratto(normalizeContratto(item));
                           setShowArchiveDrawer(false);
                         }}
                       >
                         <strong>Contratto N° {item.contratto_number || '—'}</strong>
                         <span>
                           {item.committente?.ragione_sociale ||
-                            [item.committente?.cognome, item.committente?.nome]
+                            [item.committente?.nome, item.committente?.cognome]
                               .filter(Boolean)
                               .join(' ') ||
                             'Senza nome'}
                         </span>
                         <small className="muted">
+                          {item.profilo === 'completo' ? 'Completo' : 'Standard'} ·{' '}
                           {formatDate(item.date)} ·{' '}
                           {fee > 0 ? `€ ${formatCurrency(fee)}/anno` : 'Canone da definire'}
                         </small>
@@ -360,14 +432,93 @@ export function ContrattoView({
         </div>
       </div>
 
-      {/* ==================== TAB 1: PARTI & APPARECCHI ==================== */}
+      {/* ==================== TAB 1: COPERTINA, PARTI & IMPIANTI ==================== */}
       {activeTab === 'parti' ? (
         <div className="stack-md">
+          {/* PROFILO & COPERTINA */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Estremi &amp; Committente</div>
-                <h2 className="panel-title">Dati Contratto e Responsabile dell’Impianto</h2>
+                <div className="eyebrow">Struttura Documento &amp; Copertina</div>
+                <h2 className="panel-title">Profilo Contrattuale e Titolo</h2>
+                <p className="panel-sub">
+                  Scegli il profilo di partenza (puoi comunque attivare o disattivare ogni singolo
+                  articolo).
+                </p>
+              </div>
+            </div>
+
+            <div className="cnt-profile-grid">
+              {PROFILI_CONTRATTO.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`cnt-profile-card ${
+                    activeContratto.profilo === p.id ? 'is-selected' : ''
+                  }`}
+                  onClick={() =>
+                    onChangeContratto(applyProfiloContratto(activeContratto, p.id))
+                  }
+                >
+                  <strong>{p.label}</strong>
+                  <span>{p.desc}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="dico-options-box" style={{ marginTop: 14 }}>
+              <div className="row-between" style={{ marginBottom: 10 }}>
+                <label className="check" style={{ fontWeight: 700 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeContratto.include_copertina)}
+                    onChange={(e) => updateField('include_copertina', e.target.checked)}
+                  />
+                  Includi Copertina dedicata (Pagina 1 del PDF)
+                </label>
+                <span className="small muted">
+                  Il titolo qui sotto appare sia in copertina sia in testa al contratto
+                </span>
+              </div>
+
+              <div className="grid-2">
+                {renderInput({
+                  id: 'cnt-title-cover',
+                  label: 'Titolo principale del Contratto / Copertina',
+                  value: activeContratto.titolo_copertina,
+                  placeholder:
+                    'Es. CONTRATTO DI MANUTENZIONE E PULIZIA PROGRAMMATA DEGLI IMPIANTI DI CLIMATIZZAZIONE...',
+                  onChange: (v) => updateField('titolo_copertina', v),
+                })}
+                {renderInput({
+                  id: 'cnt-sub-cover',
+                  label: 'Sottotitolo copertina (opzionale)',
+                  value: activeContratto.sottotitolo_copertina,
+                  placeholder: 'Es. Impianti di climatizzazione, sollevamento idrico e irrigazione',
+                  onChange: (v) => updateField('sottotitolo_copertina', v),
+                })}
+              </div>
+
+              {activeContratto.include_copertina ? (
+                <div style={{ marginTop: 10 }}>
+                  {renderInput({
+                    id: 'cnt-eyebrow-cover',
+                    label: 'Occhiello sopra il titolo (in copertina)',
+                    value: activeContratto.occhiello_copertina,
+                    placeholder: 'Es. FASCICOLO CONTRATTUALE DI MANUTENZIONE IMPIANTI',
+                    onChange: (v) => updateField('occhiello_copertina', v),
+                  })}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* DATI CONTRATTO & COMMITTENTE */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow">Art. 1 · Estremi, Parti &amp; Ubicazione</div>
+                <h2 className="panel-title">Dati Contratto e Committente / Cliente</h2>
               </div>
             </div>
 
@@ -387,7 +538,7 @@ export function ContrattoView({
               })}
               {renderInput({
                 id: 'cnt-lib-rif',
-                label: 'Rif. Libretto Impianto N°',
+                label: 'Rif. Libretto Impianto N° (opzionale)',
                 value: activeContratto.source_libretto_number,
                 placeholder: 'Es. 1',
                 onChange: (v) => updateField('source_libretto_number', v),
@@ -412,14 +563,14 @@ export function ContrattoView({
             <div className="grid-3">
               <div className="field suggest-wrap">
                 <label className="field-label" htmlFor="cnt-rs">
-                  Ragione Sociale / Cliente (rubrica)
+                  Ragione Sociale / Ente / Cliente (rubrica)
                 </label>
                 <input
                   id="cnt-rs"
                   className="input"
                   autoComplete="off"
                   value={activeContratto.committente?.ragione_sociale || ''}
-                  placeholder="Es. ABITARE 2003 IMMOBILIARE S.R.L."
+                  placeholder="Es. A.L.M. Associazione Laziale Motulesi onlus"
                   onChange={(e) => {
                     updateNested('committente', 'ragione_sociale', e.target.value);
                     setClientSuggestOpen(true);
@@ -446,23 +597,28 @@ export function ContrattoView({
               </div>
 
               {renderInput({
+                id: 'cnt-nom',
+                label: 'Nome (o Legale Rapp.)',
+                value: activeContratto.committente?.nome,
+                onChange: (v) => updateNested('committente', 'nome', v),
+              })}
+              {renderInput({
                 id: 'cnt-cog',
                 label: 'Cognome (o Legale Rapp.)',
                 value: activeContratto.committente?.cognome,
                 onChange: (v) => updateNested('committente', 'cognome', v),
               })}
               {renderInput({
-                id: 'cnt-nom',
-                label: 'Nome',
-                value: activeContratto.committente?.nome,
-                onChange: (v) => updateNested('committente', 'nome', v),
+                id: 'cnt-piva',
+                label: 'Partita IVA',
+                value: activeContratto.committente?.p_iva,
+                onChange: (v) => updateNested('committente', 'p_iva', v),
               })}
               {renderInput({
-                id: 'cnt-piva',
-                label: 'P.IVA / Codice Fiscale',
-                value:
-                  activeContratto.committente?.p_iva || activeContratto.committente?.codice_fiscale,
-                onChange: (v) => updateNested('committente', 'p_iva', v),
+                id: 'cnt-cf',
+                label: 'Codice Fiscale',
+                value: activeContratto.committente?.codice_fiscale,
+                onChange: (v) => updateNested('committente', 'codice_fiscale', v),
               })}
               {renderInput({
                 id: 'cnt-tel',
@@ -473,25 +629,54 @@ export function ContrattoView({
               })}
               {renderInput({
                 id: 'cnt-email',
-                label: 'Email / PEC',
+                label: 'Email / PEC Cliente',
                 value: activeContratto.committente?.email,
                 type: 'email',
                 onChange: (v) => updateNested('committente', 'email', v),
+              })}
+              {renderInput({
+                id: 'cnt-sede',
+                label: 'Indirizzo sede legale / residenza',
+                value: activeContratto.committente?.indirizzo,
+                onChange: (v) => updateNested('committente', 'indirizzo', v),
+              })}
+              {renderInput({
+                id: 'cnt-sede-com',
+                label: 'CAP e Comune sede',
+                value: [activeContratto.committente?.cap, activeContratto.committente?.comune]
+                  .filter(Boolean)
+                  .join(' '),
+                placeholder: 'Es. 00142 Roma',
+                onChange: (v) => {
+                  const m = v.trim().match(/^(\d{5})\s+(.*)$/);
+                  if (m) {
+                    onChangeContratto({
+                      ...activeContratto,
+                      committente: {
+                        ...activeContratto.committente,
+                        cap: m[1],
+                        comune: m[2],
+                      },
+                    });
+                  } else {
+                    updateNested('committente', 'comune', v);
+                  }
+                },
               })}
             </div>
 
             <div className="grid-3" style={{ marginTop: 12 }}>
               {renderInput({
                 id: 'cnt-ub-via',
-                label: 'Indirizzo impianto',
+                label: 'Indirizzo ubicazione impianto',
                 value: activeContratto.ubicazione?.indirizzo,
                 onChange: (v) => updateNested('ubicazione', 'indirizzo', v),
               })}
               {renderInput({
                 id: 'cnt-ub-civ',
-                label: 'Civico / Interno',
+                label: 'Civico / Km',
                 value: activeContratto.ubicazione?.civico,
-                placeholder: 'Es. 12 o s.n.c.',
+                placeholder: 'Es. 12, s.n.c. o Km 0,400',
                 onChange: (v) => updateNested('ubicazione', 'civico', v),
               })}
               {renderInput({
@@ -502,11 +687,28 @@ export function ContrattoView({
               })}
             </div>
 
-            {/* SEZIONE ESPANDIBILE 1: ALTRE INFO ANAGRAFICHE, CATASTO E ACCESSO */}
+            <div style={{ marginTop: 12 }}>
+              <div className="field">
+                <label className="field-label" htmlFor="cnt-ogg-sint">
+                  Descrizione sintetica impianti in oggetto (Art. 1 — opzionale)
+                </label>
+                <textarea
+                  id="cnt-ogg-sint"
+                  className="textarea"
+                  rows={2}
+                  value={activeContratto.oggetto_sintetico || ''}
+                  placeholder="Es. manutenzione e pulizia programmata di n. 20 condizionatori, impianti di sollevamento idrico (pompe sommerse pozzo artesiano e autoclave gemellare) e irrigazione automatica"
+                  onChange={(e) => updateField('oggetto_sintetico', e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* EXTRA ANAGRAFICA B2B & CATASTO */}
             <CollapsibleExtra
-              title="Altre informazioni (Catasto, POD/PDR, Referente in loco, Accesso)"
+              title="Altre informazioni Cliente, Catasto, Utenze & Accesso"
               summary={
                 [
+                  activeContratto.committente?.rea ? `REA ${activeContratto.committente.rea}` : '',
                   activeContratto.codice_catasto ? `Catasto ${activeContratto.codice_catasto}` : '',
                   activeContratto.referente_loco ? `Ref. ${activeContratto.referente_loco}` : '',
                 ]
@@ -518,10 +720,31 @@ export function ContrattoView({
             >
               <div className="grid-3">
                 {renderInput({
-                  id: 'cnt-catasto',
-                  label: 'Codice Catasto Impianto (Lazio)',
-                  value: activeContratto.codice_catasto,
-                  onChange: (v) => updateField('codice_catasto', v),
+                  id: 'cnt-comm-rea',
+                  label: 'N° REA Cliente (aziende/enti)',
+                  value: activeContratto.committente?.rea,
+                  placeholder: 'Es. 775599',
+                  onChange: (v) => updateNested('committente', 'rea', v),
+                })}
+                {renderInput({
+                  id: 'cnt-comm-ruolo',
+                  label: 'Carica Legale Rappresentante',
+                  value: activeContratto.committente?.legale_rapp_ruolo,
+                  placeholder: 'Es. Legale Rappresentante / Presidente',
+                  onChange: (v) => updateNested('committente', 'legale_rapp_ruolo', v),
+                })}
+                {renderInput({
+                  id: 'cnt-comm-nasc',
+                  label: 'Dati nascita Legale Rapp.',
+                  value: activeContratto.committente?.legale_rapp_nascita,
+                  placeholder: 'Es. nato a Roma il 08/12/1961',
+                  onChange: (v) => updateNested('committente', 'legale_rapp_nascita', v),
+                })}
+                {renderInput({
+                  id: 'cnt-ub-cap',
+                  label: 'CAP impianto',
+                  value: activeContratto.ubicazione?.cap,
+                  onChange: (v) => updateNested('ubicazione', 'cap', v),
                 })}
                 {renderInput({
                   id: 'cnt-scala',
@@ -534,6 +757,12 @@ export function ContrattoView({
                   label: 'Interno',
                   value: activeContratto.ubicazione?.interno,
                   onChange: (v) => updateNested('ubicazione', 'interno', v),
+                })}
+                {renderInput({
+                  id: 'cnt-catasto',
+                  label: 'Codice Catasto Impianto (Lazio)',
+                  value: activeContratto.codice_catasto,
+                  onChange: (v) => updateField('codice_catasto', v),
                 })}
                 {renderInput({
                   id: 'cnt-fg',
@@ -566,14 +795,8 @@ export function ContrattoView({
                   onChange: (v) => updateNested('ubicazione', 'pdr', v),
                 })}
                 {renderInput({
-                  id: 'cnt-sede',
-                  label: 'Indirizzo sede Committente',
-                  value: activeContratto.committente?.indirizzo,
-                  onChange: (v) => updateNested('committente', 'indirizzo', v),
-                })}
-                {renderInput({
                   id: 'cnt-ref-loco',
-                  label: 'Referente in loco (es. portiere / inquilino)',
+                  label: 'Referente in loco',
                   value: activeContratto.referente_loco,
                   onChange: (v) => updateField('referente_loco', v),
                 })}
@@ -586,9 +809,56 @@ export function ContrattoView({
                 })}
                 {renderInput({
                   id: 'cnt-note-acc',
-                  label: 'Note di accesso (orari, chiavi, scala)',
+                  label: 'Note di accesso (orari, chiavi)',
                   value: activeContratto.note_accesso,
                   onChange: (v) => updateField('note_accesso', v),
+                })}
+              </div>
+            </CollapsibleExtra>
+
+            {/* EXTRA IMPRESA */}
+            <CollapsibleExtra
+              title="Dati Impresa Manutentrice (PEC, REA, Legale Rapp., Lettere D.M. 37/08)"
+              summary={`${activeContratto.impresa_extra.legale_rapp_nome} · PEC ${activeContratto.impresa_extra.pec}`}
+              isOpen={openExtras.impresa}
+              onToggle={() => toggleExtra('impresa')}
+            >
+              <div className="grid-3">
+                {renderInput({
+                  id: 'cnt-imp-pec',
+                  label: 'PEC Aziendale',
+                  value: activeContratto.impresa_extra.pec,
+                  onChange: (v) => updateNested('impresa_extra', 'pec', v),
+                })}
+                {renderInput({
+                  id: 'cnt-imp-rea',
+                  label: 'N° REA',
+                  value: activeContratto.impresa_extra.rea,
+                  onChange: (v) => updateNested('impresa_extra', 'rea', v),
+                })}
+                {renderInput({
+                  id: 'cnt-imp-rapp',
+                  label: 'Legale Rappresentante',
+                  value: activeContratto.impresa_extra.legale_rapp_nome,
+                  onChange: (v) => updateNested('impresa_extra', 'legale_rapp_nome', v),
+                })}
+                {renderInput({
+                  id: 'cnt-imp-nasc',
+                  label: 'Nascita Legale Rapp.',
+                  value: activeContratto.impresa_extra.legale_rapp_nascita,
+                  onChange: (v) => updateNested('impresa_extra', 'legale_rapp_nascita', v),
+                })}
+                {renderInput({
+                  id: 'cnt-imp-cf',
+                  label: 'C.F. Legale Rapp.',
+                  value: activeContratto.impresa_extra.legale_rapp_cf,
+                  onChange: (v) => updateNested('impresa_extra', 'legale_rapp_cf', v),
+                })}
+                {renderInput({
+                  id: 'cnt-imp-dm37',
+                  label: 'Abilitazioni D.M. 37/08',
+                  value: activeContratto.impresa_extra.abilitazioni_dm37,
+                  onChange: (v) => updateNested('impresa_extra', 'abilitazioni_dm37', v),
                 })}
               </div>
             </CollapsibleExtra>
@@ -598,13 +868,13 @@ export function ContrattoView({
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Oggetto del Contratto</div>
+                <div className="eyebrow">Inventario Macchine (Opzionale)</div>
                 <h2 className="panel-title">
                   Apparecchi Coperti ({(activeContratto.apparecchi || []).length})
                 </h2>
                 <p className="panel-sub">
-                  Importati automaticamente dal Libretto. Puoi rimuovere o aggiungere apparecchi
-                  prima di stampare.
+                  Importati dal Libretto o inseribili manualmente. Se vuoto, vale la descrizione
+                  sintetica in Art. 1.
                 </p>
               </div>
               <button
@@ -625,8 +895,8 @@ export function ContrattoView({
 
             {(activeContratto.apparecchi || []).length === 0 ? (
               <div className="cal-day-empty">
-                Nessun apparecchio inserito. Genera il contratto da un Libretto o aggiungili
-                manualmente.
+                Nessun apparecchio singolo elencato. Puoi aggiungerli qui oppure descrivere il parco
+                macchine nel campo &ldquo;Descrizione sintetica impianti&rdquo; qui sopra.
               </div>
             ) : (
               <div className="stack-sm">
@@ -688,15 +958,45 @@ export function ContrattoView({
         </div>
       ) : null}
 
-      {/* ==================== TAB 2: PIANO, CANONE & CLAUSOLE ==================== */}
+      {/* ==================== TAB 2: SERVIZI, ECONOMICO & CLAUSOLE ==================== */}
       {activeTab === 'piano' ? (
         <div className="stack-md">
-          {/* PIANO & OPERAZIONI */}
+          {/* PROGRAMMA SERVIZI & TABELLA MULTI-SERVIZIO */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Art. 2 · Programma di Manutenzione</div>
-                <h2 className="panel-title">Tipologia, Cadenza e Operazioni Incluse</h2>
+                <div className="eyebrow">Programma di Manutenzione</div>
+                <h2 className="panel-title">Articolazione Servizio e Corrispettivi</h2>
+              </div>
+              <div className="section-type-switch">
+                <button
+                  type="button"
+                  className={`section-type-pill ${
+                    activeContratto.modalita_corrispettivo === 'forfait' ? 'is-active' : ''
+                  }`}
+                  onClick={() => updateField('modalita_corrispettivo', 'forfait')}
+                >
+                  Canone Unico (Forfait)
+                </button>
+                <button
+                  type="button"
+                  className={`section-type-pill ${
+                    activeContratto.modalita_corrispettivo === 'tabella' ? 'is-active' : ''
+                  }`}
+                  onClick={() => {
+                    const nextVoci =
+                      activeContratto.voci_servizio.length > 0
+                        ? activeContratto.voci_servizio
+                        : [createEmptyVoceServizio({ titolo: 'Manutenzione ordinaria impianti' })];
+                    onChangeContratto({
+                      ...activeContratto,
+                      modalita_corrispettivo: 'tabella',
+                      voci_servizio: nextVoci,
+                    });
+                  }}
+                >
+                  Tabella Multi-Servizio
+                </button>
               </div>
             </div>
 
@@ -718,49 +1018,202 @@ export function ContrattoView({
               </div>
             </div>
 
-            <div className="grid-2">
-              <div className="field">
-                <label className="field-label" htmlFor="cnt-per">
-                  Periodicità visite ordinarie
-                </label>
-                <select
-                  id="cnt-per"
-                  className="select"
-                  value={activeContratto.periodicita || 'annuale'}
-                  onChange={(e) => updateField('periodicita', e.target.value)}
-                >
-                  {PERIODICITA_VISITE.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
+            {activeContratto.modalita_corrispettivo === 'tabella' ? (
+              <div className="stack-sm">
+                <div className="row-between">
+                  <span className="field-label">
+                    Voci di servizio programmato ({activeContratto.voci_servizio.length})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() =>
+                      updateField('voci_servizio', [
+                        ...activeContratto.voci_servizio,
+                        createEmptyVoceServizio(),
+                      ])
+                    }
+                  >
+                    + Aggiungi Servizio
+                  </button>
+                </div>
+
+                {activeContratto.voci_servizio.map((voce, idx) => {
+                  const calc = computeVoceServizioTotals(voce);
+                  return (
+                    <div key={voce.id} className="section-card">
+                      <div className="row-between" style={{ marginBottom: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="step-num">{String.fromCharCode(65 + idx)}</span>
+                          <strong>{voce.titolo || `Servizio ${idx + 1}`}</strong>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <span className="status-pill">
+                            € {formatCurrency(calc.costPerVisit)}/visita · €{' '}
+                            {formatCurrency(calc.annualTotal)}/anno
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-danger"
+                            onClick={() => removeVoceServizio(voce.id)}
+                          >
+                            Rimuovi
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid-3">
+                        {renderInput({
+                          id: `svc-tit-${voce.id}`,
+                          label: 'Tipologia di intervento',
+                          value: voce.titolo,
+                          placeholder: 'Es. Pulizia e manutenzione ordinaria condizionatori',
+                          onChange: (v) => updateVoceServizio(voce.id, 'titolo', v),
+                        })}
+                        {renderInput({
+                          id: `svc-imp-${voce.id}`,
+                          label: 'Impianti / Quantità (etichetta)',
+                          value: voce.impianti_label,
+                          placeholder: 'Es. 20 condizionatori oppure A corpo (3 impianti)',
+                          onChange: (v) => updateVoceServizio(voce.id, 'impianti_label', v),
+                        })}
+                        {renderInput({
+                          id: `svc-cad-${voce.id}`,
+                          label: 'Cadenza & Periodo consigliato',
+                          value: voce.periodo_consigliato,
+                          placeholder: 'Es. Bimestrale / Consigliata aprile-maggio',
+                          onChange: (v) => updateVoceServizio(voce.id, 'periodo_consigliato', v),
+                        })}
+                      </div>
+
+                      <div className="cnt-service-metrics" style={{ marginTop: 10 }}>
+                        <div className="field">
+                          <label className="field-label" htmlFor={`svc-mode-${voce.id}`}>
+                            Calcolo
+                          </label>
+                          <select
+                            id={`svc-mode-${voce.id}`}
+                            className="select"
+                            value={voce.modalita_calcolo || 'quantita'}
+                            onChange={(e) =>
+                              updateVoceServizio(voce.id, 'modalita_calcolo', e.target.value)
+                            }
+                          >
+                            <option value="quantita">A quantità (N × prezzo)</option>
+                            <option value="a_corpo">A corpo (prezzo fisso visita)</option>
+                          </select>
+                        </div>
+                        {voce.modalita_calcolo !== 'a_corpo'
+                          ? renderInput({
+                              id: `svc-molt-${voce.id}`,
+                              label: 'N° Unità',
+                              value: voce.moltiplicatore,
+                              inputMode: 'decimal',
+                              onChange: (v) => updateVoceServizio(voce.id, 'moltiplicatore', v),
+                            })
+                          : null}
+                        {renderInput({
+                          id: `svc-pu-${voce.id}`,
+                          label:
+                            voce.modalita_calcolo === 'a_corpo'
+                              ? 'Prezzo a visita (€)'
+                              : 'Prezzo unitario (€)',
+                          value: voce.prezzo_unitario,
+                          inputMode: 'decimal',
+                          placeholder: 'Es. 30,00',
+                          onChange: (v) => updateVoceServizio(voce.id, 'prezzo_unitario', v),
+                        })}
+                        {renderInput({
+                          id: `svc-vis-${voce.id}`,
+                          label: 'Visite / anno',
+                          value: voce.interventi_anno,
+                          inputMode: 'numeric',
+                          onChange: (v) => updateVoceServizio(voce.id, 'interventi_anno', v),
+                        })}
+                      </div>
+
+                      <div className="field" style={{ marginTop: 10 }}>
+                        <label className="field-label" htmlFor={`svc-ops-${voce.id}`}>
+                          Operazioni comprese in questo servizio (una per riga)
+                        </label>
+                        <textarea
+                          id={`svc-ops-${voce.id}`}
+                          className="textarea"
+                          rows={3}
+                          value={voce.operazioni_testo || ''}
+                          placeholder="Es.&#10;Pulizia accurata dei filtri dell’aria&#10;Applicazione di prodotto igienizzante specifico"
+                          onChange={(e) => updateVoceServizio(voce.id, 'operazioni_testo', v)}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <>
+                <div className="grid-2">
+                  <div className="field">
+                    <label className="field-label" htmlFor="cnt-per">
+                      Periodicità visite ordinarie
+                    </label>
+                    <select
+                      id="cnt-per"
+                      className="select"
+                      value={activeContratto.periodicita || 'annuale'}
+                      onChange={(e) => updateField('periodicita', e.target.value)}
+                    >
+                      {PERIODICITA_VISITE.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {renderInput({
+                    id: 'cnt-periodo',
+                    label: 'Periodo indicativo visite',
+                    value: activeContratto.periodo_visite,
+                    onChange: (v) => updateField('periodo_visite', v),
+                  })}
+                </div>
+
+                <div style={{ marginTop: 14 }} className="stack-sm">
+                  {OP_GROUPS.map((grp) => (
+                    <div key={grp.id}>
+                      <span className="field-label">{grp.label}</span>
+                      <div className="stack-sm" style={{ gap: 5, marginTop: 5 }}>
+                        {OPERAZIONI_INCLUSE_PRESET.filter((op) => op.group === grp.id).map((op) => (
+                          <label key={op.id} className="check">
+                            <input
+                              type="checkbox"
+                              checked={(activeContratto.operazioni_incluse || []).includes(op.id)}
+                              onChange={() => toggleOperazione(op.id)}
+                            />
+                            <span>{op.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                   ))}
-                </select>
-              </div>
-              {renderInput({
-                id: 'cnt-periodo',
-                label: 'Periodo indicativo visite',
-                value: activeContratto.periodo_visite,
-                onChange: (v) => updateField('periodo_visite', v),
-              })}
+                </div>
+              </>
+            )}
+
+            <div className="field" style={{ marginTop: 14 }}>
+              <label className="field-label" htmlFor="cnt-op-extra">
+                Ulteriori operazioni incluse (una per riga — opzionale)
+              </label>
+              <textarea
+                id="cnt-op-extra"
+                className="textarea"
+                rows={2}
+                value={activeContratto.operazioni_extra || ''}
+                placeholder="Es. Controllo pressione vaso di espansione e filtro defangatore"
+                onChange={(e) => updateField('operazioni_extra', e.target.value)}
+              />
             </div>
 
-            <div style={{ marginTop: 14 }}>
-              <span className="field-label">Operazioni comprese nel canone</span>
-              <div className="stack-sm" style={{ gap: 6, marginTop: 6 }}>
-                {OPERAZIONI_INCLUSE_PRESET.map((op) => (
-                  <label key={op.id} className="check">
-                    <input
-                      type="checkbox"
-                      checked={(activeContratto.operazioni_incluse || []).includes(op.id)}
-                      onChange={() => toggleOperazione(op.id)}
-                    />
-                    <span>{op.label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="chip-row" style={{ marginTop: 14 }}>
+            <div className="chip-row" style={{ marginTop: 12 }}>
               <label className="check">
                 <input
                   type="checkbox"
@@ -788,108 +1241,37 @@ export function ContrattoView({
                 Verifica perdite F-Gas (≥ 5 tCO₂eq)
               </label>
             </div>
-
-            {/* SEZIONE ESPANDIBILE 2: ESCLUSIONI, SLA & TARIFFE EXTRA */}
-            <CollapsibleExtra
-              title="Altre informazioni tecniche (Operazioni extra, Esclusioni, SLA guasti, Tariffe)"
-              summary={`SLA ${activeContratto.sla_ore_intervento || '48h'} · Sconto ricambi ${
-                activeContratto.sconto_ricambi_pct || '0'
-              }%`}
-              isOpen={openExtras.sla}
-              onToggle={() => toggleExtra('sla')}
-            >
-              <div className="grid-2" style={{ marginBottom: 12 }}>
-                <div className="field">
-                  <label className="field-label" htmlFor="cnt-op-extra">
-                    Ulteriori operazioni incluse (una per riga)
-                  </label>
-                  <textarea
-                    id="cnt-op-extra"
-                    className="textarea"
-                    rows={3}
-                    value={activeContratto.operazioni_extra || ''}
-                    placeholder="Es. Controllo pressione vaso di espansione e filtro defangatore"
-                    onChange={(e) => updateField('operazioni_extra', e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="cnt-excl">
-                    Esclusioni dal canone (una per riga)
-                  </label>
-                  <textarea
-                    id="cnt-excl"
-                    className="textarea"
-                    rows={3}
-                    value={activeContratto.esclusioni || ''}
-                    onChange={(e) => updateField('esclusioni', e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid-3">
-                {renderInput({
-                  id: 'cnt-sla',
-                  label: 'Tempi intervento su guasto (SLA)',
-                  value: activeContratto.sla_ore_intervento,
-                  onChange: (v) => updateField('sla_ore_intervento', v),
-                })}
-                {renderInput({
-                  id: 'cnt-dir-chiam',
-                  label: 'Diritto di chiamata fuori canone',
-                  value: activeContratto.diritto_chiamata_extra,
-                  onChange: (v) => updateField('diritto_chiamata_extra', v),
-                })}
-                {renderInput({
-                  id: 'cnt-tar-ora',
-                  label: 'Tariffa oraria extra abbonati',
-                  value: activeContratto.tariffa_oraria_extra,
-                  onChange: (v) => updateField('tariffa_oraria_extra', v),
-                })}
-                {renderInput({
-                  id: 'cnt-sconto',
-                  label: 'Sconto ricambi abbonati (%)',
-                  value: activeContratto.sconto_ricambi_pct,
-                  inputMode: 'numeric',
-                  onChange: (v) => updateField('sconto_ricambi_pct', v),
-                })}
-                <div className="field">
-                  <label className="field-label" htmlFor="cnt-bollini">
-                    Oneri / Bollini catasto regionale
-                  </label>
-                  <select
-                    id="cnt-bollini"
-                    className="select"
-                    value={activeContratto.normativa?.oneri_bollini || 'esclusi'}
-                    onChange={(e) => updateNested('normativa', 'oneri_bollini', e.target.value)}
-                  >
-                    <option value="esclusi">Esclusi dal canone (a carico Committente)</option>
-                    <option value="inclusi">Inclusi nel canone annuo</option>
-                  </select>
-                </div>
-              </div>
-            </CollapsibleExtra>
           </div>
 
-          {/* CANONE, DURATA & CLAUSOLE LEGALI */}
+          {/* ECONOMICO, FATTURAZIONE & DURATA */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Artt. 4–6 · Economico e Durata</div>
+                <div className="eyebrow">Corrispettivi, Pagamento &amp; Durata</div>
                 <h2 className="panel-title">
-                  Canone Annuo {canoneNum > 0 ? `(€ ${formatCurrency(canoneNum)})` : ''} e Durata
+                  Canone Annuo{' '}
+                  {canoneTotale > 0 ? `(€ ${formatCurrency(canoneTotale)})` : ''} e Scadenze
                 </h2>
               </div>
             </div>
 
             <div className="grid-3">
-              {renderInput({
-                id: 'cnt-canone',
-                label: 'Canone annuo (€)',
-                value: activeContratto.canone_annuo,
-                inputMode: 'decimal',
-                placeholder: 'Es. 350,00 (vuoto = ____)',
-                onChange: (v) => updateField('canone_annuo', v),
-              })}
+              {activeContratto.modalita_corrispettivo === 'tabella' ? (
+                <div className="field">
+                  <span className="field-label">Totale calcolato da tabella</span>
+                  <div className="amount-auto-box">€ {formatCurrency(canoneTotale)} / anno</div>
+                </div>
+              ) : (
+                renderInput({
+                  id: 'cnt-canone',
+                  label: 'Canone annuo (€)',
+                  value: activeContratto.canone_annuo,
+                  inputMode: 'decimal',
+                  placeholder: 'Es. 350,00 (vuoto = ____)',
+                  onChange: (v) => updateField('canone_annuo', v),
+                })
+              )}
+
               <div className="field">
                 <label className="field-label" htmlFor="cnt-iva">
                   Regime IVA
@@ -907,6 +1289,27 @@ export function ContrattoView({
                   ))}
                 </select>
               </div>
+
+              <div className="field">
+                <label className="field-label" htmlFor="cnt-fatt">
+                  Cadenza fatturazione
+                </label>
+                <select
+                  id="cnt-fatt"
+                  className="select"
+                  value={activeContratto.cadenza_fatturazione || CADENZE_FATTURAZIONE[0]}
+                  onChange={(e) => updateField('cadenza_fatturazione', e.target.value)}
+                >
+                  {CADENZE_FATTURAZIONE.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid-3" style={{ marginTop: 12 }}>
               <div className="field">
                 <label className="field-label" htmlFor="cnt-pag">
                   Modalità di pagamento
@@ -924,6 +1327,20 @@ export function ContrattoView({
                   ))}
                 </select>
               </div>
+              {renderInput({
+                id: 'cnt-banca',
+                label: 'Banca (opzionale)',
+                value: activeContratto.banca_pagamento,
+                placeholder: 'Es. Intesa Sanpaolo',
+                onChange: (v) => updateField('banca_pagamento', v),
+              })}
+              {renderInput({
+                id: 'cnt-iban',
+                label: 'IBAN aziendale (opzionale)',
+                value: activeContratto.iban_pagamento,
+                placeholder: 'IT...',
+                onChange: (v) => updateField('iban_pagamento', v),
+              })}
             </div>
 
             <div className="grid-3" style={{ marginTop: 12 }}>
@@ -936,7 +1353,7 @@ export function ContrattoView({
                   onChangeContratto({
                     ...activeContratto,
                     data_inizio: v,
-                    data_scadenza: addYearsIso(v, activeContratto.durata_anni || 1),
+                    data_scadenza: addYearsMinusOneDayIso(v, activeContratto.durata_anni || 1),
                   }),
               })}
               {renderInput({
@@ -954,84 +1371,269 @@ export function ContrattoView({
                 onChange: (v) => updateField('prossimo_controllo', v),
               })}
             </div>
+          </div>
 
-            {/* SEZIONE ESPANDIBILE 3: CLAUSOLE LEGALI AVANZATE */}
-            <CollapsibleExtra
-              title="Altre clausole (Durata, Rinnovo, Disdetta, IBAN, Foro, Art. 1341 c.c.)"
-              summary={`${activeContratto.rinnovo_tacito ? 'Rinnovo tacito' : 'Senza rinnovo'} · Foro ${
-                activeContratto.foro_competente || 'Tivoli'
-              }`}
-              isOpen={openExtras.clausole}
-              onToggle={() => toggleExtra('clausole')}
-            >
+          {/* ESCLUSIONI & TARIFFE EXTRA */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow">Esclusioni &amp; Interventi Fuori Canone</div>
+                <h2 className="panel-title">Esclusioni, SLA e Tariffe Extra</h2>
+              </div>
+              <div className="section-type-switch">
+                <button
+                  type="button"
+                  className={`section-type-pill ${
+                    activeContratto.modalita_tariffe_extra === 'unica' ? 'is-active' : ''
+                  }`}
+                  onClick={() => updateField('modalita_tariffe_extra', 'unica')}
+                >
+                  Tariffa Unica
+                </button>
+                <button
+                  type="button"
+                  className={`section-type-pill ${
+                    activeContratto.modalita_tariffe_extra === 'fasce' ? 'is-active' : ''
+                  }`}
+                  onClick={() => updateField('modalita_tariffe_extra', 'fasce')}
+                >
+                  3 Fasce Orarie
+                </button>
+              </div>
+            </div>
+
+            <div className="chip-row" style={{ marginBottom: 8 }}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => updateField('esclusioni', DEFAULT_ESCLUSIONI_CLIMA)}
+              >
+                Ripristina preset Clima/F-Gas
+              </button>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => appendEsclusionePreset(DEFAULT_ESCLUSIONI_IDRICO)}
+              >
+                + Aggiungi esclusioni Idrico / Pozzo / Irrigazione
+              </button>
+            </div>
+
+            <div className="field" style={{ marginBottom: 12 }}>
+              <label className="field-label" htmlFor="cnt-excl">
+                Esclusioni dal canone (una per riga)
+              </label>
+              <textarea
+                id="cnt-excl"
+                className="textarea"
+                rows={4}
+                value={activeContratto.esclusioni || ''}
+                onChange={(e) => updateField('esclusioni', e.target.value)}
+              />
+            </div>
+
+            {activeContratto.modalita_tariffe_extra === 'fasce' ? (
               <div className="grid-3">
                 {renderInput({
-                  id: 'cnt-durata',
-                  label: 'Durata (anni)',
-                  value: activeContratto.durata_anni,
-                  inputMode: 'numeric',
-                  onChange: (v) =>
-                    onChangeContratto({
-                      ...activeContratto,
-                      durata_anni: v,
-                      data_scadenza: addYearsIso(activeContratto.data_inizio, v || 1),
-                    }),
+                  id: 'cnt-ch-lav',
+                  label: 'Diritto chiamata lavorativo (€)',
+                  value: activeContratto.tariffe_extra.chiamata_lavorativo,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'chiamata_lavorativo', v),
                 })}
                 {renderInput({
-                  id: 'cnt-disdetta',
-                  label: 'Preavviso disdetta (giorni)',
-                  value: activeContratto.giorni_disdetta,
-                  inputMode: 'numeric',
-                  onChange: (v) => updateField('giorni_disdetta', v),
+                  id: 'cnt-ch-pre',
+                  label: 'Diritto chiamata pre-notturno (€)',
+                  value: activeContratto.tariffe_extra.chiamata_prenotturno,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'chiamata_prenotturno', v),
                 })}
                 {renderInput({
-                  id: 'cnt-foro',
-                  label: 'Foro competente',
-                  value: activeContratto.foro_competente,
-                  onChange: (v) => updateField('foro_competente', v),
+                  id: 'cnt-ch-fest',
+                  label: 'Diritto chiamata notturno/festivo (€)',
+                  value: activeContratto.tariffe_extra.chiamata_festivo,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'chiamata_festivo', v),
+                })}
+                {renderInput({
+                  id: 'cnt-mo-lav',
+                  label: 'Manodopera lavorativo (€/ora)',
+                  value: activeContratto.tariffe_extra.manodopera_lavorativo,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'manodopera_lavorativo', v),
+                })}
+                {renderInput({
+                  id: 'cnt-mo-pre',
+                  label: 'Manodopera pre-notturno (€/ora)',
+                  value: activeContratto.tariffe_extra.manodopera_prenotturno,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'manodopera_prenotturno', v),
+                })}
+                {renderInput({
+                  id: 'cnt-mo-fest',
+                  label: 'Manodopera notturno/festivo (€/ora)',
+                  value: activeContratto.tariffe_extra.manodopera_festivo,
+                  inputMode: 'decimal',
+                  onChange: (v) => updateNested('tariffe_extra', 'manodopera_festivo', v),
                 })}
               </div>
-
-              <div className="grid-2" style={{ marginTop: 12 }}>
+            ) : (
+              <div className="grid-3">
                 {renderInput({
-                  id: 'cnt-iban',
-                  label: 'IBAN aziendale (opzionale)',
-                  value: activeContratto.iban_pagamento,
-                  placeholder: 'IT...',
-                  onChange: (v) => updateField('iban_pagamento', v),
+                  id: 'cnt-dir-chiam',
+                  label: 'Diritto fisso di chiamata',
+                  value: activeContratto.diritto_chiamata_extra,
+                  onChange: (v) => updateField('diritto_chiamata_extra', v),
                 })}
-                <div className="field">
-                  <label className="field-label" htmlFor="cnt-note-part">
-                    Note e accordi particolari
-                  </label>
-                  <input
-                    id="cnt-note-part"
-                    className="input"
-                    value={activeContratto.note_particolari || ''}
-                    onChange={(e) => updateField('note_particolari', e.target.value)}
-                  />
-                </div>
+                {renderInput({
+                  id: 'cnt-tar-ora',
+                  label: 'Tariffa oraria manodopera',
+                  value: activeContratto.tariffa_oraria_extra,
+                  onChange: (v) => updateField('tariffa_oraria_extra', v),
+                })}
+                {renderInput({
+                  id: 'cnt-sconto',
+                  label: 'Sconto ricambi abbonati (%)',
+                  value: activeContratto.sconto_ricambi_pct,
+                  inputMode: 'numeric',
+                  onChange: (v) => updateField('sconto_ricambi_pct', v),
+                })}
               </div>
+            )}
 
-              <div className="chip-row" style={{ marginTop: 12 }}>
-                <label className="check">
+            <div className="grid-3" style={{ marginTop: 12 }}>
+              {renderInput({
+                id: 'cnt-sla',
+                label: 'Tempi intervento su guasto (SLA)',
+                value: activeContratto.sla_ore_intervento,
+                onChange: (v) => updateField('sla_ore_intervento', v),
+              })}
+              {renderInput({
+                id: 'cnt-spost',
+                label: 'Preavviso spostamento visita (gg lav.)',
+                value: activeContratto.giorni_spostamento_visita,
+                inputMode: 'numeric',
+                onChange: (v) => updateField('giorni_spostamento_visita', v),
+              })}
+              <div className="field">
+                <label className="field-label" htmlFor="cnt-bollini">
+                  Oneri / Bollini catasto regionale
+                </label>
+                <select
+                  id="cnt-bollini"
+                  className="select"
+                  value={activeContratto.normativa?.oneri_bollini || 'esclusi'}
+                  onChange={(e) => updateNested('normativa', 'oneri_bollini', e.target.value)}
+                >
+                  <option value="esclusi">Esclusi dal canone (a carico Committente)</option>
+                  <option value="inclusi">Inclusi nel canone annuo</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* ARTICOLI OPZIONALI & CLAUSOLE LEGALI */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow">Struttura Giuridica ({activeArticleCount} Articoli Attivi)</div>
+                <h2 className="panel-title">Articoli Opzionali, Clausole e Firme</h2>
+                <p className="panel-sub">
+                  Numerazione e riferimenti della doppia firma (artt. 1341–1342 c.c.) si aggiornano
+                  in automatico.
+                </p>
+              </div>
+            </div>
+
+            <div className="cnt-toggle-grid">
+              {CLAUSOLE_TOGGLES.map((item) => (
+                <label key={item.key} className="check">
                   <input
                     type="checkbox"
-                    checked={Boolean(activeContratto.rinnovo_tacito)}
-                    onChange={(e) => updateField('rinnovo_tacito', e.target.checked)}
+                    checked={Boolean(cl[item.key])}
+                    onChange={(e) => updateNested('clausole', item.key, e.target.checked)}
                   />
-                  Rinnovo tacito annuale salvo disdetta
+                  <span>{item.label}</span>
                 </label>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(activeContratto.include_clausola_1341)}
-                    onChange={(e) => updateField('include_clausola_1341', e.target.checked)}
-                  />
-                  Includi doppia firma specifica (artt. 1341–1342 c.c.)
-                </label>
-              </div>
-            </CollapsibleExtra>
+              ))}
+            </div>
+
+            <div className="grid-3" style={{ marginTop: 14 }}>
+              {renderInput({
+                id: 'cnt-durata',
+                label: 'Durata (anni)',
+                value: activeContratto.durata_anni,
+                inputMode: 'numeric',
+                onChange: (v) =>
+                  onChangeContratto({
+                    ...activeContratto,
+                    durata_anni: v,
+                    data_scadenza: addYearsMinusOneDayIso(activeContratto.data_inizio, v || 1),
+                  }),
+              })}
+              {renderInput({
+                id: 'cnt-disdetta',
+                label: 'Preavviso disdetta (giorni)',
+                value: activeContratto.giorni_disdetta,
+                inputMode: 'numeric',
+                onChange: (v) => updateField('giorni_disdetta', v),
+              })}
+              {renderInput({
+                id: 'cnt-foro',
+                label: 'Foro competente esclusivo',
+                value: activeContratto.foro_competente,
+                placeholder: 'Es. Roma oppure Tivoli (RM)',
+                onChange: (v) => updateField('foro_competente', v),
+              })}
+            </div>
+
+            <div className="field" style={{ marginTop: 12 }}>
+              <label className="field-label" htmlFor="cnt-note-part">
+                Note e accordi particolari (opzionale)
+              </label>
+              <textarea
+                id="cnt-note-part"
+                className="textarea"
+                rows={2}
+                value={activeContratto.note_particolari || ''}
+                onChange={(e) => updateField('note_particolari', e.target.value)}
+              />
+            </div>
+
+            <div className="chip-row" style={{ marginTop: 12 }}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeContratto.rinnovo_tacito)}
+                  onChange={(e) => updateField('rinnovo_tacito', e.target.checked)}
+                />
+                Rinnovo tacito annuale salvo disdetta
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeContratto.include_clausola_1341)}
+                  onChange={(e) => updateField('include_clausola_1341', e.target.checked)}
+                />
+                Doppia firma specifica (artt. 1341–1342 c.c.)
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeContratto.duplice_copia)}
+                  onChange={(e) => updateField('duplice_copia', e.target.checked)}
+                />
+                Dicitura duplice copia originale firmata su ogni pagina
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(activeContratto.prodotti_pulizia_inclusi)}
+                  onChange={(e) => updateField('prodotti_pulizia_inclusi', e.target.checked)}
+                />
+                Specifica prodotti di pulizia/igienizzazione inclusi
+              </label>
+            </div>
           </div>
         </div>
       ) : null}

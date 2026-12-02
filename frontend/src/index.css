@@ -1178,3 +1178,543 @@ body {
   color: #ffffff;
   font-size: 8.4pt;
 }
+
+/* ==========================================================================
+   CONTRATTO DI MANUTENZIONE — COPERTINA & FLUSSO MULTI-PAGINA A4
+   ========================================================================== */
+.cnt-doc {
+  background: #ffffff;
+  color: #111827;
+}
+
+.cnt-blank {
+  display: inline-block;
+  border-bottom: 1px solid #334155;
+  line-height: 1.1;
+  margin: 0 2px;
+}
+
+/* ---- Copertina Dedicata (Pagina 1) ---- */
+.cnt-cover {
+  position: relative;
+  display: flex;
+  min-height: 262mm;
+  background: linear-gradient(180deg, #f2faf5 0%, #ffffff 34%, #ffffff 100%);
+  border: 1.5px solid #cbd5e1;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
+.cnt-cover-accent-bar {
+  width: 9px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #14532d 0%, #166534 65%, #0f172a 100%);
+}
+
+.cnt-cover-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16mm 16mm 14mm 16mm;
+}
+
+.cnt-cover-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid #e2e8f0;
+}
+
+.cnt-cover-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cnt-cover-logo {
+  max-height: 62px;
+  max-width: 150px;
+  object-fit: contain;
+}
+
+.cnt-cover-company {
+  font-size: 12.5pt;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #14532d;
+}
+
+.cnt-cover-company-sub {
+  font-size: 8pt;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cnt-cover-pill {
+  text-align: right;
+  padding: 7px 12px;
+  background: #14532d;
+  color: #ffffff;
+  border-radius: 4px;
+  line-height: 1.25;
+}
+
+.cnt-cover-pill span {
+  display: block;
+  font-size: 8.5pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.cnt-cover-pill small {
+  display: block;
+  font-size: 7.4pt;
+  color: #bbf7d0;
+  letter-spacing: 0.08em;
+}
+
+.cnt-cover-hero {
+  margin: auto 0;
+  padding: 24px 0 20px;
+}
+
+.cnt-cover-eyebrow {
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #14532d;
+  margin-bottom: 10px;
+}
+
+.cnt-cover-title {
+  margin: 0;
+  font-size: 20pt;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.cnt-cover-rule {
+  width: 78px;
+  height: 4px;
+  background: #14532d;
+  border-radius: 2px;
+  margin: 16px 0 12px;
+}
+
+.cnt-cover-subtitle {
+  font-size: 10.8pt;
+  font-weight: 500;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.cnt-cover-card {
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #14532d;
+  border-radius: 5px;
+  padding: 14px 16px;
+  background: #ffffff;
+}
+
+.cnt-cover-card-head {
+  font-size: 7.8pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #14532d;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.cnt-cover-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 16px;
+}
+
+.cnt-cover-span2 {
+  grid-column: 1 / -1;
+}
+
+.cnt-cover-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cnt-cover-k {
+  font-size: 7.2pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.cnt-cover-v {
+  font-size: 9.4pt;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.cnt-cover-v-lg {
+  font-size: 11.5pt;
+}
+
+.cnt-cover-v-accent {
+  color: #14532d;
+}
+
+.cnt-cover-meta {
+  font-size: 8.2pt;
+  color: #475569;
+}
+
+.cnt-cover-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1.5px solid #0f172a;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 8pt;
+  line-height: 1.45;
+  color: #334155;
+}
+
+/* ---- Corpo multi-pagina con Header e Footer ripetuti in stampa ---- */
+.cnt-flow-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.cnt-flow-table > thead > tr > td,
+.cnt-flow-table > tbody > tr > td,
+.cnt-flow-table > tfoot > tr > td {
+  padding: 0 14mm;
+  border: none;
+  vertical-align: top;
+}
+
+.cnt-running-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 7.5pt;
+  color: #64748b;
+  padding: 10mm 0 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.cnt-running-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 7.4pt;
+  color: #64748b;
+  padding: 6px 0 10mm;
+  margin-top: 12px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.cnt-doc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid #14532d;
+}
+
+.cnt-doc-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cnt-doc-logo {
+  width: 54px;
+  height: auto;
+  max-height: 54px;
+  object-fit: contain;
+}
+
+.cnt-doc-title {
+  font-size: 11.2pt;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.cnt-doc-sub {
+  font-size: 7.8pt;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cnt-doc-badge {
+  text-align: right;
+  font-size: 8.2pt;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.cnt-doc-badge strong {
+  color: #14532d;
+}
+
+/* ---- Articoli e Tabelle interne ---- */
+.cnt-article {
+  margin-top: 10px;
+  font-size: 8.7pt;
+  line-height: 1.46;
+  color: #1e293b;
+}
+
+.cnt-article h4 {
+  margin: 0 0 5px;
+  font-size: 9pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #14532d;
+  border-bottom: 1.5px solid #dcfce7;
+  padding-bottom: 3px;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.cnt-article p {
+  margin: 0 0 5px;
+  text-align: justify;
+}
+
+.cnt-parties-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 9px 11px;
+  background: #f8fafc;
+}
+
+.cnt-party-tag {
+  font-size: 7.4pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #14532d;
+  margin-bottom: 3px;
+}
+
+.cnt-party-divider {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #cbd5e1;
+}
+
+.cnt-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 6px;
+  padding: 6px 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  font-size: 8pt;
+  color: #334155;
+}
+
+.cnt-sublabel {
+  font-size: 8pt;
+  font-weight: 700;
+  color: #14532d;
+  margin-bottom: 4px;
+}
+
+.cnt-list {
+  margin: 4px 0 6px;
+  padding-left: 16px;
+}
+
+.cnt-list li {
+  margin-bottom: 2.5px;
+}
+
+.cnt-service-block {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #14532d;
+  border-radius: 3px;
+  background: #ffffff;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.cnt-service-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 8.6pt;
+  color: #0f172a;
+  margin-bottom: 4px;
+}
+
+.cnt-service-block-head span {
+  font-size: 7.8pt;
+  color: #475569;
+}
+
+.cnt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8pt;
+  margin: 5px 0;
+}
+
+.cnt-table thead {
+  display: table-header-group;
+}
+
+.cnt-table th {
+  background: #14532d;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 7.6pt;
+  padding: 5px 6px;
+  border: 1px solid #14532d;
+  text-align: left;
+}
+
+.cnt-table td {
+  padding: 5px 6px;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  vertical-align: top;
+}
+
+.cnt-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.cnt-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cnt-cell-sub {
+  font-size: 7.4pt;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+.cnt-table-total-row td {
+  background: #f0fdf4 !important;
+  border-top: 1.5px solid #14532d;
+  color: #0f172a;
+}
+
+.cnt-table-footnote {
+  font-size: 7.4pt;
+  color: #64748b;
+  font-style: italic;
+  margin-top: 3px;
+}
+
+.cnt-price-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid #14532d;
+  border-radius: 4px;
+  padding: 9px 12px;
+  margin: 6px 0;
+}
+
+.cnt-price-value {
+  font-size: 12pt;
+  font-weight: 800;
+  color: #14532d;
+  white-space: nowrap;
+}
+
+.cnt-signatures-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #94a3b8;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.cnt-sign-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 10px;
+}
+
+.cnt-1341-box {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #94a3b8;
+}
+
+.cnt-1341-box p {
+  margin: 0 0 10px;
+  font-size: 7.8pt;
+  line-height: 1.42;
+  color: #334155;
+  text-align: justify;
+}
+
+.cnt-avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  .cnt-cover {
+    min-height: 256mm;
+    max-height: 263mm;
+    margin: 0;
+    border-radius: 0;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .cnt-flow-table > thead {
+    display: table-header-group;
+  }
+
+  .cnt-flow-table > tfoot {
+    display: table-footer-group;
+  }
+
+  .cnt-flow-table > thead > tr > td,
+  .cnt-flow-table > tbody > tr > td,
+  .cnt-flow-table > tfoot > tr > td {
+    padding: 0;
+  }
+
+  .cnt-running-header {
+    padding-top: 0;
+  }
+
+  .cnt-running-footer {
+    padding-bottom: 0;
+  }
+}
