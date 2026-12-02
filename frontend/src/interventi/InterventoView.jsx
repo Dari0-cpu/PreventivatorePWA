@@ -7,14 +7,19 @@ import {
   ESITI_INTERVENTO,
   GWP_MAP,
   PRESET_INTERVENTI,
+  REGIMI_CONTRATTO,
+  RIFIUTI_OPZIONI,
   STATI_PAGAMENTO,
   TIPOLOGIE_INTERVENTO,
   buildWhatsappSummary,
   compressWorkPhoto,
   computeInterventoTotals,
   computeTco2Eq,
+  createEmptyChecklistItem,
   createEmptyRicambio,
+  createInterventoFromContratto,
   getLastInterventoSyncError,
+  normalizeIntervento,
   saveTechSignature,
 } from './interventoModel';
 import { SignaturePad } from './SignaturePad';
@@ -24,7 +29,7 @@ import { formatCurrency, formatDate } from '../lib/format';
 
 const TABS = [
   { id: 'lavoro', label: '1. Cliente & Lavoro' },
-  { id: 'dettagli', label: '2. Ricambi, Controlli & F-Gas' },
+  { id: 'dettagli', label: '2. Checklist, Ricambi & Esito' },
   { id: 'firme', label: '3. Foto & Firme' },
   { id: 'preview', label: '4. Anteprima & Stampa' },
 ];
@@ -57,6 +62,30 @@ function TriSelector({ value, onChange }) {
     { id: 'si', label: 'Sì' },
     { id: 'no', label: 'No' },
     { id: 'nc', label: 'NC' },
+  ];
+
+  return (
+    <div className="chip-row" style={{ gap: 4 }}>
+      {options.map((opt) => (
+        <button
+          key={opt.id || 'blank'}
+          type="button"
+          className={`chip ${value === opt.id ? 'is-chip-selected' : ''}`}
+          onClick={() => onChange(opt.id)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ChecklistStatusSelector({ value, onChange }) {
+  const options = [
+    { id: 'eseguito', label: '✓ Eseguito' },
+    { id: 'anomalia', label: '! Anomalia' },
+    { id: 'na', label: 'N/A' },
+    { id: '', label: '____' },
   ];
 
   return (
@@ -126,7 +155,8 @@ function CollapsibleExtra({ title, summary, isOpen, onToggle, children }) {
 
 export function InterventoView({
   interventi,
-  activeIntervento,
+  contratti = [],
+  activeIntervento: rawActiveIntervento,
   onChangeIntervento,
   onSelectIntervento,
   onNewIntervento,
@@ -140,6 +170,11 @@ export function InterventoView({
   clients,
   issuer,
 }) {
+  const activeIntervento = useMemo(
+    () => normalizeIntervento(rawActiveIntervento),
+    [rawActiveIntervento],
+  );
+
   const [activeTab, setActiveTab] = useState('lavoro');
   const [showArchiveDrawer, setShowArchiveDrawer] = useState(false);
   const [search, setSearch] = useState('');
@@ -147,15 +182,23 @@ export function InterventoView({
   const [saveNotice, setSaveNotice] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
 
+  // Stato selettore rapido "Compila da Contratto"
+  const [selectedContractId, setSelectedContractId] = useState('');
+  const [selectedVoceMode, setSelectedVoceMode] = useState('');
+
   const [openExtras, setOpenExtras] = useState({
     impianto: false,
-    fgas: Boolean(activeIntervento?.fgas?.attivo),
-    economico: Boolean(activeIntervento?.economico?.mostra_in_stampa),
-    prescrizioni: false,
+    fgas: Boolean(activeIntervento.fgas?.attivo),
+    economico: Boolean(activeIntervento.economico?.mostra_in_stampa),
   });
 
   const photoInputRef = useRef(null);
   const totals = useMemo(() => computeInterventoTotals(activeIntervento), [activeIntervento]);
+
+  const selectedContract = useMemo(
+    () => (contratti || []).find((c) => c.id === selectedContractId) || null,
+    [contratti, selectedContractId],
+  );
 
   const toggleExtra = (key) => {
     setOpenExtras((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -167,6 +210,7 @@ export function InterventoView({
     return interventi.filter((item) =>
       [
         item.rapporto_number,
+        item.source_contratto_number,
         item.committente?.nome,
         item.ubicazione?.indirizzo,
         item.ubicazione?.comune,
@@ -214,7 +258,7 @@ export function InterventoView({
     setSaveNotice('Salvataggio…');
     await onSaveIntervento(activeIntervento);
     const syncErr = getLastInterventoSyncError();
-    showNotice(syncErr ? 'Salvato in locale' : 'Rapporto salvato');
+    showNotice(syncErr ? 'Salvato in locale' : 'Scheda salvata');
   };
 
   const handleCopyWhatsapp = async () => {
@@ -227,11 +271,33 @@ export function InterventoView({
     }
   };
 
+  const handleApplyFromContract = () => {
+    if (!selectedContract) return;
+    const generated = createInterventoFromContratto(
+      selectedContract,
+      activeIntervento.rapporto_number,
+      selectedVoceMode,
+    );
+    onChangeIntervento({
+      ...generated,
+      id: activeIntervento.id,
+      date: activeIntervento.date || generated.date,
+      ora_arrivo: activeIntervento.ora_arrivo || '',
+      ora_partenza: activeIntervento.ora_partenza || '',
+      tecnico_nome: activeIntervento.tecnico_nome || generated.tecnico_nome,
+      firma_tecnico: activeIntervento.firma_tecnico || generated.firma_tecnico,
+    });
+    if (generated.economico?.mostra_in_stampa) {
+      setOpenExtras((prev) => ({ ...prev, economico: true }));
+    }
+    showNotice(`Dati caricati da Contratto N° ${selectedContract.contratto_number || '—'}`);
+  };
+
   const applyClient = (clientData) => {
     onChangeIntervento({
       ...activeIntervento,
       committente: {
-        ...(activeIntervento.committente || {}),
+        ...activeIntervento.committente,
         nome: clientData.name || '',
         p_iva_cf: clientData.tax_id || clientData.vat || clientData.cf || '',
         indirizzo: clientData.address || '',
@@ -247,25 +313,33 @@ export function InterventoView({
   };
 
   const applyPreset = (preset) => {
+    const nextChecklist = Array.isArray(preset.checklist)
+      ? preset.checklist.map((label) => createEmptyChecklistItem({ label, stato: 'eseguito' }))
+      : activeIntervento.checklist_operazioni;
+
     onChangeIntervento({
       ...activeIntervento,
       ambito: preset.ambito,
       tipologia: preset.tipologia,
       titolo_intervento: preset.titolo,
       lavoro_eseguito: preset.lavoro,
+      checklist_operazioni: nextChecklist,
+      ...(preset.esito ? { esito: preset.esito } : {}),
+      ...(preset.regime_contratto ? { regime_contratto: preset.regime_contratto } : {}),
+      ...(preset.rifiuti_gestione ? { rifiuti_gestione: preset.rifiuti_gestione } : {}),
       controlli: {
-        ...(activeIntervento.controlli || {}),
-        ...preset.controlli,
+        ...activeIntervento.controlli,
+        ...(preset.controlli || {}),
       },
       fgas: {
-        ...(activeIntervento.fgas || {}),
+        ...activeIntervento.fgas,
         attivo: Boolean(preset.fgasAttivo),
       },
     });
     if (preset.fgasAttivo) {
       setOpenExtras((prev) => ({ ...prev, fgas: true }));
     }
-    showNotice(`Preset "${preset.label}" applicato`);
+    showNotice(`Modello "${preset.label}" applicato`);
   };
 
   const setNowTime = (field) => {
@@ -273,6 +347,32 @@ export function InterventoView({
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     updateField(field, `${hh}:${mm}`);
+  };
+
+  const updateChecklistItem = (id, field, value) => {
+    updateField(
+      'checklist_operazioni',
+      (activeIntervento.checklist_operazioni || []).map((row) =>
+        row.id === id ? { ...row, [field]: value } : row,
+      ),
+    );
+  };
+
+  const removeChecklistItem = (id) => {
+    updateField(
+      'checklist_operazioni',
+      (activeIntervento.checklist_operazioni || []).filter((row) => row.id !== id),
+    );
+  };
+
+  const markAllChecklistDone = () => {
+    updateField(
+      'checklist_operazioni',
+      (activeIntervento.checklist_operazioni || []).map((row) => ({
+        ...row,
+        stato: 'eseguito',
+      })),
+    );
   };
 
   const updateRicambio = (id, field, value) => {
@@ -297,7 +397,7 @@ export function InterventoView({
     onChangeIntervento({
       ...activeIntervento,
       fgas: {
-        ...(activeIntervento.fgas || {}),
+        ...activeIntervento.fgas,
         fluido: fluidoVal,
         ...(mapped ? { gwp: String(mapped) } : {}),
       },
@@ -346,6 +446,9 @@ export function InterventoView({
     activeIntervento.fgas?.gwp,
   );
 
+  const checklistCount = (activeIntervento.checklist_operazioni || []).length;
+  const dettagliBadgeCount = checklistCount + (activeIntervento.materiali?.length || 0);
+
   return (
     <div className="dico-workspace">
       {/* BARRA SUPERIORE */}
@@ -357,17 +460,22 @@ export function InterventoView({
               className={`btn btn-sm ${showArchiveDrawer ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setShowArchiveDrawer((v) => !v)}
             >
-              Archivio Rapporti ({interventi.length})
+              Archivio Schede ({interventi.length})
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onNewIntervento}>
-              + Nuovo Rapporto
+              + Nuova Scheda
             </button>
+            {activeIntervento.source_contratto_number ? (
+              <span className="status-pill">
+                Contratto N° {activeIntervento.source_contratto_number}
+              </span>
+            ) : null}
             {saveNotice ? <span className="status-pill">{saveNotice}</span> : null}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={handleSave}>
-              Salva Rapporto
+              Salva Scheda
             </button>
             <button
               type="button"
@@ -420,7 +528,6 @@ export function InterventoView({
               Crea Preventivo →
             </button>
           ) : null}
-
           {onCreateFgas ? (
             <button
               type="button"
@@ -433,7 +540,6 @@ export function InterventoView({
               Scheda F-Gas →
             </button>
           ) : null}
-
           {onCreateRaee ? (
             <button
               type="button"
@@ -454,13 +560,13 @@ export function InterventoView({
             <input
               type="search"
               className="input"
-              placeholder="Cerca rapporto per numero, cliente, indirizzo o lavorazione…"
+              placeholder="Cerca scheda per numero, contratto, cliente, indirizzo o lavorazione…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ marginBottom: 10 }}
             />
             {filteredInterventi.length === 0 ? (
-              <div className="small muted">Nessun rapporto di intervento in archivio.</div>
+              <div className="small muted">Nessuna scheda intervento in archivio.</div>
             ) : (
               <div className="dico-archive-list">
                 {filteredInterventi.map((item) => (
@@ -474,14 +580,18 @@ export function InterventoView({
                       type="button"
                       className="dico-archive-open"
                       onClick={() => {
-                        onSelectIntervento(item);
+                        onSelectIntervento(normalizeIntervento(item));
                         setShowArchiveDrawer(false);
                       }}
                     >
-                      <strong>Rapporto N° {item.rapporto_number || '—'}</strong>
+                      <strong>Scheda N° {item.rapporto_number || '—'}</strong>
                       <span>{item.committente?.nome || 'Cliente senza nome'}</span>
                       <small className="muted">
-                        {formatDate(item.date)} · {item.titolo_intervento || 'Intervento tecnico'}
+                        {formatDate(item.date)}
+                        {item.source_contratto_number
+                          ? ` · Cnt. N° ${item.source_contratto_number}`
+                          : ''}{' '}
+                        · {item.titolo_intervento || 'Intervento tecnico'}
                         {item.firma_cliente ? ' · Firmato ✓' : ''}
                       </small>
                     </button>
@@ -489,7 +599,7 @@ export function InterventoView({
                       type="button"
                       className="btn btn-icon btn-danger"
                       onClick={() => onDeleteIntervento(item.id)}
-                      title="Elimina rapporto"
+                      title="Elimina scheda"
                     >
                       ✕
                     </button>
@@ -510,8 +620,8 @@ export function InterventoView({
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
-              {tab.id === 'dettagli' && (activeIntervento.materiali?.length || 0) > 0 ? (
-                <span className="nav-badge">{activeIntervento.materiali.length}</span>
+              {tab.id === 'dettagli' && dettagliBadgeCount > 0 ? (
+                <span className="nav-badge">{dettagliBadgeCount}</span>
               ) : null}
               {tab.id === 'firme' &&
               ((activeIntervento.photos?.length || 0) > 0 || activeIntervento.firma_cliente) ? (
@@ -524,21 +634,94 @@ export function InterventoView({
         </div>
       </div>
 
-      {/* ==================== TAB 1: CLIENTE, ORARI & LAVORO ==================== */}
+      {/* ==================== TAB 1: CLIENTE, CONTRATTO, ORARI & LAVORO ==================== */}
       {activeTab === 'lavoro' ? (
         <div className="stack-md">
-          {/* PRESET RAPIDI */}
+          {/* IMPORTA DA CONTRATTO + PRESET RAPIDI */}
           <div className="panel">
             <div className="panel-head">
               <div>
                 <div className="eyebrow">Compilazione rapida in cantiere</div>
-                <h2 className="panel-title">Modelli rapidi di intervento</h2>
+                <h2 className="panel-title">Carica da Contratto o Modello Rapido</h2>
                 <p className="panel-sub">
-                  Tocca un modello per precompilare ambito, descrizione lavoro e controlli tipici (poi
-                  puoi modificare liberamente tutto).
+                  Seleziona un contratto attivo per importare cliente, impianto e checklist, oppure
+                  usa un modello rapido.
                 </p>
               </div>
             </div>
+
+            {contratti.length > 0 ? (
+              <div className="dico-options-box" style={{ marginTop: 0, marginBottom: 14 }}>
+                <div className="grid-3" style={{ alignItems: 'end' }}>
+                  <div className="field">
+                    <label className="field-label" htmlFor="int-from-cnt">
+                      Contratto di manutenzione
+                    </label>
+                    <select
+                      id="int-from-cnt"
+                      className="select"
+                      value={selectedContractId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedContractId(nextId);
+                        const found = contratti.find((c) => c.id === nextId);
+                        const firstVoce = found?.voci_servizio?.[0]?.id || '';
+                        setSelectedVoceMode(firstVoce);
+                      }}
+                    >
+                      <option value="">— Seleziona contratto —</option>
+                      {contratti.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          N° {c.contratto_number || '—'} ·{' '}
+                          {c.committente?.ragione_sociale ||
+                            [c.committente?.nome, c.committente?.cognome]
+                              .filter(Boolean)
+                              .join(' ') ||
+                            'Senza nome'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label className="field-label" htmlFor="int-from-voce">
+                      Tipo visita / servizio
+                    </label>
+                    <select
+                      id="int-from-voce"
+                      className="select"
+                      disabled={!selectedContract}
+                      value={selectedVoceMode}
+                      onChange={(e) => setSelectedVoceMode(e.target.value)}
+                    >
+                      {selectedContract?.voci_servizio?.length > 0 ? (
+                        selectedContract.voci_servizio.map((v, idx) => (
+                          <option key={v.id} value={v.id}>
+                            {String.fromCharCode(65 + idx)}) {v.titolo || `Servizio ${idx + 1}`}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">Visita ordinaria da contratto</option>
+                      )}
+                      <option value="__extra__">Intervento Extra-Contratto (su chiamata)</option>
+                      <option value="__mancato_accesso__">
+                        Mancato accesso (avviso + diritto chiamata)
+                      </option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!selectedContract}
+                    onClick={handleApplyFromContract}
+                  >
+                    Carica dati Contratto
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <div className="chip-row">
               {PRESET_INTERVENTI.map((preset) => (
                 <button
@@ -553,7 +736,7 @@ export function InterventoView({
             </div>
           </div>
 
-          {/* ESTREMI E CLIENTE */}
+          {/* ESTREMI, REGIME CONTRATTO E CLIENTE */}
           <div className="panel">
             <div className="panel-head">
               <div>
@@ -565,7 +748,7 @@ export function InterventoView({
             <div className="grid-3">
               {renderInput({
                 id: 'int-num',
-                label: 'N° Rapporto',
+                label: 'N° Scheda / Rapporto',
                 value: activeIntervento.rapporto_number,
                 onChange: (v) => updateField('rapporto_number', v),
               })}
@@ -643,6 +826,62 @@ export function InterventoView({
               })}
             </div>
 
+            {/* REGIME CONTRATTUALE */}
+            <div style={{ marginTop: 12 }}>
+              <span className="field-label">Inquadramento contrattuale</span>
+              <div className="chip-row" style={{ marginTop: 4 }}>
+                {REGIMI_CONTRATTO.map((r) => (
+                  <button
+                    key={r.id || 'none'}
+                    type="button"
+                    className={`chip ${
+                      activeIntervento.regime_contratto === r.id ? 'is-chip-selected' : ''
+                    }`}
+                    onClick={() => {
+                      const updates = { regime_contratto: r.id };
+                      if (r.id === 'in_contratto') {
+                        updates.economico = {
+                          ...activeIntervento.economico,
+                          stato_pagamento: 'in_contratto',
+                        };
+                      } else if (r.id === 'mancato_accesso') {
+                        updates.esito = 'mancato_accesso';
+                      }
+                      onChangeIntervento({ ...activeIntervento, ...updates });
+                    }}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {activeIntervento.regime_contratto || activeIntervento.source_contratto_number ? (
+              <div className="grid-3" style={{ marginTop: 10 }}>
+                {renderInput({
+                  id: 'int-cnt-num',
+                  label: 'Rif. Contratto N°',
+                  value: activeIntervento.source_contratto_number,
+                  placeholder: 'Es. 1',
+                  onChange: (v) => updateField('source_contratto_number', v),
+                })}
+                {renderInput({
+                  id: 'int-cnt-voce',
+                  label: 'Visita / Voce di contratto',
+                  value: activeIntervento.contratto_voce_label,
+                  placeholder: 'Es. Visita ordinaria 2/5 (Bimestrale)',
+                  onChange: (v) => updateField('contratto_voce_label', v),
+                })}
+                {renderInput({
+                  id: 'int-parco',
+                  label: 'Impianti / N° unità verificate',
+                  value: activeIntervento.parco_macchine,
+                  placeholder: 'Es. 20/20 condizionatori oppure 3 impianti idrici',
+                  onChange: (v) => updateField('parco_macchine', v),
+                })}
+              </div>
+            ) : null}
+
             <div className="grid-3" style={{ marginTop: 12 }}>
               <div className="field suggest-wrap">
                 <label className="field-label" htmlFor="int-cli-nome">
@@ -696,7 +935,7 @@ export function InterventoView({
                 id: 'int-cli-com',
                 label: 'Comune',
                 value: activeIntervento.committente?.comune,
-                placeholder: 'Guidonia Montecelio / Roma',
+                placeholder: 'Guidonia Montecelio / Roma / Tivoli',
                 onChange: (v) => updateNested('committente', 'comune', v),
               })}
               {renderInput({
@@ -735,7 +974,7 @@ export function InterventoView({
                 })}
                 {renderInput({
                   id: 'int-ub-civ',
-                  label: 'Civico',
+                  label: 'Civico / Km',
                   value: activeIntervento.ubicazione?.civico,
                   onChange: (v) => updateNested('ubicazione', 'civico', v),
                 })}
@@ -766,9 +1005,9 @@ export function InterventoView({
               </div>
             ) : null}
 
-            {/* SEZIONE ESPANDIBILE: ALTRE INFO IMPIANTO, CATASTO E APPARECCHIO */}
+            {/* SEZIONE ESPANDIBILE: ALTRE INFO IMPIANTO, CATASTO E SINGOLO APPARECCHIO */}
             <CollapsibleExtra
-              title="Altre informazioni (Apparecchio, Catasto Lazio, 2° Tecnico, Referente)"
+              title="Altre informazioni (Apparecchio singolo, Catasto Lazio, 2° Tecnico, Referente)"
               summary={
                 [
                   activeIntervento.apparecchio?.marca || '',
@@ -783,6 +1022,15 @@ export function InterventoView({
               onToggle={() => toggleExtra('impianto')}
             >
               <div className="grid-3">
+                {!activeIntervento.regime_contratto && !activeIntervento.source_contratto_number
+                  ? renderInput({
+                      id: 'int-parco-extra',
+                      label: 'Impianti / N° unità verificate',
+                      value: activeIntervento.parco_macchine,
+                      placeholder: 'Es. 5 split ufficio',
+                      onChange: (v) => updateField('parco_macchine', v),
+                    })
+                  : null}
                 {renderInput({
                   id: 'int-catasto',
                   label: 'Codice Catasto Impianto (Lazio)',
@@ -810,7 +1058,7 @@ export function InterventoView({
                 })}
                 {renderInput({
                   id: 'int-ref-loco',
-                  label: 'Referente in loco (es. inquilino)',
+                  label: 'Referente in loco',
                   value: activeIntervento.referente_loco,
                   onChange: (v) => updateField('referente_loco', v),
                 })}
@@ -823,7 +1071,7 @@ export function InterventoView({
                 })}
                 {renderInput({
                   id: 'int-app-tipo',
-                  label: 'Apparecchio interessato (tipo)',
+                  label: 'Apparecchio singolo (tipo)',
                   value: activeIntervento.apparecchio?.tipo,
                   placeholder: 'Es. Caldaia murale / Clima Dual Split',
                   onChange: (v) => updateNested('apparecchio', 'tipo', v),
@@ -925,7 +1173,7 @@ export function InterventoView({
               id: 'int-titolo',
               label: 'Oggetto breve intervento',
               value: activeIntervento.titolo_intervento,
-              placeholder: 'Es. Sostituzione flessibili e valvola di carico bagno',
+              placeholder: 'Es. Pulizia e manutenzione ordinaria 20 condizionatori (Visita 1/5)',
               onChange: (v) => updateField('titolo_intervento', v),
             })}
 
@@ -937,7 +1185,7 @@ export function InterventoView({
                 id="int-difetto"
                 className="textarea"
                 rows={2}
-                placeholder="Es. Perdita d'acqua sotto il lavello cucina / Clima non raffredda…"
+                placeholder="Es. Perdita d'acqua sotto il lavello cucina / Clima Ufficio 3 rumoroso…"
                 value={activeIntervento.difetto_segnalato || ''}
                 onChange={(e) => updateField('difetto_segnalato', e.target.value)}
               />
@@ -945,13 +1193,13 @@ export function InterventoView({
 
             <div className="field" style={{ marginTop: 12 }}>
               <label className="field-label" htmlFor="int-lavoro">
-                Descrizione dettagliata del lavoro eseguito (vuoto = righe a penna in stampa)
+                Descrizione sintetica del lavoro eseguito (vuoto = righe a penna in stampa)
               </label>
               <textarea
                 id="int-lavoro"
                 className="textarea"
-                rows={4}
-                placeholder="Descrivi passo passo l’intervento eseguito…"
+                rows={3}
+                placeholder="Descrivi l’intervento eseguito…"
                 value={activeIntervento.lavoro_eseguito || ''}
                 onChange={(e) => updateField('lavoro_eseguito', e.target.value)}
               />
@@ -960,14 +1208,97 @@ export function InterventoView({
         </div>
       ) : null}
 
-      {/* ==================== TAB 2: RICAMBI, CONTROLLI, F-GAS & ECONOMICO ==================== */}
+      {/* ==================== TAB 2: CHECKLIST, RICAMBI, VERIFICHE, F-GAS & ESITO ==================== */}
       {activeTab === 'dettagli' ? (
         <div className="stack-md">
+          {/* CHECKLIST OPERAZIONI DI MANUTENZIONE */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="eyebrow">Checklist Operativa (Ideale per Contratti)</div>
+                <h2 className="panel-title">
+                  Operazioni di Manutenzione ({checklistCount})
+                </h2>
+                <p className="panel-sub">
+                  Spunta ogni voce eseguita o segnala anomalie puntuali. Se lasciata vuota non viene
+                  stampata.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {checklistCount > 0 ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={markAllChecklistDone}
+                  >
+                    Tutte Eseguite ✓
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() =>
+                    updateField('checklist_operazioni', [
+                      ...(activeIntervento.checklist_operazioni || []),
+                      createEmptyChecklistItem({ stato: 'eseguito' }),
+                    ])
+                  }
+                >
+                  + Aggiungi voce
+                </button>
+              </div>
+            </div>
+
+            {checklistCount === 0 ? (
+              <div className="small muted">
+                Nessuna voce in checklist. Carica un contratto/modello o aggiungi voci manualmente.
+              </div>
+            ) : (
+              <div className="stack-sm">
+                {activeIntervento.checklist_operazioni.map((item, idx) => (
+                  <div key={item.id} className="section-card" style={{ padding: 12 }}>
+                    <div className="row-between" style={{ marginBottom: 8, gap: 8 }}>
+                      <span className="step-num">#{idx + 1}</span>
+                      <ChecklistStatusSelector
+                        value={item.stato}
+                        onChange={(v) => updateChecklistItem(item.id, 'stato', v)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-icon btn-danger"
+                        title="Rimuovi voce"
+                        onClick={() => removeChecklistItem(item.id)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="grid-2">
+                      {renderInput({
+                        id: `chk-lbl-${item.id}`,
+                        label: 'Operazione / Controllo',
+                        value: item.label,
+                        placeholder: 'Es. Pulizia filtri aria e igienizzazione',
+                        onChange: (v) => updateChecklistItem(item.id, 'label', v),
+                      })}
+                      {renderInput({
+                        id: `chk-note-${item.id}`,
+                        label: 'Nota / Rilievo (opzionale)',
+                        value: item.nota,
+                        placeholder: 'Es. Ufficio 3 filtro danneggiato',
+                        onChange: (v) => updateChecklistItem(item.id, 'nota', v),
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* MATERIALI E RICAMBI */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Sezione 3 · Ricambi &amp; Materiali</div>
+                <div className="eyebrow">Ricambi &amp; Materiali</div>
                 <h2 className="panel-title">
                   Materiali Impiegati ({(activeIntervento.materiali || []).length})
                 </h2>
@@ -1058,12 +1389,12 @@ export function InterventoView({
             )}
           </div>
 
-          {/* VERIFICHE DI SICUREZZA */}
+          {/* VERIFICHE DI SICUREZZA, RIFIUTI & ESITO + ANOMALIE */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Sezione 4 · Collaudo &amp; Sicurezza</div>
-                <h2 className="panel-title">Verifiche Eseguite &amp; Esito</h2>
+                <div className="eyebrow">Collaudo, Rifiuti &amp; Esito</div>
+                <h2 className="panel-title">Verifiche Eseguite, Anomalie &amp; Esito Finale</h2>
                 <p className="panel-sub">
                   Lascia <strong>____</strong> sulle voci che barrerai a penna sul posto.
                 </p>
@@ -1086,6 +1417,37 @@ export function InterventoView({
               ))}
             </div>
 
+            {/* GESTIONE RIFIUTI D.LGS. 152/2006 */}
+            <div style={{ marginTop: 14 }}>
+              <span className="field-label">Gestione rifiuti speciali / filtri (D.Lgs. 152/2006)</span>
+              <div className="chip-row" style={{ marginTop: 6 }}>
+                {RIFIUTI_OPZIONI.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={`chip ${
+                      activeIntervento.rifiuti_gestione === r.id ? 'is-chip-selected' : ''
+                    }`}
+                    onClick={() => updateField('rifiuti_gestione', r.id)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+              {activeIntervento.rifiuti_gestione !== 'nessuno' ? (
+                <div style={{ marginTop: 8 }}>
+                  {renderInput({
+                    id: 'int-rif-note',
+                    label: 'Dettaglio rifiuti smaltiti (opzionale)',
+                    value: activeIntervento.rifiuti_note,
+                    placeholder: 'Es. Filtri esausti e contenitori igienizzante',
+                    onChange: (v) => updateField('rifiuti_note', v),
+                  })}
+                </div>
+              ) : null}
+            </div>
+
+            {/* ESITO FINALE */}
             <div style={{ marginTop: 14 }}>
               <span className="field-label">Esito finale dell’intervento</span>
               <div className="chip-row" style={{ marginTop: 6 }}>
@@ -1102,57 +1464,46 @@ export function InterventoView({
               </div>
             </div>
 
-            {/* EXTRA 1: RACCOMANDAZIONI & PRESCRIZIONI */}
-            <CollapsibleExtra
-              title="Altre informazioni esito (Raccomandazioni, Prescrizioni sicurezza, Prossimo controllo)"
-              summary={
-                activeIntervento.prescrizioni_sicurezza
-                  ? 'Prescrizioni presenti'
-                  : activeIntervento.data_prossima_manutenzione
-                    ? `Prossimo: ${formatDate(activeIntervento.data_prossima_manutenzione)}`
-                    : 'Opzionale'
-              }
-              isOpen={openExtras.prescrizioni}
-              onToggle={() => toggleExtra('prescrizioni')}
-            >
-              <div className="grid-2">
-                <div className="field">
-                  <label className="field-label" htmlFor="int-racc">
-                    Raccomandazioni (interventi consigliati non urgenti)
-                  </label>
-                  <textarea
-                    id="int-racc"
-                    className="textarea"
-                    rows={2}
-                    value={activeIntervento.raccomandazioni || ''}
-                    onChange={(e) => updateField('raccomandazioni', e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label className="field-label" htmlFor="int-presc">
-                    Prescrizioni di sicurezza (carenze gravi / diffida d’uso)
-                  </label>
-                  <textarea
-                    id="int-presc"
-                    className="textarea"
-                    rows={2}
-                    value={activeIntervento.prescrizioni_sicurezza || ''}
-                    onChange={(e) => updateField('prescrizioni_sicurezza', e.target.value)}
-                  />
-                </div>
+            {/* ANOMALIE, SOSTITUZIONI CONSIGLIATE & PRESCRIZIONI (SEMPRE VISIBILE) */}
+            <div className="grid-2" style={{ marginTop: 14 }}>
+              <div className="field">
+                <label className="field-label" htmlFor="int-racc">
+                  Anomalie riscontrate / Sostituzioni consigliate
+                </label>
+                <textarea
+                  id="int-racc"
+                  className="textarea"
+                  rows={2}
+                  placeholder="Es. Vaso di espansione autoclave con membrana usurata: consigliata sostituzione…"
+                  value={activeIntervento.raccomandazioni || ''}
+                  onChange={(e) => updateField('raccomandazioni', e.target.value)}
+                />
               </div>
-              <div className="grid-2" style={{ marginTop: 10 }}>
-                {renderInput({
-                  id: 'int-next-man',
-                  label: 'Data prossimo controllo / manutenzione consigliata',
-                  type: 'date',
-                  value: activeIntervento.data_prossima_manutenzione,
-                  onChange: (v) => updateField('data_prossima_manutenzione', v),
-                })}
+              <div className="field">
+                <label className="field-label" htmlFor="int-presc">
+                  Prescrizioni di sicurezza (carenze gravi / diffida d’uso)
+                </label>
+                <textarea
+                  id="int-presc"
+                  className="textarea"
+                  rows={2}
+                  value={activeIntervento.prescrizioni_sicurezza || ''}
+                  onChange={(e) => updateField('prescrizioni_sicurezza', e.target.value)}
+                />
               </div>
-            </CollapsibleExtra>
+            </div>
 
-            {/* EXTRA 2: MOVIMENTAZIONE F-GAS */}
+            <div className="grid-3" style={{ marginTop: 10 }}>
+              {renderInput({
+                id: 'int-next-man',
+                label: 'Data prossimo controllo / visita',
+                type: 'date',
+                value: activeIntervento.data_prossima_manutenzione,
+                onChange: (v) => updateField('data_prossima_manutenzione', v),
+              })}
+            </div>
+
+            {/* EXTRA 1: MOVIMENTAZIONE F-GAS */}
             <CollapsibleExtra
               title="Sezione F-Gas (Rabbocchi, Recupero gas e Banca Dati D.P.R. 146/2018)"
               summary={
@@ -1259,7 +1610,7 @@ export function InterventoView({
               </div>
             </CollapsibleExtra>
 
-            {/* EXTRA 3: RIEPILOGO ECONOMICO OPZIONALE */}
+            {/* EXTRA 2: RIEPILOGO ECONOMICO OPZIONALE */}
             <CollapsibleExtra
               title="Riepilogo economico & Pagamento (opzionale — nascondibile in stampa)"
               summary={
@@ -1281,8 +1632,8 @@ export function InterventoView({
                       updateNested('economico', 'mostra_in_stampa', e.target.checked)
                     }
                   />
-                  <strong>Mostra importi e riepilogo economico nel PDF</strong> (togli la spunta se
-                  consegni il foglio a inquilino/portiere o sotto contratto)
+                  <strong>Mostra importi e riepilogo economico nel PDF</strong> (lascia spento per
+                  visite comprese nel canone)
                 </label>
               </div>
 
@@ -1306,10 +1657,10 @@ export function InterventoView({
                 </div>
                 {renderInput({
                   id: 'int-chiam',
-                  label: 'Diritto di chiamata (€)',
+                  label: 'Diritto fisso di chiamata (€)',
                   value: activeIntervento.economico?.diritto_chiamata,
                   inputMode: 'decimal',
-                  placeholder: 'Es. 50',
+                  placeholder: 'Es. 30',
                   onChange: (v) => updateNested('economico', 'diritto_chiamata', v),
                 })}
                 {renderInput({
@@ -1317,7 +1668,7 @@ export function InterventoView({
                   label: 'Tariffa oraria manodopera (€/h)',
                   value: activeIntervento.economico?.tariffa_oraria,
                   inputMode: 'decimal',
-                  placeholder: 'Es. 45',
+                  placeholder: 'Es. 40',
                   onChange: (v) => updateNested('economico', 'tariffa_oraria', v),
                 })}
                 <div className="field">
@@ -1331,7 +1682,7 @@ export function InterventoView({
                     onChange={(e) => updateNested('economico', 'iva_percentuale', e.target.value)}
                   >
                     <option value="10">10% (Manutenzione residenziale)</option>
-                    <option value="22">22% (Ordinaria / Commerciale)</option>
+                    <option value="22">22% (Ordinaria / Commerciale / Enti)</option>
                     <option value="0">0% (Esente / Reverse Charge)</option>
                   </select>
                 </div>
@@ -1351,7 +1702,6 @@ export function InterventoView({
       {/* ==================== TAB 3: FOTO PRIMA/DOPO & FIRME SU SCHERMO ==================== */}
       {activeTab === 'firme' ? (
         <div className="stack-md">
-          {/* FIRME DIGITALI SU SCHERMO */}
           <div className="panel">
             <div className="panel-head">
               <div>
@@ -1420,17 +1770,16 @@ export function InterventoView({
             </div>
           </div>
 
-          {/* FOTO PRIMA / DOPO */}
           <div className="panel">
             <div className="panel-head">
               <div>
-                <div className="eyebrow">Allegato Fotografico (Pagina 2 opzionale)</div>
+                <div className="eyebrow">Allegato Fotografico (Pagina extra opzionale)</div>
                 <h2 className="panel-title">
                   Foto Cantiere — Prima / Durante / Dopo ({(activeIntervento.photos || []).length})
                 </h2>
                 <p className="panel-sub">
-                  Utili per documentare guasti, perdite o il lavoro finito. Se non carichi foto, il
-                  rapporto resta su una singola pagina A4.
+                  Utili per documentare guasti, lavaggi o stato finale. Se non carichi foto, la
+                  scheda resta compatta.
                 </p>
               </div>
               <div>

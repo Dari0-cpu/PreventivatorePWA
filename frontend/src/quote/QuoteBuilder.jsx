@@ -98,6 +98,7 @@ import { InterventoPrintPreview } from '../interventi/InterventoPrintPreview';
 import {
   createEmptyIntervento,
   createInterventoFromLibretto,
+  createInterventoFromContratto, // <-- AGGIUNGI QUESTA RIGA
   computeNextInterventoNumber,
   getSavedInterventi,
   saveInterventoToArchive,
@@ -1098,6 +1099,14 @@ export default function QuoteBuilder() {
   const handleCreateInterventoFromLibretto = (sourceLibretto) => {
     const nextNum = computeNextInterventoNumber(interventi);
     const draft = createInterventoFromLibretto(sourceLibretto, nextNum);
+    setActiveIntervento(draft);
+    setActiveView('interventi');
+    setSidebarOpen(false);
+  };
+
+  const handleCreateInterventoFromContratto = (sourceContratto) => {
+    const nextNum = computeNextInterventoNumber(interventi);
+    const draft = createInterventoFromContratto(sourceContratto, nextNum);
     setActiveIntervento(draft);
     setActiveView('interventi');
     setSidebarOpen(false);
@@ -2165,6 +2174,7 @@ export default function QuoteBuilder() {
             {activeView === 'interventi'
               ? React.createElement(InterventoView, {
                   interventi,
+                  contratti, // <-- AGGIUNGI QUESTA RIGA (attiva il menu "Carica da Contratto")
                   activeIntervento,
                   onChangeIntervento: setActiveIntervento,
                   onSelectIntervento: setActiveIntervento,
@@ -2175,6 +2185,7 @@ export default function QuoteBuilder() {
                   onScheduleFollowUp: handleScheduleFromIntervento,
                   onCreateQuoteFromIntervento: handleCreateQuoteFromIntervento,
                   onCreateFgas: handleCreateFgasFromIntervento,
+                  onCreateRaee: handleCreateRaeeFromIntervento, // <-- BONUS: attiva anche il tasto RAEE 1c1
                   clients,
                   issuer: quote.issuer,
                 })
@@ -2261,6 +2272,7 @@ export default function QuoteBuilder() {
                   onDeleteContratto: handleDeleteContratto,
                   onPrintContratto: handlePrintContratto,
                   onScheduleInCalendar: handleScheduleFromContratto,
+                  onCreateIntervento: handleCreateInterventoFromContratto, // <-- AGGIUNGI QUESTA RIGA
                   clients,
                   issuer: quote.issuer,
                 })

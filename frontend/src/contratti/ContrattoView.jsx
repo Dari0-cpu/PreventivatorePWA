@@ -131,6 +131,7 @@ export function ContrattoView({
   onDeleteContratto,
   onPrintContratto,
   onScheduleInCalendar,
+  onCreateIntervento,
   clients,
   issuer,
 }) {
@@ -334,6 +335,19 @@ export function ContrattoView({
                 title="Apre il Calendario precompilato per fissare la prossima manutenzione"
               >
                 Programma in Calendario →
+              </button>
+            ) : null}
+
+            {onCreateIntervento ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={async () => {
+                  await onSaveContratto(activeContratto);
+                  onCreateIntervento(activeContratto);
+                }}
+              >
+                Nuova Scheda Intervento →
               </button>
             ) : null}
             <button type="button" className="btn btn-ghost btn-sm" onClick={handleSave}>
