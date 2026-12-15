@@ -170,8 +170,8 @@ export function createEmptyDico(dicoNumber = '1') {
     },
     attachments: {
       progetto: false,
-      relazione_materiali: true,
-      schema_impianto: true,
+      relazione_materiali: false,
+      schema_impianto: false,
       riferimento_dico_precedenti: false,
       visura_camerale: true,
       attestazione_non_normalizzati: false,

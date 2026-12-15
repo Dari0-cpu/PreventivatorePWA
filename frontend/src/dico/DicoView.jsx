@@ -71,6 +71,7 @@ export function DicoView({
 
   const isSuggestOpen = clientSuggestOpen && clientSuggestions.length > 0;
   const rel = activeDico.relazione_schematica || {};
+  const att = activeDico.attachments || {};
   const opts = activeDico.document_options || {
     include_cover: true,
     include_legenda: true,
@@ -150,13 +151,14 @@ export function DicoView({
 
   const handleSyncCadMaterials = () => {
     const synced = syncMaterialsFromCad(activeDico.drawing, activeDico.materials);
+    const hasCad = (activeDico.drawing?.elements?.length || 0) > 0;
     onChangeDico({
       ...activeDico,
       materials: synced,
       attachments: {
         ...activeDico.attachments,
-        relazione_materiali: true,
-        schema_impianto: true,
+        relazione_materiali: synced.length > 0,
+        schema_impianto: hasCad,
       },
     });
     setSaveNotice(`Materiali sincronizzati (${synced.length} voci)`);
@@ -164,7 +166,11 @@ export function DicoView({
   };
 
   const handleAddMaterial = () => {
-    updateField('materials', [...(activeDico.materials || []), createEmptyMaterialRow()]);
+    onChangeDico({
+      ...activeDico,
+      materials: [...(activeDico.materials || []), createEmptyMaterialRow()],
+      attachments: { ...activeDico.attachments, relazione_materiali: true },
+    });
   };
 
   const handleUpdateMaterial = (id, field, value) => {
@@ -177,10 +183,27 @@ export function DicoView({
   };
 
   const handleRemoveMaterial = (id) => {
-    updateField(
-      'materials',
-      (activeDico.materials || []).filter((row) => row.id !== id),
-    );
+    const nextMaterials = (activeDico.materials || []).filter((row) => row.id !== id);
+    onChangeDico({
+      ...activeDico,
+      materials: nextMaterials,
+      attachments: {
+        ...activeDico.attachments,
+        relazione_materiali: nextMaterials.length > 0 ? Boolean(activeDico.attachments?.relazione_materiali) : false,
+      },
+    });
+  };
+
+  const handleRemovePhoto = (id) => {
+    const nextPhotos = (activeDico.photos || []).filter((p) => p.id !== id);
+    onChangeDico({
+      ...activeDico,
+      photos: nextPhotos,
+      attachments: {
+        ...activeDico.attachments,
+        relazione_fotografica: nextPhotos.length > 0 ? Boolean(activeDico.attachments?.relazione_fotografica) : false,
+      },
+    });
   };
 
   const handleUploadPhotos = (event) => {
@@ -567,6 +590,17 @@ export function DicoView({
                     </button>
                   ))}
                 </div>
+                {activeDico.intervention_type === 'altro' ? (
+                  <div style={{ marginTop: 8 }}>
+                    <TextField
+                      id="dico-int-other"
+                      label="Specifica altro tipo intervento"
+                      value={activeDico.intervention_other || ''}
+                      onChange={(v) => updateField('intervention_other', v)}
+                      placeholder="Es. Sostituzione generatore di calore"
+                    />
+                  </div>
+                ) : null}
                 <div className="chip-row" style={{ marginTop: 8 }}>
                   {BUILDING_USES.map((u) => (
                     <button
@@ -614,7 +648,149 @@ export function DicoView({
               </div>
             </div>
 
-            {/* Opzioni Fascicolo Stampa (stile mrDico) */}
+            {/* ALLEGATI OBBLIGATORI, FACOLTATIVI & PROGETTO (PAG. 1 ALLEGATO I) */}
+            <div className="dico-options-box">
+              <div className="eyebrow" style={{ marginBottom: 8 }}>
+                Allegati Obbligatori e Facoltativi (Allegato I)
+              </div>
+
+              <div className="grid-2">
+                <div className="stack-sm" style={{ gap: 7 }}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.progetto)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        onChangeDico({
+                          ...activeDico,
+                          project_respected: checked ? true : activeDico.project_respected,
+                          attachments: { ...att, progetto: checked },
+                        });
+                      }}
+                    />
+                    Progetto ai sensi degli artt. 5 e 7
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.relazione_materiali)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'relazione_materiali', e.target.checked)
+                      }
+                    />
+                    <span>
+                      Relazione con tipologie dei materiali utilizzati
+                      {(activeDico.materials || []).length === 0 ? (
+                        <small className="muted"> (tabella vuota)</small>
+                      ) : null}
+                    </span>
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.schema_impianto)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'schema_impianto', e.target.checked)
+                      }
+                    />
+                    <span>
+                      Schema di impianto realizzato
+                      {(activeDico.drawing?.elements || []).length === 0 ? (
+                        <small className="muted"> (CAD vuoto)</small>
+                      ) : null}
+                    </span>
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.riferimento_dico_precedenti)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'riferimento_dico_precedenti', e.target.checked)
+                      }
+                    />
+                    Riferimento a DiCo precedenti o parziali
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.visura_camerale)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'visura_camerale', e.target.checked)
+                      }
+                    />
+                    Copia certificato requisiti tecnico-professionali (Visura)
+                  </label>
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.attestazione_non_normalizzati)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'attestazione_non_normalizzati', e.target.checked)
+                      }
+                    />
+                    Attestazione materiali/sistemi non normalizzati
+                  </label>
+                </div>
+
+                <div className="stack-sm" style={{ gap: 10 }}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(activeDico.project_respected)}
+                      onChange={(e) => updateField('project_respected', e.target.checked)}
+                    />
+                    Dichiara: rispettato il progetto redatto ai sensi dell’art. 5
+                  </label>
+
+                  {activeDico.project_respected || att.progetto ? (
+                    <TextField
+                      id="dico-proj-author"
+                      label="Progettista (Nome, qualifica e Albo)"
+                      value={activeDico.project_author || ''}
+                      onChange={(v) => updateField('project_author', v)}
+                      placeholder="Es. Ing. Mario Bianchi — Ordine Ing. Roma n. 12345"
+                    />
+                  ) : null}
+
+                  {att.riferimento_dico_precedenti ? (
+                    <TextField
+                      id="dico-prev-ref"
+                      label="Riferimento DiCo precedenti (Impresa e data)"
+                      value={activeDico.previous_dico_ref || ''}
+                      onChange={(v) => updateField('previous_dico_ref', v)}
+                      placeholder="Es. Ditta XYZ S.r.l. del 12/05/2018"
+                    />
+                  ) : null}
+
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(att.relazione_fotografica)}
+                      onChange={(e) =>
+                        updateNested('attachments', 'relazione_fotografica', e.target.checked)
+                      }
+                    />
+                    Allegato facoltativo: Relazione fotografica
+                  </label>
+
+                  <TextField
+                    id="dico-altri-allegati"
+                    label="Altri allegati facoltativi (testo libero)"
+                    value={att.altri_allegati || ''}
+                    onChange={(v) => updateNested('attachments', 'altri_allegati', v)}
+                    placeholder="Es. Rapporto prova di tenuta gas, Dichiarazione F-Gas"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* OPZIONI FASCICOLO STAMPA */}
             <div className="dico-options-box">
               <div className="eyebrow" style={{ marginBottom: 8 }}>
                 Composizione del Fascicolo PDF
@@ -660,7 +836,9 @@ export function DicoView({
                 <div className="stack-sm">
                   {opts.include_libretto ? (
                     <div className="field">
-                      <label className="field-label" htmlFor="dico-lib-type">Tipologia Libretto Uso e Manutenzione</label>
+                      <label className="field-label" htmlFor="dico-lib-type">
+                        Tipologia Libretto Uso e Manutenzione
+                      </label>
                       <select
                         id="dico-lib-type"
                         className="select"
@@ -673,16 +851,121 @@ export function DicoView({
                       </select>
                     </div>
                   ) : null}
-
-                  <TextField
-                    id="dico-rel-altro"
-                    label="Nota Relazione Schematica (Sez. II)"
-                    value={rel.altro_testo || ''}
-                    onChange={(v) => updateNested('relazione_schematica', 'altro_testo', v)}
-                    placeholder="Es. Installazione ed allacciamento di Split ed Unità Esterna."
-                  />
                 </div>
               </div>
+
+              {/* RELAZIONE SCHEMATICA EDITABILE (SEZ. II) */}
+              {opts.include_relazione_schematica ? (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border, #e2e8f0)' }}>
+                  <div className="eyebrow" style={{ marginBottom: 8 }}>
+                    Dettaglio Sez. II — Relazione Schematica dell’Intervento
+                  </div>
+                  <div className="grid-2">
+                    <div className="stack-sm" style={{ gap: 6 }}>
+                      <span className="field-label">Scenario A — Natura intervento</span>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.nuovo_impianto)}
+                          onChange={(e) => updateNested('relazione_schematica', 'nuovo_impianto', e.target.checked)}
+                        />
+                        Nuovo impianto
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.modifica_esistente)}
+                          onChange={(e) => updateNested('relazione_schematica', 'modifica_esistente', e.target.checked)}
+                        />
+                        Modifica / Rifacimento impianto esistente
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.installazione_apparecchi)}
+                          onChange={(e) => updateNested('relazione_schematica', 'installazione_apparecchi', e.target.checked)}
+                        />
+                        Installazione / allacciamento apparecchi
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.installazione_tubazione)}
+                          onChange={(e) => updateNested('relazione_schematica', 'installazione_tubazione', e.target.checked)}
+                        />
+                        Installazione tratti di tubazione
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.collegamento_canna_fumaria)}
+                          onChange={(e) => updateNested('relazione_schematica', 'collegamento_canna_fumaria', e.target.checked)}
+                        />
+                        Collegamento apparecchi a canna fumaria
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.aperture_ventilazione)}
+                          onChange={(e) => updateNested('relazione_schematica', 'aperture_ventilazione', e.target.checked)}
+                        />
+                        Realizzazione aperture di ventilazione
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.aperture_aerazione)}
+                          onChange={(e) => updateNested('relazione_schematica', 'aperture_aerazione', e.target.checked)}
+                        />
+                        Realizzazione aperture di aerazione
+                      </label>
+                    </div>
+
+                    <div className="stack-sm" style={{ gap: 8 }}>
+                      <span className="field-label">Scenario B & C — Dimensionamento</span>
+                      <div className="grid-2">
+                        <TextField
+                          id="dico-rel-kw"
+                          label="Potenza collegata (kW)"
+                          value={rel.potenza_kw || ''}
+                          onChange={(v) => updateNested('relazione_schematica', 'potenza_kw', v)}
+                          placeholder="Es. 25"
+                        />
+                        <TextField
+                          id="dico-rel-pdr"
+                          label="Codice PDR (opzionale)"
+                          value={rel.pdr || ''}
+                          onChange={(v) => updateNested('relazione_schematica', 'pdr', v)}
+                          placeholder="14 cifre"
+                        />
+                      </div>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.esecuzione_progetto)}
+                          onChange={(e) => updateNested('relazione_schematica', 'esecuzione_progetto', e.target.checked)}
+                        />
+                        Esecuzione effettuata in conformità di un progetto
+                      </label>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(rel.esecuzione_installatore)}
+                          onChange={(e) => updateNested('relazione_schematica', 'esecuzione_installatore', e.target.checked)}
+                        />
+                        Esecuzione e dimensionamento a cura dell’Installatore
+                      </label>
+                      <TextField
+                        id="dico-rel-altro"
+                        label="Nota / Dettaglio lavori (Sez. II)"
+                        value={rel.altro_testo || ''}
+                        onChange={(v) => updateNested('relazione_schematica', 'altro_testo', v)}
+                        placeholder="Es. Installazione caldaia e prova di tenuta impianto gas."
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -865,12 +1148,7 @@ export function DicoView({
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm btn-danger"
-                    onClick={() =>
-                      updateField(
-                        'photos',
-                        activeDico.photos.filter((p) => p.id !== photo.id),
-                      )
-                    }
+                    onClick={() => handleRemovePhoto(photo.id)}
                   >
                     Rimuovi
                   </button>

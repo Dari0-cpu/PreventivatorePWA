@@ -419,8 +419,14 @@ export function DicoPrintPreview({ dico, issuer }) {
           <h3 className="dico-quadro-title">Sez. I — Riferimenti inerenti alla documentazione</h3>
           <div className="dico-quadro-box">
             <div className="dico-att-grid">
-              <div className="dico-check-item"><Box checked={Boolean(att.progetto)} /> Progetto impianto / rif.: {dico.project_author || '—'}</div>
-              <div className="dico-check-item"><Box checked={Boolean(att.riferimento_dico_precedenti)} /> Dichiarazioni precedenti: {dico.previous_dico_ref || '—'}</div>
+              <div className="dico-check-item">
+                <Box checked={Boolean(att.progetto)} /> Progetto impianto / rif.:{' '}
+                {att.progetto ? dico.project_author || '—' : '—'}
+              </div>
+              <div className="dico-check-item">
+                <Box checked={Boolean(att.riferimento_dico_precedenti)} /> Dichiarazioni precedenti:{' '}
+                {att.riferimento_dico_precedenti ? dico.previous_dico_ref || '—' : '—'}
+              </div>
             </div>
           </div>
 
@@ -599,7 +605,7 @@ export function DicoPrintPreview({ dico, issuer }) {
       ) : null}
 
       {/* ==================== RELAZIONE FOTOGRAFICA ==================== */}
-      {(dico.photos || []).length > 0 ? (
+      {att.relazione_fotografica && (dico.photos || []).length > 0 ? (
         <section className="dico-page dico-page-break">
           <div className="dico-sub-header">
             <div>
