@@ -1,6 +1,7 @@
 // frontend/src/verbali/verbaliModel.js
 import { supabase } from '../lib/supabase';
 import { todayIso } from '../lib/format';
+import { parseMeasure } from '../core/measure';
 import { makeId } from '../quote/quoteModel';
 import { loadSavedRtDefaults } from '../dico/dicoModel';
 
@@ -197,10 +198,7 @@ export function patchVerbaleFromLibretto(verbale, libretto) {
   const fullResp = [resp.cognome, resp.nome].filter(Boolean).join(' ');
   const clientName = libretto.committente_nome || resp.ragione_sociale || fullResp || '';
 
-  const totCaldaieKw = caldaie.reduce((sum, c) => {
-    const n = Number.parseFloat(String(c.potenza_termica_utile_kw || '').replace(',', '.'));
-    return sum + (Number.isFinite(n) ? n : 0);
-  }, 0);
+  const totCaldaieKw = caldaie.reduce((sum, c) => sum + parseMeasure(c.potenza_termica_utile_kw), 0);
 
   return {
     ...verbale,

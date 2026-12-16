@@ -14,3 +14,6 @@ __pycache__/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Piano di lavoro locale
+PLAN.md

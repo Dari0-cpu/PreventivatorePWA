@@ -1,5 +1,6 @@
 // frontend/src/dashboard/dashboardModel.js
 import { formatDate, todayIso } from '../lib/format';
+import { parseAmount } from '../core/money';
 import { computeInterventoTotals, getInterventoLocationString } from '../interventi/interventoModel';
 import {
   computeFgasDeadlineInfo,
@@ -7,28 +8,6 @@ import {
   getFgasOperatorDisplay,
 } from '../fgas/fgasModel';
 import { TIPI_VERBALE, getVerbaleLocationString } from '../verbali/verbaliModel';
-
-/** Converte in numero importi formattati all'italiana o all'inglese (es. "3.200,50", "€ 420"). */
-export function parseAmount(value) {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  let str = String(value ?? '').trim();
-  if (!str) return 0;
-  str = str.replace(/[€\s]/g, '');
-  if (str.includes('.') && str.includes(',')) {
-    if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
-      str = str.replace(/\./g, '').replace(',', '.');
-    } else {
-      str = str.replace(/,/g, '');
-    }
-  } else if (str.includes(',')) {
-    str = str.replace(',', '.');
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(str)) {
-    str = str.replace(/\./g, '');
-  }
-  str = str.replace(/[^0-9.-]/g, '');
-  const n = Number.parseFloat(str);
-  return Number.isFinite(n) ? n : 0;
-}
 
 /** Estrae l'importo totale di un preventivo in modo resiliente. */
 export function extractQuoteTotal(q) {

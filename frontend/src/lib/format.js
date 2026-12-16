@@ -9,19 +9,8 @@ export function formatCurrency(value) {
   return EUR.format(Number.isFinite(numeric) ? numeric : 0);
 }
 
-/** Interpreta input utente con virgola o punto: "1.234,50" -> 1234.5 */
-export function parseAmount(value) {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (value === null || value === undefined) return 0;
-  const raw = String(value).trim();
-  if (!raw) return 0;
-  // Gestisce formati tipo "1.250,50" oppure "280,50" oppure "280.50"
-  const normalized = raw.includes(',')
-    ? raw.replace(/\./g, '').replace(',', '.')
-    : raw;
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
+// parseAmount vive in core/money.js; qui resta per compatibilità con gli import esistenti.
+export { parseAmount } from '../core/money';
 
 /** Data ISO (YYYY-MM-DD) -> gg/mm/aaaa. Accetta già formati italiani. */
 export function formatDate(isoDate) {

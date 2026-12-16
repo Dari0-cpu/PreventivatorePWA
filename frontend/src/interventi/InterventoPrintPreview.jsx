@@ -1,6 +1,7 @@
 // frontend/src/interventi/InterventoPrintPreview.jsx
 import React from 'react';
 import { formatCurrency, formatDate, parseAmount } from '../lib/format';
+import { lineTotal } from '../core/money';
 import {
   AMBITI_IMPIANTO,
   CONTROLLI_SICUREZZA,
@@ -447,8 +448,7 @@ export function InterventoPrintPreview({ intervento: rawIntervento, issuer }) {
                   </thead>
                   <tbody>
                     {materiali.map((m) => {
-                      const rowTot =
-                        (parseAmount(m.quantita) || 0) * (parseAmount(m.prezzo_unitario) || 0);
+                      const rowTot = lineTotal(m.quantita, m.prezzo_unitario);
                       return (
                         <tr key={m.id}>
                           <td>{m.codice || '—'}</td>
