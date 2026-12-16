@@ -11,6 +11,7 @@ export {
   isVisible,
   normalizeOptions,
   optionLabel,
+  resolveOptions,
   schemaTabs,
   setPath,
   validateDoc,

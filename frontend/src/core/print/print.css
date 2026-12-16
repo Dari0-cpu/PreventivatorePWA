@@ -167,9 +167,6 @@
   page-break-after: avoid;
 }
 
-.pk-section > * + * {
-  margin-top: var(--pk-gap);
-}
 
 .pk-avoid-break {
   break-inside: avoid;
@@ -181,7 +178,6 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 1.5mm var(--pk-gap);
-  margin: 0;
 }
 
 .pk-cell {
@@ -235,6 +231,8 @@
 
 .pk-box {
   position: relative;
+  display: inline-block; /* serve anche fuori da una riga flex (celle di tabella) */
+  vertical-align: middle;
   flex: none;
   width: 3.2mm;
   height: 3.2mm;
@@ -403,4 +401,46 @@
   .pk-doc {
     box-shadow: 0 1px 6px rgba(15, 23, 42, 0.18);
   }
+}
+
+/* ---- Versione compatta: documenti di una sola pagina (verbali) ---- */
+.pk-doc.pk-compact {
+  --pk-fs-xs: 6.8pt;
+  --pk-fs-sm: 7.6pt;
+  --pk-fs-base: 8.4pt;
+  --pk-fs-md: 9.2pt;
+  --pk-fs-lg: 11pt;
+  --pk-fs-xl: 14pt;
+  --pk-leading: 1.3;
+  --pk-gap: 2mm;
+  --pk-gap-lg: 3.5mm;
+}
+
+/* ---- Testo corrente ---- */
+.pk-text {
+  margin: 0;
+  text-align: justify;
+}
+
+.pk-note {
+  margin: 0;
+  font-size: var(--pk-fs-xs);
+  color: var(--pk-ink-2);
+  text-align: justify;
+}
+
+.pk-check-label {
+  min-width: 0;
+}
+
+/* ---- Spaziatura verticale tra i blocchi di una sezione ----
+   In fondo al file e con più specificità: annulla i margini di default dei tag
+   (dl, p, ul) e le regole dei singoli blocchi, così la distanza è sempre la stessa. */
+.pk-doc .pk-section > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.pk-doc .pk-section > * + * {
+  margin-top: var(--pk-gap);
 }

@@ -7,7 +7,7 @@ import {
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
 } from '../fgas/fgasModel';
-import { TIPI_VERBALE, getVerbaleLocationString } from '../verbali/verbaliModel';
+import { TIPI_VERBALE, getVerbaleLocationString } from '../modules/verbali/model';
 
 /** Estrae l'importo totale di un preventivo in modo resiliente. */
 export function extractQuoteTotal(q) {

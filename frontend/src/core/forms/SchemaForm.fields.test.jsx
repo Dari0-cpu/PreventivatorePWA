@@ -311,3 +311,105 @@ describe('campo di tipo non disponibile', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/non disponibile/);
   });
 });
+
+describe('estensioni del motore (Fase 3)', () => {
+  it('select a chip: una fila di pulsanti, con voce vuota opzionale', () => {
+    const schema = one({
+      id: 'esito',
+      type: 'select',
+      display: 'chips',
+      label: 'Esito',
+      blankLabel: '____ (in loco)',
+      options: [{ value: 'ok', label: 'Positivo' }, 'ko'],
+    });
+    const docs = [];
+    render(<Harness schema={schema} initial={{ esito: 'ok' }} onDoc={(d) => docs.push(d)} />);
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((r) => r.textContent)).toEqual(['____ (in loco)', 'Positivo', 'ko']);
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(radios[2]);
+    expect(docs.at(-1).esito).toBe('ko');
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    expect(docs.at(-1).esito).toBe('');
+  });
+
+  it('options come funzione del documento', () => {
+    const schema = defineSchema({
+      id: 'o',
+      sections: [
+        {
+          id: 's',
+          fields: [
+            { id: 'norma', type: 'text', label: 'Norma' },
+            { id: 'sel', type: 'select', label: 'Scelta', options: (doc) => (doc.norma === 'x' ? ['solo-x', 'comune'] : ['comune']) },
+            { id: 'grp', type: 'checkbox_group', label: 'Gruppo', options: (doc) => (doc.norma === 'x' ? ['g1', 'g2'] : ['g1']) },
+          ],
+        },
+      ],
+    });
+    render(<Harness schema={schema} initial={{ norma: '' }} />);
+    const options = () => [...screen.getByLabelText('Scelta').querySelectorAll('option')].map((o) => o.value);
+    expect(options()).toEqual(['', 'comune']);
+    expect(screen.queryByLabelText('g2')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Norma'), { target: { value: 'x' } });
+    expect(options()).toEqual(['', 'solo-x', 'comune']);
+    expect(screen.getByLabelText('g2')).toBeTruthy();
+  });
+
+  it('select senza voce vuota con allowBlank: false', () => {
+    render(<Harness schema={one({ id: 's', type: 'select', label: 'S', allowBlank: false, options: ['a', 'b'] })} initial={{ s: 'a' }} />);
+    expect([...screen.getByLabelText('S').querySelectorAll('option')].map((o) => o.value)).toEqual(['a', 'b']);
+  });
+
+  it('field.onChange(nextDoc, prevDoc) può aggiornare altri campi', () => {
+    const calls = [];
+    const schema = one({
+      id: 'norma',
+      type: 'select',
+      label: 'Norma',
+      options: ['a', 'b'],
+      onChange: (next, prev) => {
+        calls.push([prev.norma, next.norma]);
+        return { ...next, derivato: `da-${next.norma}` };
+      },
+    });
+    const docs = [];
+    render(<Harness schema={schema} initial={{ norma: 'a', altro: 1 }} onDoc={(d) => docs.push(d)} />);
+    fireEvent.change(screen.getByLabelText('Norma'), { target: { value: 'b' } });
+    expect(docs.at(-1)).toEqual({ norma: 'b', altro: 1, derivato: 'da-b' });
+    expect(calls).toEqual([['a', 'b']]);
+  });
+
+  it('onChange che non restituisce nulla lascia la modifica com\'è', () => {
+    const schema = one({ id: 'a', type: 'text', label: 'A', onChange: () => undefined });
+    const docs = [];
+    render(<Harness schema={schema} onDoc={(d) => docs.push(d)} />);
+    fireEvent.change(screen.getByLabelText('A'), { target: { value: 'x' } });
+    expect(docs.at(-1)).toEqual({ a: 'x' });
+  });
+
+  it('testo in maiuscolo con uppercase: true', () => {
+    const docs = [];
+    render(<Harness schema={one({ id: 'cf', type: 'text', label: 'CF', uppercase: true })} onDoc={(d) => docs.push(d)} />);
+    fireEvent.change(screen.getByLabelText('CF'), { target: { value: 'abc12' } });
+    expect(docs.at(-1).cf).toBe('ABC12');
+  });
+
+  it('cliente con map: nome in rubrica -> chiavi del documento, con valori predefiniti', () => {
+    const schema = one({
+      id: 'comm',
+      type: 'cliente',
+      label: 'Committente',
+      map: { name: 'nome', tax_id: 'cf', city: 'comune', province: 'prov' },
+      clientDefaults: { prov: 'RM' },
+    });
+    const { services } = makeServices({ loadClients: () => [{ name: 'Rossi Srl', tax_id: '123', city: 'Roma' }] });
+    const docs = [];
+    render(<Harness schema={schema} services={services} initial={{ comm: { nome: '', telefono: '06' } }} onDoc={(d) => docs.push(d)} />);
+    fireEvent.change(screen.getByLabelText('Committente'), { target: { value: 'Rossi Srl' } });
+    expect(docs.at(-1).comm).toEqual({ nome: 'Rossi Srl', cf: '123', comune: 'Roma', prov: 'RM', telefono: '06' });
+    fireEvent.change(screen.getByLabelText('Committente'), { target: { value: 'Altro' } });
+    expect(docs.at(-1).comm.nome).toBe('Altro');
+    expect(docs.at(-1).comm.cf).toBe('123'); // nome nuovo: il resto resta
+  });
+});

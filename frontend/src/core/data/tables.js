@@ -1,4 +1,5 @@
 import { computeQuoteTotals } from '../../lib/totals';
+import { verbaleToRow } from '../../modules/verbali/model';
 
 /**
  * Registro delle 12 tabelle Supabase gestite dal nucleo dati.
@@ -110,12 +111,7 @@ export const TABLES = {
     table: 'verbali_tecnici',
     legacyKey: 'crima_verbali_tecnici_v1',
     numberField: 'verbale_number',
-    toRow: (d) => ({
-      verbale_number: text(d.verbale_number),
-      verbale_type: text(d.tipo || 'prova_gas'),
-      verbale_date: text(d.date),
-      client_name: text(d.committente?.nome),
-    }),
+    toRow: verbaleToRow,
   },
   pratiche_raee: {
     table: 'pratiche_raee',
@@ -154,6 +150,18 @@ export const TABLES = {
 };
 
 export const TABLE_NAMES = Object.keys(TABLES);
+
+/**
+ * Tabelle già migrate al nucleo dati (Fase 3): solo per queste si importa il vecchio
+ * localStorage e parte la sincronizzazione. Le altre usano ancora il loro codice, che
+ * continua a leggere e scrivere le proprie chiavi: il nucleo non deve toccarle.
+ * Ogni modulo migrato aggiunge qui la sua tabella.
+ */
+export const MIGRATED_TABLES = ['verbali_tecnici'];
+
+export function migratedTables(names = MIGRATED_TABLES) {
+  return Object.fromEntries(names.filter((name) => TABLES[name]).map((name) => [name, TABLES[name]]));
+}
 
 /**
  * Colonne indicizzate in IndexedDB per tabella, oltre a `id`, `updated_at`,

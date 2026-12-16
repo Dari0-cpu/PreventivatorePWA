@@ -170,3 +170,20 @@ describe('repeater nello schema', () => {
     expect(isVisible({ when: (row, root) => row.a && root.b }, { a: 1 }, { b: 0 })).toBe(false);
   });
 });
+
+describe('options come funzione', () => {
+  it('lo schema la accetta e resolveOptions/optionLabel la usano con il documento', async () => {
+    const { resolveOptions, optionLabel } = await import('./schema');
+    const field = { id: 's', type: 'select', label: 'S', options: (doc) => (doc.x ? [{ value: 'a', label: 'Alfa' }] : ['b']) };
+    expect(() => defineSchema({ id: 'd', sections: [{ id: 's', fields: [field] }] })).not.toThrow();
+    expect(resolveOptions(field, { x: 1 })).toEqual([{ value: 'a', label: 'Alfa' }]);
+    expect(resolveOptions(field, {})).toEqual([{ value: 'b', label: 'b' }]);
+    expect(optionLabel(field, 'a', { x: 1 })).toBe('Alfa');
+  });
+
+  it('rifiuta un onChange che non è una funzione', () => {
+    expect(() =>
+      defineSchema({ id: 'd', sections: [{ id: 's', fields: [{ id: 'a', type: 'text', label: 'A', onChange: 1 }] }] }),
+    ).toThrow(/onChange/);
+  });
+});

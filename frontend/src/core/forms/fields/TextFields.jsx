@@ -12,7 +12,7 @@ export function TextField({ id, field, value, onChange, readOnly }) {
       autoComplete={field.autoComplete || 'off'}
       readOnly={readOnly}
       maxLength={field.maxLength}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => onChange(field.uppercase ? event.target.value.toUpperCase() : event.target.value)}
     />
   );
 }

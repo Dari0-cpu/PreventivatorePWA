@@ -1,0 +1,131 @@
+/**
+ * Verbali "reali" nel formato già salvato su Supabase / localStorage (prima della migrazione).
+ * Servono ai test per dimostrare che i documenti esistenti si aprono, si stampano e si risalvano
+ * senza perdere nulla.
+ */
+
+const base = () => ({
+  id: 'b1f1c0de-0000-4000-8000-000000000001',
+  date: '2026-03-07',
+  committente: {
+    nome: 'Rossi Mario',
+    p_iva_cf: 'RSSMRA70A01H501Z',
+    indirizzo: 'Via dei Pini 12',
+    cap: '00012',
+    comune: 'Guidonia Montecelio',
+    provincia: 'RM',
+    telefono: '3331234567',
+    email: 'mario.rossi@example.com',
+  },
+  same_ubicazione: false,
+  ubicazione: {
+    indirizzo: 'Via delle Rose',
+    civico: '7',
+    scala: 'B',
+    piano: '2',
+    interno: '5',
+    cap: '00019',
+    comune: 'Tivoli',
+    provincia: 'RM',
+  },
+  titolare: 'Cristina Giacomozzi',
+  tecnico_nome: 'Mario Pimpini',
+  cciaa_provincia: 'Roma (RM)',
+  cciaa_numero: '1752188',
+  rif_preventivo: '2026/041',
+  rif_dico: '23',
+  rif_libretto: '15',
+  created_at: '2026-03-07T09:00:00.000Z',
+  updated_at: '2026-03-07T10:30:00.000Z',
+});
+
+export const provaGasLegacy = () => ({
+  ...base(),
+  verbale_number: '12',
+  tipo: 'prova_gas',
+  prova_gas: {
+    norma: 'uni_11137',
+    tipo_gas: 'GPL',
+    pdr: '01610000123456',
+    volume_impianto_dm3: '18,5',
+    fluido_prova: 'Gas di esercizio (GPL — solo UNI 11137)',
+    metodo_uni11137: 'diretto',
+    pressione_prova: '20 mbar (pressione esercizio)',
+    durata_stabilizzazione_min: '15',
+    durata_prova_min: '20',
+    pressione_iniziale: '21,0 mbar',
+    pressione_finale: '20,6 mbar',
+    caduta_pressione: '0,4 mbar',
+    dispersione_dm3h: '0,8',
+    strumento_marca_modello: 'Testo 324',
+    strumento_matricola: 'SN-77231',
+    strumento_taratura: '2027-01-15',
+    esito: 'idoneo_temporaneo',
+    note: 'Rilevata piccola perdita al raccordo cucina.\nSostituita guarnizione.',
+  },
+  i40: {},
+  collaudo: {},
+});
+
+export const i40Legacy = () => ({
+  ...base(),
+  verbale_number: '13',
+  tipo: 'allegato_i40',
+  prova_gas: {},
+  i40: {
+    venditore_nome: 'Acea Energia',
+    codice_pratica: 'PR-2026-0098',
+    pdr: '01610000987654',
+    tipo_intervento: 'modificato',
+    portata_termica_kw: '28',
+    opzione_esecuzione: 'A',
+    norme_seguite: 'UNI 7129:2015',
+    attesa_gas_prove_finali: true,
+    dico_gia_emessa: true,
+    dico_data: '2026-03-05',
+    allegati: {
+      progetto: false,
+      relazione_materiali: true,
+      schema_impianto: true,
+      visura_camerale: true,
+      dico_precedenti: true,
+      dichiarazione_rispondenza: false,
+    },
+    note: 'Allegata planimetria',
+  },
+  collaudo: {},
+});
+
+export const collaudoLegacy = () => ({
+  ...base(),
+  verbale_number: '14',
+  tipo: 'collaudo',
+  prova_gas: {},
+  i40: {},
+  collaudo: {
+    oggetto_lavori: 'Fornitura e posa impianto di climatizzazione',
+    direzione_lavori: 'Geom. Bianchi',
+    data_inizio_lavori: '2026-02-10',
+    data_fine_lavori: '2026-03-06',
+    prove: {
+      tenuta_idraulica: 'si',
+      scarichi_deflusso: 'si',
+      funzionamento_caldo_freddo: 'no',
+      regolazione_comandi: 'nc',
+      sicurezza_elettrica: '',
+      integrita_pulizia: 'si',
+    },
+    documenti: {
+      dico_3708: true,
+      libretto_lazio: true,
+      rcee: false,
+      manuali_garanzie: true,
+      istruzioni_cliente: false,
+    },
+    accettazione: 'con_riserve',
+    riserve_note: 'Da completare la rifinitura del pannello.',
+    svincolo_saldo: true,
+    importo_saldo: '2.400,00',
+    note_finali: 'Garanzia 24 mesi',
+  },
+});

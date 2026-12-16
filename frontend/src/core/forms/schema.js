@@ -88,9 +88,15 @@ export function normalizeOptions(options) {
   );
 }
 
+/** Opzioni del campo: elenco fisso oppure funzione del documento (`options: (doc) => [...]`). */
+export function resolveOptions(field, doc) {
+  const raw = typeof field.options === 'function' ? field.options(doc) : field.options;
+  return normalizeOptions(raw);
+}
+
 /** Etichetta leggibile del valore scelto (usata anche dalla stampa). */
-export function optionLabel(field, value) {
-  const found = normalizeOptions(field.options).find((o) => o.value === value);
+export function optionLabel(field, value, doc) {
+  const found = resolveOptions(field, doc).find((o) => o.value === value);
   return found ? found.label : value ?? '';
 }
 
@@ -152,8 +158,11 @@ function validateField(field, where) {
   if (field.type !== 'custom' && field.type !== 'computed' && field.label === undefined) {
     fail(here, 'manca "label"');
   }
-  if (NEEDS_OPTIONS.has(field.type) && !Array.isArray(field.options)) {
-    fail(here, `il tipo "${field.type}" richiede "options"`);
+  if (NEEDS_OPTIONS.has(field.type) && !Array.isArray(field.options) && typeof field.options !== 'function') {
+    fail(here, `il tipo "${field.type}" richiede "options" (elenco o funzione del documento)`);
+  }
+  if (field.onChange !== undefined && typeof field.onChange !== 'function') {
+    fail(here, '"onChange" deve essere una funzione (nextDoc, prevDoc) => nextDoc');
   }
   if (field.type === 'computed' && typeof field.compute !== 'function') {
     fail(here, 'il tipo "computed" richiede "compute(doc)"');

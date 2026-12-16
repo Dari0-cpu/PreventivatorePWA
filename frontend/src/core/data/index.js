@@ -3,6 +3,7 @@ import { getDb } from './db';
 import { cleanupLegacyStorage, migrateFromLocalStorage } from './legacy';
 import { createRepository } from './repository';
 import { createSync } from './sync';
+import { migratedTables } from './tables';
 
 /**
  * Punto d'ingresso del nucleo dati. Non è ancora collegato all'app: lo
@@ -19,7 +20,7 @@ export function getAttachments() {
 }
 
 export function getSync() {
-  if (!sync) sync = createSync({ attachments: getAttachments() });
+  if (!sync) sync = createSync({ attachments: getAttachments(), tables: migratedTables() });
   return sync;
 }
 
@@ -32,11 +33,13 @@ export function getRepository(table, options = {}) {
 /** Apre il database, importa il vecchio localStorage e avvia la sincronizzazione. */
 export async function initData() {
   await getDb().open();
-  await migrateFromLocalStorage();
+  await migrateFromLocalStorage({ tables: migratedTables() });
   const instance = getSync();
   instance.start();
   return instance;
 }
 
 /** Da chiamare dopo un sync riuscito: libera il vecchio localStorage (se sicuro). */
-export { cleanupLegacyStorage };
+export function cleanupMigratedLegacyStorage() {
+  return cleanupLegacyStorage({ tables: migratedTables() });
+}

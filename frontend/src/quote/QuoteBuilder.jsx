@@ -123,15 +123,12 @@ import {
   deleteFgasFromArchive,
 } from '../fgas/fgasModel';
 
-import { VerbaliView } from '../verbali/VerbaliView';
-import { VerbaliPrintPreview } from '../verbali/VerbaliPrintPreview';
-import {
-  createEmptyVerbale,
-  computeNextVerbaleNumber,
-  getSavedVerbali,
-  saveVerbaleToArchive,
-  deleteVerbaleFromArchive,
-} from '../verbali/verbaliModel';
+import { VerbaliModule } from '../modules/verbali/VerbaliModule';
+import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
+import { getVerbaliRepository } from '../modules/verbali/repository';
+import { verbaliSchema } from '../modules/verbali/schema';
+import { SchemaPrint } from '../core/print';
+import { useModuleDocument } from '../core/data/useModuleDocument';
 import { ToolboxView } from '../toolbox/ToolboxView';
 import { sanitizeQuoteDoc } from '../core/sanitize';
 
@@ -456,8 +453,16 @@ export default function QuoteBuilder() {
   const [fgasList, setFgasList] = useState([]);
   const [activeFgas, setActiveFgas] = useState(() => createEmptyFgas('1'));
 
-  const [verbali, setVerbali] = useState([]);
-  const [activeVerbale, setActiveVerbale] = useState(() => createEmptyVerbale('1'));
+  // Verbali: archivio, bozza automatica e salvataggio dal nucleo dati (IndexedDB + sync)
+  const verbaliState = useModuleDocument({
+    moduleId: 'verbali_tecnici',
+    repository: getVerbaliRepository(),
+    createEmpty: createEmptyVerbale,
+    isBlank: isVerbaleBlank,
+    numberField: 'verbale_number',
+  });
+  const verbali = verbaliState.docs;
+  const activeVerbale = verbaliState.doc;
 
   const [raees, setRaees] = useState([]);
   const [activeRaee, setActiveRaee] = useState(() => createEmptyRaee('1'));
@@ -551,15 +556,6 @@ export default function QuoteBuilder() {
         prev.operatore?.ragione_sociale || prev.operatore?.cognome
           ? prev
           : createEmptyFgas(computeNextFgasNumber(list)),
-      );
-    });
-
-    getSavedVerbali().then((list) => {
-      setVerbali(list);
-      setActiveVerbale((prev) =>
-        prev.committente?.nome || prev.i40?.pdr || prev.prova_gas?.pdr
-          ? prev
-          : createEmptyVerbale(computeNextVerbaleNumber(list)),
       );
     });
 
@@ -1216,42 +1212,30 @@ export default function QuoteBuilder() {
     }, 80);
   };
 
-  /* --- Azioni modulo Verbali Tecnici Rapidi --- */
-  const handleSaveVerbale = async (vrbData) => {
-    const updatedList = await saveVerbaleToArchive(vrbData);
-    setVerbali(updatedList);
-  };
-
-  const handleDeleteVerbale = async (vrbId) => {
-    if (!window.confirm('Eliminare definitivamente questo Verbale?')) return;
-    const updatedList = await deleteVerbaleFromArchive(vrbId);
-    setVerbali(updatedList);
-    if (activeVerbale.id === vrbId) {
-      setActiveVerbale(updatedList[0] || createEmptyVerbale(computeNextVerbaleNumber(updatedList)));
-    }
-  };
-
-  const handleNewVerbale = (tipo = 'prova_gas') => {
-    setActiveVerbale(createEmptyVerbale(computeNextVerbaleNumber(verbali), tipo));
-  };
+  /* --- Azioni modulo Verbali Tecnici Rapidi (salvataggio e archivio: useModuleDocument) --- */
+  const handleNewVerbale = (tipo = 'prova_gas') => verbaliState.create(tipo);
 
   const handlePrintVerbale = () => {
-    const previousTitle = document.title;
-    const num = (activeVerbale.verbale_number || 'bozza').trim();
-    const client = (activeVerbale.committente?.nome || 'Impianto')
-      .trim()
-      .replace(/\s+/g, '_');
-    const prefix =
-      activeVerbale.tipo === 'allegato_i40'
-        ? 'Allegato_I40'
-        : activeVerbale.tipo === 'collaudo'
-          ? 'Verbale_Collaudo'
-          : 'Verbale_Prova_Gas';
-    document.title = `${prefix}_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    // Il nome del file si compone col verbale APPENA SALVATO: solo al salvataggio riceve il numero.
+    let printed = activeVerbale;
+    return runPrintFlow({
+      save: async () => {
+        printed = await verbaliState.save();
+      },
+      fileName: () => {
+        const prefix =
+          printed.tipo === 'allegato_i40'
+            ? 'Allegato_I40'
+            : printed.tipo === 'collaudo'
+              ? 'Verbale_Collaudo'
+              : 'Verbale_Prova_Gas';
+        return buildPrintFileName(
+          prefix,
+          printed.verbale_number || 'bozza',
+          (printed.committente?.nome || '').trim() || 'Impianto',
+        );
+      },
+    });
   };
 
   /* --- Azioni modulo RAEE 1 contro 1 & RENTRI --- */
@@ -1384,7 +1368,7 @@ export default function QuoteBuilder() {
         setActiveView('contratti');
         break;
       case 'verbali':
-        setActiveVerbale(item.raw);
+        verbaliState.select(item.raw);
         setActiveView('verbali');
         break;
       case 'notes':
@@ -2190,19 +2174,13 @@ export default function QuoteBuilder() {
               : null}
 
               {activeView === 'verbali'
-              ? React.createElement(VerbaliView, {
-                  verbali,
-                  activeVerbale,
-                  onChangeVerbale: setActiveVerbale,
-                  onSelectVerbale: setActiveVerbale,
-                  onNewVerbale: handleNewVerbale,
-                  onSaveVerbale: handleSaveVerbale,
-                  onDeleteVerbale: handleDeleteVerbale,
-                  onPrintVerbale: handlePrintVerbale,
-                  clients,
+              ? React.createElement(VerbaliModule, {
+                  state: verbaliState,
                   libretti,
                   dicos,
                   issuer: quote.issuer,
+                  onPrint: handlePrintVerbale,
+                  isPrinting,
                 })
               : null}
 
@@ -2324,8 +2302,9 @@ export default function QuoteBuilder() {
                           issuer: quote.issuer,
                         })
                       : activeView === 'verbali'
-                        ? React.createElement(VerbaliPrintPreview, {
-                            verbale: activeVerbale,
+                        ? React.createElement(SchemaPrint, {
+                            schema: verbaliSchema,
+                            doc: activeVerbale,
                             issuer: quote.issuer,
                           })
                         : activeView === 'raee'

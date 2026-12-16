@@ -1,11 +1,10 @@
-// frontend/src/verbali/verbaliModel.js
-import { supabase } from '../lib/supabase';
-import { todayIso } from '../lib/format';
-import { parseMeasure } from '../core/measure';
-import { makeId } from '../quote/quoteModel';
-import { loadSavedRtDefaults } from '../dico/dicoModel';
+// Verbali tecnici: dati e regole del modulo. Campi e stampa stanno in schema.js e print.jsx;
+// l'archivio è il repository condiviso (core/data), non c'è più codice di salvataggio qui.
+import { todayIso } from '../../lib/format';
+import { parseMeasure } from '../../core/measure';
+import { loadSavedRtDefaults } from '../../dico/dicoModel';
 
-const VERBALI_STORAGE_KEY = 'crima_verbali_tecnici_v1';
+export const VERBALI_TABLE = 'verbali_tecnici';
 
 export const TIPI_VERBALE = [
   {
@@ -52,13 +51,15 @@ export const DOCUMENTI_CONSEGNATI_CHECKLIST = [
   { key: 'istruzioni_cliente', label: 'Istruzioni operative impartite al Committente / Utente' },
 ];
 
-export function createEmptyVerbale(verbaleNumber = '1', tipo = 'prova_gas') {
-  const now = new Date().toISOString();
+/**
+ * Verbale nuovo. `id` e `verbale_number` restano vuoti: li assegna il primo salvataggio
+ * (repository + numerazione), così un verbale aperto e mai salvato non consuma numeri.
+ */
+export function createEmptyVerbale(tipo = 'prova_gas') {
   const rt = loadSavedRtDefaults();
 
   return {
-    id: makeId('vrb'),
-    verbale_number: String(verbaleNumber || '1'),
+    verbale_number: '',
     tipo, // 'prova_gas' | 'allegato_i40' | 'collaudo'
     date: todayIso(),
 
@@ -168,9 +169,6 @@ export function createEmptyVerbale(verbaleNumber = '1', tipo = 'prova_gas') {
       importo_saldo: '',
       note_finali: '',
     },
-
-    created_at: now,
-    updated_at: now,
   };
 }
 
@@ -297,159 +295,35 @@ export function patchVerbaleFromDico(verbale, dico) {
   };
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastVerbaleSyncError = '';
-
-export function getLastVerbaleSyncError() {
-  return lastVerbaleSyncError;
-}
-
-function readLocalVerbali() {
-  try {
-    const raw = window.localStorage.getItem(VERBALI_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalVerbali(list) {
-  try {
-    window.localStorage.setItem(VERBALI_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextVerbaleNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.verbale_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedVerbali() {
-  const localList = readLocalVerbali();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('verbali_tecnici')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalVerbali(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastVerbaleSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastVerbaleSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveVerbaleToArchive(verbale) {
-  const now = new Date().toISOString();
-  lastVerbaleSyncError = '';
-
-  const entry = {
-    ...verbale,
-    id: verbale.id || makeId('vrb'),
-    created_at: verbale.created_at || now,
-    updated_at: now,
+/** Colonne "denormalizzate" della tabella `verbali_tecnici` (usate dal sync e dalle ricerche del server). */
+export function verbaleToRow(verbale) {
+  const text = (v) => String(v ?? '').trim();
+  return {
+    verbale_number: text(verbale.verbale_number),
+    verbale_type: text(verbale.tipo || 'prova_gas'),
+    verbale_date: text(verbale.date),
+    client_name: text(verbale.committente?.nome),
+    location: getVerbaleLocationString(verbale),
   };
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = getVerbaleLocationString(entry);
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('verbali_tecnici').upsert(
-        {
-          id: cleanEntry.id,
-          verbale_number: String(cleanEntry.verbale_number || '').trim(),
-          verbale_type: String(cleanEntry.tipo || 'prova_gas'),
-          verbale_date: String(cleanEntry.date || ''),
-          client_name: String(cleanEntry.committente?.nome || '').trim(),
-          location: loc,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastVerbaleSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastVerbaleSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalVerbali();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
-  );
-  writeLocalVerbali(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedVerbali();
-  }
-  return sortedLocal;
 }
 
-export async function deleteVerbaleFromArchive(verbaleId) {
-  lastVerbaleSyncError = '';
-  const nextLocal = readLocalVerbali().filter((item) => item.id !== verbaleId);
-  writeLocalVerbali(nextLocal);
+/** Testo su cui cerca la ricerca dell'archivio. */
+export function verbaleSearchText(v) {
+  return [
+    v.verbale_number,
+    v.tipo,
+    v.committente?.nome,
+    v.ubicazione?.indirizzo,
+    v.ubicazione?.comune,
+    v.i40?.pdr,
+    v.prova_gas?.pdr,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('verbali_tecnici').delete().eq('id', verbaleId);
-      if (!error) return await getSavedVerbali();
-      lastVerbaleSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastVerbaleSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return nextLocal;
+/** Un verbale senza nessun dato inserito dall'utente (non vale la pena di salvarlo come bozza). */
+export function isVerbaleBlank(v) {
+  return !(v?.committente?.nome || v?.prova_gas?.pdr || v?.i40?.pdr || v?.collaudo?.oggetto_lavori);
 }
