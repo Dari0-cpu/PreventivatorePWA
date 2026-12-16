@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
  *
  * @param {object} p
  * @param {object} p.state          risultato di useModuleDocument
- * @param {object} p.labels         { archive, newDoc, save, print, printing?, search, empty, saved(doc), confirmDelete,
+ * @param {object} p.labels         { archive, archiveSuffix?, newDoc, save, print, printing?, search, empty, saved(doc), confirmDelete,
  *                                    deleteTitle?, formTab, previewTab }
  * @param {Function} p.searchText   (doc) => testo minuscolo su cui cerca l'archivio
  * @param {Function} p.describe     (doc) => { title, subtitle, meta } per la riga d'archivio
@@ -81,7 +81,7 @@ export function ModuleWorkspace({
               className={`btn btn-sm ${showArchive ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setShowArchive((v) => !v)}
             >
-              {labels.archive} ({docs.length})
+              {labels.archive} ({docs.length}){labels.archiveSuffix?.(docs) || ''}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => (onNew ? onNew() : create())}>
               {labels.newDoc}

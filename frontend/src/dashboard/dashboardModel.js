@@ -6,7 +6,7 @@ import {
   computeFgasDeadlineInfo,
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
-} from '../fgas/fgasModel';
+} from '../modules/fgas/model';
 import { TIPI_VERBALE, getVerbaleLocationString } from '../modules/verbali/model';
 
 /** Estrae l'importo totale di un preventivo in modo resiliente. */

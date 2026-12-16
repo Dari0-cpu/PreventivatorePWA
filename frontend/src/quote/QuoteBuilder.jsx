@@ -96,20 +96,19 @@ import {
 } from '../interventi/interventoModel';
 
 
-import { FgasView } from '../fgas/FgasView';
-import { FgasPrintPreview } from '../fgas/FgasPrintPreview';
+import { FgasModule } from '../modules/fgas/FgasModule';
 import {
   createEmptyFgas,
   createFgasFromLibretto,
   createFgasFromIntervento,
-  computeNextFgasNumber,
+  createFgasFromRaee,
   computeFgasDeadlineInfo,
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
-  getSavedFgasList,
-  saveFgasToArchive,
-  deleteFgasFromArchive,
-} from '../fgas/fgasModel';
+  isFgasBlank,
+} from '../modules/fgas/model';
+import { getFgasRepository } from '../modules/fgas/repository';
+import { fgasSchema } from '../modules/fgas/schema';
 
 import { VerbaliModule } from '../modules/verbali/VerbaliModule';
 import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
@@ -453,8 +452,15 @@ export default function QuoteBuilder() {
   const [interventi, setInterventi] = useState([]);
   const [activeIntervento, setActiveIntervento] = useState(() => createEmptyIntervento('1'));
 
-  const [fgasList, setFgasList] = useState([]);
-  const [activeFgas, setActiveFgas] = useState(() => createEmptyFgas('1'));
+  const fgasState = useModuleDocument({
+    moduleId: 'schede_fgas',
+    repository: getFgasRepository(),
+    createEmpty: createEmptyFgas,
+    isBlank: isFgasBlank,
+    numberField: 'scheda_number',
+  });
+  const fgasList = fgasState.docs;
+  const activeFgas = fgasState.doc;
 
   // Verbali: archivio, bozza automatica e salvataggio dal nucleo dati (IndexedDB + sync)
   const verbaliState = useModuleDocument({
@@ -532,15 +538,6 @@ export default function QuoteBuilder() {
         prev.committente?.nome || prev.lavoro_eseguito
           ? prev
           : createEmptyIntervento(computeNextInterventoNumber(list)),
-      );
-    });
-
-    getSavedFgasList().then((list) => {
-      setFgasList(list);
-      setActiveFgas((prev) =>
-        prev.operatore?.ragione_sociale || prev.operatore?.cognome
-          ? prev
-          : createEmptyFgas(computeNextFgasNumber(list)),
       );
     });
 
@@ -1096,39 +1093,16 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo Scheda Banca Dati F-Gas --- */
-  const handleSaveFgas = async (fgasData) => {
-    const updatedList = await saveFgasToArchive(fgasData);
-    setFgasList(updatedList);
-  };
-
-  const handleDeleteFgas = async (fgasId) => {
-    if (!window.confirm('Eliminare definitivamente questa Scheda F-Gas?')) return;
-    const updatedList = await deleteFgasFromArchive(fgasId);
-    setFgasList(updatedList);
-    if (activeFgas.id === fgasId) {
-      setActiveFgas(updatedList[0] || createEmptyFgas(computeNextFgasNumber(updatedList)));
-    }
-  };
-
-  const handleNewFgas = () => {
-    setActiveFgas(createEmptyFgas(computeNextFgasNumber(fgasList)));
-  };
-
-  const handleCreateFgasFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextFgasNumber(fgasList);
-    const draft = createFgasFromLibretto(sourceLibretto, nextNum);
-    setActiveFgas(draft);
+  // Documento precompilato: resta una bozza finché non si salva
+  const openFgasDraft = (draft) => {
+    fgasState.create();
+    fgasState.setDoc(draft);
     setActiveView('fgas');
     setSidebarOpen(false);
   };
 
-  const handleCreateFgasFromIntervento = (sourceIntervento) => {
-    const nextNum = computeNextFgasNumber(fgasList);
-    const draft = createFgasFromIntervento(sourceIntervento, nextNum);
-    setActiveFgas(draft);
-    setActiveView('fgas');
-    setSidebarOpen(false);
-  };
+  const handleCreateFgasFromLibretto = (sourceLibretto) => openFgasDraft(createFgasFromLibretto(sourceLibretto));
+  const handleCreateFgasFromIntervento = (sourceIntervento) => openFgasDraft(createFgasFromIntervento(sourceIntervento));
 
   const handleScheduleFgasAlert = (scheda) => {
     const dl = computeFgasDeadlineInfo(scheda.data_intervento, scheda.trasmessa);
@@ -1150,16 +1124,18 @@ export default function QuoteBuilder() {
   };
 
   const handlePrintFgas = () => {
-    const previousTitle = document.title;
-    const num = (activeFgas.scheda_number || 'bozza').trim();
-    const op = (getFgasOperatorDisplay(activeFgas.operatore) || 'Impianto')
-      .trim()
-      .replace(/\s+/g, '_');
-    document.title = `Scheda_FGas_${num}_${op}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeFgas;
+    return runPrintFlow({
+      save: async () => {
+        printed = await fgasState.save();
+      },
+      fileName: () =>
+        buildPrintFileName(
+          'Scheda_FGas',
+          printed.scheda_number || 'bozza',
+          getFgasOperatorDisplay(printed.operatore) || 'Impianto',
+        ),
+    });
   };
 
   /* --- Azioni modulo Verbali Tecnici Rapidi (salvataggio e archivio: useModuleDocument) --- */
@@ -1221,28 +1197,7 @@ export default function QuoteBuilder() {
     setSidebarOpen(false);
   };
 
-  const handleCreateFgasFromRaee = (sourceRaee) => {
-    const nextNum = computeNextFgasNumber(fgasList);
-    const fresh = createEmptyFgas(nextNum);
-    setActiveFgas({
-      ...fresh,
-      tipo_intervento: 'smantellamento',
-      data_intervento: sourceRaee.date || todayIso(),
-      operatore: {
-        ...fresh.operatore,
-        ragione_sociale: sourceRaee.cliente?.nome || '',
-        p_iva: sourceRaee.cliente?.p_iva_cf || '',
-        indirizzo: sourceRaee.cliente?.indirizzo || '',
-        cap: sourceRaee.cliente?.cap || '',
-        comune: sourceRaee.cliente?.comune || '',
-        provincia: sourceRaee.cliente?.provincia || 'RM',
-        telefono: sourceRaee.cliente?.telefono || '',
-      },
-      note_generali: `Smantellamento collegato a DDT RAEE N° ${sourceRaee.ddt_number || '—'}`,
-    });
-    setActiveView('fgas');
-    setSidebarOpen(false);
-  };
+  const handleCreateFgasFromRaee = (sourceRaee) => openFgasDraft(createFgasFromRaee(sourceRaee));
 
   const handleScheduleRaee = (raeeItem) => {
     const totals = computeRaeeTotals(raeeItem);
@@ -1302,7 +1257,7 @@ export default function QuoteBuilder() {
         setActiveView('dico');
         break;
       case 'fgas':
-        setActiveFgas(item.raw);
+        fgasState.select(item.raw);
         setActiveView('fgas');
         break;
       case 'rcee1':
@@ -1350,7 +1305,7 @@ export default function QuoteBuilder() {
         setActiveView('dico');
         break;
       case 'fgas':
-        handleNewFgas();
+        fgasState.create();
         setActiveView('fgas');
         break;
       // in handleCreateFromDashboard:
@@ -2089,18 +2044,12 @@ export default function QuoteBuilder() {
               : null}
 
             {activeView === 'fgas'
-              ? React.createElement(FgasView, {
-                  fgasList,
-                  activeFgas,
-                  onChangeFgas: setActiveFgas,
-                  onSelectFgas: setActiveFgas,
-                  onNewFgas: handleNewFgas,
-                  onSaveFgas: handleSaveFgas,
-                  onDeleteFgas: handleDeleteFgas,
-                  onPrintFgas: handlePrintFgas,
-                  onScheduleFgasAlert: handleScheduleFgasAlert,
-                  clients,
+              ? React.createElement(FgasModule, {
+                  state: fgasState,
                   issuer: quote.issuer,
+                  onPrint: handlePrintFgas,
+                  onSchedule: handleScheduleFgasAlert,
+                  isPrinting,
                 })
               : null}
 
@@ -2238,8 +2187,9 @@ export default function QuoteBuilder() {
                         issuer: quote.issuer,
                       })
                     : activeView === 'fgas'
-                      ? React.createElement(FgasPrintPreview, {
-                          scheda: activeFgas,
+                      ? React.createElement(SchemaPrint, {
+                          schema: fgasSchema,
+                          doc: activeFgas,
                           issuer: quote.issuer,
                         })
                       : activeView === 'verbali'

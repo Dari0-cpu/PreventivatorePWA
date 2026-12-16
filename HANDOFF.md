@@ -20,7 +20,7 @@
 ## 3. Da fare (secondo PLAN.md)
 **Fase 3, in ordine:**
 1. [x] RCEE 2 (`src/modules/rcee2`, parti comuni in `src/modules/rceeShared`)
-2. [ ] F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
+2. [x] F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
 3. [ ] RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto")
 4. [ ] Contratti (`computeContrattoAnnualFee`)
 5. [ ] Interventi (firma, foto, `money`)

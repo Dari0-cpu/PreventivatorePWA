@@ -1,10 +1,11 @@
-// frontend/src/fgas/fgasModel.js
-import { supabase } from '../lib/supabase';
-import { formatDate, todayIso } from '../lib/format';
-import { makeId } from '../quote/quoteModel';
-import { GWP_MAP, parseKw } from '../libretto/librettoModel';
+// Scheda Banca Dati F-Gas: dati e regole. Campi e stampa stanno in schema.js e print.jsx;
+// l'archivio è il repository condiviso (core/data).
+import { GWP_MAP, parseKw } from '../../libretto/librettoModel';
+import { formatDate, todayIso } from '../../lib/format';
+import { makeId } from '../../quote/quoteModel';
 
-const FGAS_STORAGE_KEY = 'crima_schede_fgas_v1';
+export const FGAS_TABLE = 'schede_fgas';
+
 const FGAS_CERT_DEFAULTS_KEY = 'crima_fgas_cert_defaults_v1';
 
 export { parseKw };
@@ -248,13 +249,12 @@ export function createEmptyFgasApparecchio(index = 1, overrides = {}) {
   };
 }
 
-export function createEmptyFgas(schedaNumber = '1') {
-  const now = new Date().toISOString();
+/** Scheda nuova, senza id né numero: li assegna il primo salvataggio. */
+export function createEmptyFgas() {
   const certs = loadFgasCertDefaults();
 
   return {
-    id: makeId('fgas'),
-    scheda_number: String(schedaNumber || '1'),
+    scheda_number: '',
     tipo_intervento: 'installazione',
     data_intervento: todayIso(),
 
@@ -311,15 +311,12 @@ export function createEmptyFgas(schedaNumber = '1') {
     data_trasmissione: '',
     numero_pratica_banca_dati: '',
     note_generali: '',
-
-    created_at: now,
-    updated_at: now,
   };
 }
 
 /** Genera una Scheda F-Gas precompilata da un Libretto Impianto (importa tutte le macchine frigo/PdC). */
-export function createFgasFromLibretto(libretto, nextNumber = '1') {
-  const base = createEmptyFgas(nextNumber);
+export function createFgasFromLibretto(libretto) {
+  const base = createEmptyFgas();
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
   const macchine = Array.isArray(libretto?.macchine_frigo) ? libretto.macchine_frigo : [];
@@ -402,8 +399,8 @@ export function createFgasFromLibretto(libretto, nextNumber = '1') {
 }
 
 /** Genera una Scheda F-Gas precompilata da un Rapporto di Intervento. */
-export function createFgasFromIntervento(intervento, nextNumber = '1') {
-  const base = createEmptyFgas(nextNumber);
+export function createFgasFromIntervento(intervento) {
+  const base = createEmptyFgas();
   const comm = intervento?.committente || {};
   const ub = intervento?.ubicazione || {};
   const app = intervento?.apparecchio || {};
@@ -564,172 +561,67 @@ export function buildFgasPortalClipboardText(scheda) {
   return lines.join('\n');
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastFgasSyncError = '';
-
-export function getLastFgasSyncError() {
-  return lastFgasSyncError;
-}
-
-function readLocalFgas() {
-  try {
-    const raw = window.localStorage.getItem(FGAS_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalFgas(list) {
-  try {
-    window.localStorage.setItem(FGAS_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextFgasNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.scheda_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedFgasList() {
-  const localList = readLocalFgas();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('schede_fgas')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalFgas(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastFgasSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastFgasSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveFgasToArchive(scheda) {
-  const now = new Date().toISOString();
-  lastFgasSyncError = '';
-
-  const entry = {
-    ...scheda,
-    id: scheda.id || makeId('fgas'),
-    created_at: scheda.created_at || now,
-    updated_at: now,
+/** Genera una Scheda F-Gas (smantellamento) dai RAEE ritirati con gas. */
+export function createFgasFromRaee(sourceRaee) {
+  const fresh = createEmptyFgas();
+  return {
+    ...fresh,
+    tipo_intervento: 'smantellamento',
+    data_intervento: sourceRaee.date || todayIso(),
+    operatore: {
+      ...fresh.operatore,
+      ragione_sociale: sourceRaee.cliente?.nome || '',
+      p_iva: sourceRaee.cliente?.p_iva_cf || '',
+      indirizzo: sourceRaee.cliente?.indirizzo || '',
+      cap: sourceRaee.cliente?.cap || '',
+      comune: sourceRaee.cliente?.comune || '',
+      provincia: sourceRaee.cliente?.provincia || 'RM',
+      telefono: sourceRaee.cliente?.telefono || '',
+    },
+    note_generali: `Smantellamento collegato a DDT RAEE N° ${sourceRaee.ddt_number || '—'}`,
   };
-
-  if (entry.certificato_impresa || entry.patentino_tecnico || entry.tecnico_nome) {
-    saveFgasCertDefaults({
-      certificato_impresa: entry.certificato_impresa,
-      patentino_tecnico: entry.patentino_tecnico,
-      tecnico_nome: entry.tecnico_nome,
-    });
-  }
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = getFgasLocationDisplay(entry);
-      const opName = getFgasOperatorDisplay(entry.operatore);
-      const deadline = computeFgasDeadlineInfo(entry.data_intervento, entry.trasmessa);
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('schede_fgas').upsert(
-        {
-          id: cleanEntry.id,
-          scheda_number: String(cleanEntry.scheda_number || '').trim(),
-          intervention_type: String(cleanEntry.tipo_intervento || ''),
-          intervention_date: String(cleanEntry.data_intervento || ''),
-          deadline_date: String(deadline.deadlineIso || ''),
-          operator_name: opName.trim(),
-          location: loc,
-          transmitted: Boolean(cleanEntry.trasmessa),
-          portal_code: String(cleanEntry.numero_pratica_banca_dati || '').trim(),
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastFgasSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastFgasSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalFgas();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
-  );
-  writeLocalFgas(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedFgasList();
-  }
-  return sortedLocal;
 }
 
-export async function deleteFgasFromArchive(fgasId) {
-  lastFgasSyncError = '';
-  const nextLocal = readLocalFgas().filter((item) => item.id !== fgasId);
-  writeLocalFgas(nextLocal);
+/** Colonne "denormalizzate" della tabella `schede_fgas`. */
+export function fgasToRow(scheda) {
+  const text = (v) => String(v ?? '').trim();
+  return {
+    scheda_number: text(scheda.scheda_number),
+    intervention_type: text(scheda.tipo_intervento),
+    intervention_date: text(scheda.data_intervento),
+    deadline_date: computeFgasDeadlineInfo(scheda.data_intervento, scheda.trasmessa).deadlineIso,
+    operator_name: getFgasOperatorDisplay(scheda.operatore || {}).trim(),
+    location: getFgasLocationDisplay(scheda),
+    transmitted: Boolean(scheda.trasmessa),
+    portal_code: text(scheda.numero_pratica_banca_dati),
+  };
+}
 
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('schede_fgas').delete().eq('id', fgasId);
-      if (!error) return await getSavedFgasList();
-      lastFgasSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastFgasSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
+/** Testo su cui cerca la ricerca dell'archivio. */
+export function fgasSearchText(s) {
+  return [
+    s.scheda_number,
+    s.numero_pratica_banca_dati,
+    s.operatore?.ragione_sociale,
+    s.operatore?.cognome,
+    s.luogo?.indirizzo,
+    s.luogo?.comune,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  return nextLocal;
+/** Scheda senza dati inseriti: non vale una bozza. */
+export function isFgasBlank(s) {
+  const op = s?.operatore || {};
+  return !(
+    op.ragione_sociale ||
+    op.cognome ||
+    op.nome ||
+    s?.luogo?.indirizzo ||
+    s?.source_libretto_id ||
+    s?.source_intervento_id ||
+    (s?.apparecchi || []).some((a) => a.fabbricante || a.modello || a.matricola || a.kg_presenti)
+  );
 }

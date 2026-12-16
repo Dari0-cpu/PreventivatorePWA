@@ -1,4 +1,5 @@
 import { computeQuoteTotals } from '../../lib/totals';
+import { fgasToRow } from '../../modules/fgas/model';
 import { rcee1ToRow } from '../../modules/rcee1/model';
 import { rcee2ToRow } from '../../modules/rcee2/model';
 import { verbaleToRow } from '../../modules/verbali/model';
@@ -91,13 +92,7 @@ export const TABLES = {
     table: 'schede_fgas',
     legacyKey: 'crima_schede_fgas_v1',
     numberField: 'scheda_number',
-    toRow: (d) => ({
-      scheda_number: text(d.scheda_number),
-      intervention_type: text(d.tipo_intervento),
-      intervention_date: text(d.data_intervento),
-      transmitted: Boolean(d.trasmessa),
-      portal_code: text(d.numero_pratica_banca_dati),
-    }),
+    toRow: fgasToRow,
   },
   verbali_tecnici: {
     table: 'verbali_tecnici',
@@ -149,7 +144,7 @@ export const TABLE_NAMES = Object.keys(TABLES);
  * continua a leggere e scrivere le proprie chiavi: il nucleo non deve toccarle.
  * Ogni modulo migrato aggiunge qui la sua tabella.
  */
-export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2'];
+export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2', 'schede_fgas'];
 
 export function migratedTables(names = MIGRATED_TABLES) {
   return Object.fromEntries(names.filter((name) => TABLES[name]).map((name) => [name, TABLES[name]]));
