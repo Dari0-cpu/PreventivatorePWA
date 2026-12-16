@@ -1,78 +1,30 @@
-import React, { useState, useRef, useEffect, useMemo, Suspense } from 'react';
-import { useQuote } from './useQuote';
-import { IssuerPanel } from './IssuerPanel';
-import { ClientPanel } from './ClientPanel';
-import { DocumentMeta } from './DocumentMeta';
-import { SectionEditor } from './SectionEditor';
-import { TermsPanel } from './TermsPanel';
-import { QuotePreview } from './QuotePreview';
-import { TotalsBar } from './TotalsBar';
-import { Panel } from '../components/Panel';
-import { useAuth } from '../core/auth/authContext';
-import { buildPrintFileName, usePrint } from '../core/print/usePrint';
-import { NotesView } from '../notes/NotesView';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { CalendarView } from '../calendar/CalendarView';
 import {
-  createDicoFromLibretto,
-  createDicoFromQuote,
-  createEmptyDico,
-  isDicoBlank,
-} from '../modules/dico/model';
-import { getDicoRepository } from '../modules/dico/repository';
-import { dicoSchema } from '../modules/dico/schema';
-
-import {
-  saveLastQuoteNumber,
-  getSavedQuotes,
-  saveQuoteToArchive,
-  deleteQuoteFromArchive,
-  exportQuoteToFile,
-  fetchNextQuoteNumber,
-  makeId,
-  createEmptySection,
-  formatClientAddress,
-} from './quoteModel';
-import {
-  getSavedNotes,
-  saveNoteToArchive,
-  deleteNoteFromArchive,
-  noteBodyToQuoteHtml,
-} from '../notes/noteModel';
-import {
+  deleteCalendarEvent,
   getCalendarEvents,
   saveCalendarEvent,
   toggleCalendarEventDone,
-  deleteCalendarEvent,
 } from '../calendar/calendarModel';
-import { todayIso, formatDate, formatCurrency } from '../lib/format';
-import { computeQuoteTotals } from '../lib/totals';
-
-
-import { createEmptyLibretto, isLibrettoBlank } from '../modules/libretto/model';
-import { getLibrettoRepository } from '../modules/libretto/repository';
-import { librettoSchema } from '../modules/libretto/schema';
-
-import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
-import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
-import { getRcee2Repository } from '../modules/rcee2/repository';
-import { rcee2Schema } from '../modules/rcee2/schema';
-
-import { ContrattiModule } from '../modules/contratti/ContrattiModule';
-import {
-  createContrattoFromLibretto,
-  createEmptyContratto,
-  getContrattoClientDisplay,
-  isContrattoBlank,
-} from '../modules/contratti/model';
+import { DashboardView } from '../dashboard/DashboardView';
+import { formatDate, todayIso } from '../lib/format';
+import { createEmptyContratto, createContrattoFromLibretto, getContrattoClientDisplay, isContrattoBlank } from '../modules/contratti/model';
 import { getContrattiRepository } from '../modules/contratti/repository';
-import { contrattoSchema } from '../modules/contratti/schema';
-
-
-import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
-import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modules/rcee1/model';
-import { getRcee1Repository } from '../modules/rcee1/repository';
-import { rcee1Schema } from '../modules/rcee1/schema';
-
+import { createDicoFromLibretto, createDicoFromQuote, createEmptyDico, isDicoBlank } from '../modules/dico/model';
+import { getDicoRepository } from '../modules/dico/repository';
+import { FgasModule } from '../modules/fgas/FgasModule';
+import {
+  computeFgasDeadlineInfo,
+  createEmptyFgas,
+  createFgasFromIntervento,
+  createFgasFromLibretto,
+  createFgasFromRaee,
+  getFgasLocationDisplay,
+  getFgasOperatorDisplay,
+  isFgasBlank,
+} from '../modules/fgas/model';
+import { getFgasRepository } from '../modules/fgas/repository';
+import { fgasSchema } from '../modules/fgas/schema';
 import {
   createEmptyIntervento,
   createInterventoFromContratto,
@@ -81,49 +33,62 @@ import {
   isInterventoBlank,
 } from '../modules/interventi/model';
 import { getInterventiRepository } from '../modules/interventi/repository';
-import { interventoSchema } from '../modules/interventi/schema';
-import { DicoModule, InterventiModule, LibrettoModule } from '../core/router';
-
-
-import { FgasModule } from '../modules/fgas/FgasModule';
+import { createEmptyLibretto, isLibrettoBlank } from '../modules/libretto/model';
+import { getLibrettoRepository } from '../modules/libretto/repository';
 import {
-  createEmptyFgas,
-  createFgasFromLibretto,
-  createFgasFromIntervento,
-  createFgasFromRaee,
-  computeFgasDeadlineInfo,
-  getFgasLocationDisplay,
-  getFgasOperatorDisplay,
-  isFgasBlank,
-} from '../modules/fgas/model';
-import { getFgasRepository } from '../modules/fgas/repository';
-import { fgasSchema } from '../modules/fgas/schema';
-
-import { VerbaliModule } from '../modules/verbali/VerbaliModule';
-import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
-import { getVerbaliRepository } from '../modules/verbali/repository';
-import { verbaliSchema } from '../modules/verbali/schema';
-import { SchemaPrint } from '../core/print';
-import { useModuleDocument } from '../core/data/useModuleDocument';
-import { ToolboxView } from '../toolbox/ToolboxView';
-import { sanitizeQuoteDoc } from '../core/sanitize';
-
-import { DashboardView } from '../dashboard/DashboardView';
-
-
-import { RaeeModule } from '../modules/raee/RaeeModule';
+  computeQuoteTotals,
+  createEmptyQuote,
+  createQuoteFromIntervento,
+  createQuoteFromNote,
+  hydrateQuote,
+  isQuoteBlank,
+  saveIssuer,
+} from '../modules/preventivo/model';
+import { getPreventiviRepository } from '../modules/preventivo/repository';
 import {
-  createEmptyRaee,
-  createRaeeFromLibretto,
-  createRaeeFromIntervento,
   computeRaeeTotals,
+  createEmptyRaee,
+  createRaeeFromIntervento,
+  createRaeeFromLibretto,
   getRaeeOriginLocation,
   isRaeeBlank,
 } from '../modules/raee/model';
-import { getRaeeRepository } from '../modules/raee/repository';
 import { RaeeLedgerPrint } from '../modules/raee/print';
+import { RaeeModule } from '../modules/raee/RaeeModule';
+import { getRaeeRepository } from '../modules/raee/repository';
 import { raeeSchema } from '../modules/raee/schema';
-
+import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modules/rcee1/model';
+import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
+import { getRcee1Repository } from '../modules/rcee1/repository';
+import { rcee1Schema } from '../modules/rcee1/schema';
+import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
+import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
+import { getRcee2Repository } from '../modules/rcee2/repository';
+import { rcee2Schema } from '../modules/rcee2/schema';
+import { deleteNoteFromArchive, getSavedNotes, saveNoteToArchive } from '../notes/noteModel';
+import { NotesView } from '../notes/NotesView';
+import { ToolboxView } from '../toolbox/ToolboxView';
+import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
+import { getVerbaliRepository } from '../modules/verbali/repository';
+import { verbaliSchema } from '../modules/verbali/schema';
+import { VerbaliModule } from '../modules/verbali/VerbaliModule';
+import { useAuth } from './auth/authContext';
+import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
+import { useModuleDocument } from './data/useModuleDocument';
+import { SchemaPrint } from './print';
+import { buildPrintFileName, usePrint } from './print/usePrint';
+import {
+  ContrattiModule,
+  ContrattoPrint,
+  DicoModule,
+  DicoPrint,
+  InterventiModule,
+  InterventoPrint,
+  LibrettoModule,
+  LibrettoPrint,
+  PreventivoModule,
+  PreventivoPrint,
+} from './router';
 
 /* Icone SVG minimali */
 const IconFile = () => (
@@ -200,36 +165,9 @@ const IconPlus = () => (
   </svg>
 );
 
-const IconSave = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-    <polyline points="17 21 17 13 7 13 7 21" />
-    <polyline points="7 3 7 8 15 8" />
-  </svg>
-);
 
-const IconDownload = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="7 10 12 15 17 10" />
-    <line x1="12" y1="15" x2="12" y2="3" />
-  </svg>
-);
 
-const IconPrinter = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="6 9 6 2 18 2 18 9" />
-    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-    <rect x="6" y="14" width="12" height="8" />
-  </svg>
-);
 
-const IconSearch = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="11" cy="11" r="8" />
-    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-  </svg>
-);
 
 const IconMenu = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -353,30 +291,26 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
   );
 };
 
-export default function QuoteBuilder() {
+export default function AppShell() {
   const { session, signOut } = useAuth();
-  const {
-    quote,
-    clients,
-    totals,
-    savedAt,
-    setField,
-    setClientField,
-    setIssuerField,
-    applyClient,
-    rememberClient,
-    saveClient,
-    appendText,
-    addSection,
-    updateSection,
-    removeSection,
-    moveSection,
-    addLine,
-    updateLine,
-    duplicateLine,
-    removeLine,
-    startNewQuote,
-  } = useQuote();
+  const quoteState = useModuleDocument({
+    moduleId: 'quotes',
+    repository: getPreventiviRepository(),
+    createEmpty: createEmptyQuote,
+    isBlank: isQuoteBlank,
+    hydrate: hydrateQuote,
+    numberField: 'quote_number',
+  });
+  const quote = quoteState.doc;
+  const quotes = quoteState.docs;
+  // L'anagrafica dell'azienda è quella del preventivo aperto, e resta salvata sul dispositivo
+  const issuer = quote.issuer;
+  useEffect(() => {
+    saveIssuer(issuer);
+  }, [issuer]);
+
+  const [clients, setClients] = useState(loadClients);
+  const saveClient = (client) => setClients(saveClientToDirectory(client));
 
   // Di base apre sempre su Preventivo nuovo ('editor')
   const [activeView, setActiveView] = useState('dashboard');
@@ -401,9 +335,7 @@ export default function QuoteBuilder() {
   const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mobilePreview, setMobilePreview] = useState(false);
 
-  const [archivedQuotes, setArchivedQuotes] = useState([]);
   const [notes, setNotes] = useState([]);
   const [calendarEvents, setCalendarEvents] = useState([]);
 
@@ -500,40 +432,21 @@ export default function QuoteBuilder() {
   const activeRaee = raeeState.doc;
   const [raeePrintMode, setRaeePrintMode] = useState('ddt');
 
-  const [archiveQuery, setArchiveQuery] = useState('');
-  const [saveNotice, setSaveNotice] = useState('');
   const { print: runPrintFlow, isPrinting, error: printError, clearError: clearPrintError } = usePrint();
   const [newNoteTrigger, setNewNoteTrigger] = useState(0);
   const [jumpTodayTrigger, setJumpTodayTrigger] = useState(0);
   const [calendarPrefill, setCalendarPrefill] = useState(null);
 
-  const fileInputRef = useRef(null);
-
-  const getPdfFileName = () =>
-    buildPrintFileName('Preventivo', quote.quote_number, (quote.client?.name || '').trim() || 'Cliente');
-
-  // Errore di salvataggio durante la stampa: lo mostra nella pillola di stato
+  // Errore di salvataggio durante la stampa: resta visibile per qualche secondo
   useEffect(() => {
     if (!printError) return undefined;
-    setSaveNotice(printError);
-    const timer = window.setTimeout(() => {
-      setSaveNotice('');
-      clearPrintError();
-    }, 4000);
+    const timer = window.setTimeout(clearPrintError, 4000);
     return () => window.clearTimeout(timer);
   }, [printError, clearPrintError]);
 
   useEffect(() => {
-    getSavedQuotes().then(setArchivedQuotes);
     getSavedNotes().then(setNotes);
     getCalendarEvents().then(setCalendarEvents);
-
-
-
-    if (!quote.quote_number) {
-      fetchNextQuoteNumber().then((nextNum) => setField('quote_number', nextNum));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const todayEventsCount = useMemo(() => {
@@ -556,117 +469,33 @@ export default function QuoteBuilder() {
     [raees],
   );
 
-  const filteredArchive = useMemo(() => {
-    const q = archiveQuery.trim().toLowerCase();
-    if (!q) return archivedQuotes;
-    return archivedQuotes.filter((item) => {
-      const num = String(item.quote_number || '').toLowerCase();
-      const client = String(item.client?.name || '').toLowerCase();
-      const obj = String(item.object_title || '').toLowerCase();
-      return num.includes(q) || client.includes(q) || obj.includes(q);
-    });
-  }, [archivedQuotes, archiveQuery]);
+  /* --- Azioni modulo Preventivo --- */
+  // Prima di sostituire il documento aperto: conferma se ci sono modifiche non salvate
+  const canReplaceQuote = (question) => !quoteState.dirty || isQuoteBlank(quote) || window.confirm(question);
 
-  const handleSaveQuote = async () => {
-    setSaveNotice('Salvataggio…');
-    const updatedList = await saveQuoteToArchive(quote, totals.total);
-    setArchivedQuotes(updatedList);
-    setSaveNotice('Salvato');
-    window.setTimeout(() => setSaveNotice(''), 2500);
-  };
-
-  const handleDeleteFromArchive = async (quoteId) => {
-    if (!window.confirm('Eliminare definitivamente questo preventivo dall’archivio?')) return;
-    const updatedList = await deleteQuoteFromArchive(quoteId);
-    setArchivedQuotes(updatedList);
-  };
-
-  const loadQuoteIntoEditor = (rawQuote) => {
-    const savedQuote = sanitizeQuoteDoc(rawQuote);
-    const fields = [
-      'id',
-      'quote_number',
-      'date',
-      'object_title',
-      'doc_title',
-      'intro_text',
-      'payment_terms',
-      'notes',
-      'show_total',
-      'issuer',
-      'client',
-      'sections',
-    ];
-    fields.forEach((field) => {
-      if (savedQuote[field] !== undefined) {
-        setField(field, savedQuote[field]);
-      } else if (field === 'doc_title' || field === 'intro_text') {
-        setField(field, '');
-      }
-    });
+  const openQuoteDraft = (draft) => {
+    quoteState.create();
+    quoteState.setDoc(draft);
     setActiveView('editor');
     setSidebarOpen(false);
   };
 
-  const handleDuplicateFromArchive = async (savedQuote) => {
-    const nextNum = await fetchNextQuoteNumber();
-    const duplicated = {
-      ...savedQuote,
-      id: makeId('quote'),
-      quote_number: nextNum,
-      date: todayIso(),
-    };
-    loadQuoteIntoEditor(duplicated);
-  };
-
-  const handleImportFile = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      try {
-        const parsed = sanitizeQuoteDoc(JSON.parse(String(e.target?.result || '')));
-        if (parsed && Array.isArray(parsed.sections)) {
-          loadQuoteIntoEditor(parsed);
-          const importedTotal = computeQuoteTotals(parsed.sections).total;
-          const updatedList = await saveQuoteToArchive(parsed, importedTotal);
-          setArchivedQuotes(updatedList);
-        } else {
-          window.alert('File non valido.');
-        }
-      } catch {
-        window.alert('Impossibile leggere il file selezionato.');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-  };
-
-  // Stampa e "Salva come PDF" sono lo stesso flusso: salva, poi apre la stampa del browser
-  // (nella finestra si sceglie "Salva come PDF"). Il nome del file è il titolo della pagina.
-  const handlePrint = () =>
-    runPrintFlow({
-      fileName: getPdfFileName,
-      save: handleSaveQuote,
-      prepare: () => setMobilePreview(false),
-    });
-
-  const handleNewQuote = async () => {
-    const hasContent = quote.client.name.trim() || quote.object_title.trim();
-    if (
-      hasContent &&
-      !window.confirm(
-        'Iniziare un nuovo preventivo? (Salva prima se non vuoi perdere la bozza attuale).',
-      )
-    ) {
-      return;
-    }
-    saveLastQuoteNumber(quote.quote_number);
-    startNewQuote();
-    const nextNum = await fetchNextQuoteNumber();
-    setField('quote_number', nextNum);
+  const handleNewQuote = () => {
+    if (!canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.')) return;
+    quoteState.create();
     setActiveView('editor');
     setSidebarOpen(false);
+  };
+
+  const handlePrintQuote = () => {
+    let printed = quote;
+    return runPrintFlow({
+      save: async () => {
+        printed = await quoteState.save();
+      },
+      fileName: () =>
+        buildPrintFileName('Preventivo', printed.quote_number, (printed.client?.name || '').trim() || 'Cliente'),
+    });
   };
 
   /* --- Azioni modulo Note --- */
@@ -682,35 +511,9 @@ export default function QuoteBuilder() {
   };
 
   /* --- Collegamento Nota -> Preventivo --- */
-  const handleCreateQuoteFromNote = async (note) => {
-    const hasDraftContent = quote.client.name.trim() || quote.object_title.trim();
-    if (
-      hasDraftContent &&
-      !window.confirm(
-        'Creare un nuovo preventivo da questa nota? La bozza corrente nell’editor verrà sostituita.',
-      )
-    ) {
-      return;
-    }
-
-    const nextNum = await fetchNextQuoteNumber();
-    startNewQuote();
-    setField('quote_number', nextNum);
-    if (note.client) {
-      applyClient(note.client);
-    }
-    if (note.title?.trim()) {
-      setField('object_title', note.title.trim());
-    }
-    if (note.body?.trim()) {
-      const firstSection = {
-        ...createEmptySection(note.title?.trim() || 'Preventivo di spesa'),
-        body: noteBodyToQuoteHtml(note.body),
-      };
-      setField('sections', [firstSection]);
-    }
-    setActiveView('editor');
-    setSidebarOpen(false);
+  const handleCreateQuoteFromNote = (note) => {
+    if (!canReplaceQuote('Creare un nuovo preventivo da questa nota? Le modifiche non salvate andranno perse.')) return;
+    openQuoteDraft(createQuoteFromNote(note));
   };
 
   /* --- Collegamento Nota -> Calendario --- */
@@ -916,56 +719,11 @@ export default function QuoteBuilder() {
     setSidebarOpen(false);
   };
 
-  const handleCreateQuoteFromIntervento = async (item) => {
-    const hasDraftContent = quote.client.name.trim() || quote.object_title.trim();
-    if (
-      hasDraftContent &&
-      !window.confirm(
-        'Creare un nuovo preventivo da questo Rapporto di Intervento? La bozza corrente verrà sostituita.',
-      )
-    ) {
+  const handleCreateQuoteFromIntervento = (item) => {
+    if (!canReplaceQuote('Creare un nuovo preventivo da questo Rapporto? Le modifiche non salvate andranno perse.')) {
       return;
     }
-
-    const nextNum = await fetchNextQuoteNumber();
-    startNewQuote();
-    setField('quote_number', nextNum);
-    applyClient({
-      name: item.committente?.nome || '',
-      tax_id: item.committente?.p_iva_cf || '',
-      address: item.committente?.indirizzo || '',
-      cap: item.committente?.cap || '',
-      city: item.committente?.comune || '',
-      province: item.committente?.provincia || 'RM',
-      phone: item.committente?.telefono || '',
-      email: item.committente?.email || '',
-    });
-    setField(
-      'object_title',
-      item.titolo_intervento ||
-        `Preventivo lavori (Rif. Rapporto Intervento N° ${item.rapporto_number || '—'})`,
-    );
-
-    const bodyLines = [
-      item.difetto_segnalato ? `Riscontro sopralluogo: ${item.difetto_segnalato}` : '',
-      item.raccomandazioni ? `Intervento proposto: ${item.raccomandazioni}` : '',
-      ...(item.materiali || [])
-        .filter((m) => m.descrizione)
-        .map((m) => `- ${m.descrizione} (${m.quantita || 1} ${m.unita || 'pz'})`),
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    if (bodyLines) {
-      const firstSection = {
-        ...createEmptySection(item.titolo_intervento || 'Preventivo di spesa'),
-        body: noteBodyToQuoteHtml(bodyLines),
-      };
-      setField('sections', [firstSection]);
-    }
-
-    setActiveView('editor');
-    setSidebarOpen(false);
+    openQuoteDraft(createQuoteFromIntervento(item));
   };
 
   const handlePrintIntervento = () => {
@@ -1106,7 +864,8 @@ export default function QuoteBuilder() {
     if (!item) return;
     switch (item.module) {
       case 'quote':
-        loadQuoteIntoEditor(item.raw);
+        quoteState.select(item.raw);
+        setActiveView('editor');
         break;
       case 'interventi':
         interventiState.select(item.raw);
@@ -1157,9 +916,7 @@ export default function QuoteBuilder() {
   const handleCreateFromDashboard = (target) => {
     switch (target) {
       case 'editor':
-        if (typeof handleNewQuote === 'function') handleNewQuote();
-        else if (typeof startNewQuote === 'function') startNewQuote();
-        setActiveView('editor');
+        handleNewQuote();
         break;
       case 'interventi':
         interventiState.create();
@@ -1215,7 +972,7 @@ export default function QuoteBuilder() {
   const topbarMeta = {
     dashboard: {
       title: 'Dashboard',
-      sub: `${quote.issuer.name || 'CRI.MA. IMPIANTI S.R.L.'} · Panoramica operativa ed economica`,
+      sub: `${issuer.name || 'CRI.MA. IMPIANTI S.R.L.'} · Panoramica operativa ed economica`,
     },
 
     editor: {
@@ -1224,7 +981,7 @@ export default function QuoteBuilder() {
     },
     archive: {
       title: 'Archivio preventivi',
-      sub: `${archivedQuotes.length} ${archivedQuotes.length === 1 ? 'preventivo salvato' : 'preventivi salvati'}`,
+      sub: `${quotes.length} ${quotes.length === 1 ? 'preventivo salvato' : 'preventivi salvati'}`,
     },
     notes: {
       title: 'Note di lavoro',
@@ -1324,6 +1081,39 @@ export default function QuoteBuilder() {
     },
   }[activeView];
 
+  // Si stampa solo il documento della schermata aperta
+  const renderPrint = () => {
+    switch (activeView) {
+      case 'editor':
+      case 'archive':
+        return <PreventivoPrint doc={quote} issuer={issuer} />;
+      case 'dico':
+        return <DicoPrint doc={activeDico} issuer={issuer} />;
+      case 'libretto':
+        return <LibrettoPrint doc={activeLibretto} issuer={issuer} />;
+      case 'interventi':
+        return <InterventoPrint doc={activeIntervento} issuer={issuer} />;
+      case 'rcee':
+        return <SchemaPrint schema={rcee2Schema} doc={activeRcee} issuer={issuer} />;
+      case 'rcee1':
+        return <SchemaPrint schema={rcee1Schema} doc={activeRcee1} issuer={issuer} />;
+      case 'contratti':
+        return <ContrattoPrint doc={activeContratto} issuer={issuer} />;
+      case 'fgas':
+        return <SchemaPrint schema={fgasSchema} doc={activeFgas} issuer={issuer} />;
+      case 'verbali':
+        return <SchemaPrint schema={verbaliSchema} doc={activeVerbale} issuer={issuer} />;
+      case 'raee':
+        return raeePrintMode === 'schedario' ? (
+          <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />
+        ) : (
+          <SchemaPrint schema={raeeSchema} doc={activeRaee} issuer={issuer} />
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <>
       <div className="app-shell no-print">
@@ -1334,9 +1124,9 @@ export default function QuoteBuilder() {
         {/* MENU A SINISTRA */}
         <aside className={`app-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Navigazione principale">
           <div className="sidebar-brand">
-            <span className="sidebar-logo">{quote.issuer.logo_text || 'CM'}</span>
+            <span className="sidebar-logo">{issuer.logo_text || 'CM'}</span>
             <div style={{ minWidth: 0 }}>
-              <div className="sidebar-brand-name">{quote.issuer.name || 'Preventivatore'}</div>
+              <div className="sidebar-brand-name">{issuer.name || 'Preventivatore'}</div>
               <div className="sidebar-brand-sub">Gestione preventivi</div>
             </div>
           </div>
@@ -1381,7 +1171,7 @@ export default function QuoteBuilder() {
             >
               <IconArchive />
               <span>Archivio</span>
-              <span className="nav-badge">{archivedQuotes.length}</span>
+              <span className="nav-badge">{quotes.length}</span>
             </button>
 
             <button
@@ -1511,7 +1301,7 @@ export default function QuoteBuilder() {
           </nav>
 
           <div className="sidebar-footer">
-            <span>{quote.issuer.vat ? `P.IVA ${quote.issuer.vat}` : 'Dati azienda configurabili'}</span>
+            <span>{issuer.vat ? `P.IVA ${issuer.vat}` : 'Dati azienda configurabili'}</span>
             <span style={{ opacity: 0.8 }}>{clients.length} clienti in rubrica</span>
             {session ? (
               <button type="button" className="btn" onClick={signOut}>
@@ -1539,66 +1329,12 @@ export default function QuoteBuilder() {
                 <div className="topbar-sub">{topbarMeta.sub}</div>
               </div>
 
-              {saveNotice && activeView === 'editor' ? (
-                <span className="status-pill">{saveNotice}</span>
+              {printError ? (
+                <span className="status-pill">{printError}</span>
               ) : null}
             </div>
 
             <div className="topbar-actions">
-              {activeView === 'editor' ? (
-                <>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={handleSaveQuote}>
-                    <IconSave />
-                    Salva
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={handlePrint}
-                    disabled={isPrinting}
-                    title="Si apre la stampa del browser: scegli «Salva come PDF»"
-                  >
-                    <IconDownload />
-                    {isPrinting ? 'Preparazione…' : 'Salva come PDF'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={handlePrint}
-                    disabled={isPrinting}
-                  >
-                    <IconPrinter />
-                    Stampa
-                  </button>
-                </>
-              ) : null}
-
-              {activeView === 'archive' ? (
-                <>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".json"
-                    style={{ display: 'none' }}
-                    onChange={handleImportFile}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    Importa .json
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => exportQuoteToFile(quote)}
-                  >
-                    Esporta bozza .json
-                  </button>
-                </>
-              ) : null}
-
               {activeView === 'notes' ? (
                 <button
                   type="button"
@@ -1626,7 +1362,7 @@ export default function QuoteBuilder() {
           <main className="tp-container">
             {activeView === 'dashboard'
               ? React.createElement(DashboardView, {
-                  quotes: archivedQuotes,
+                  quotes,
                   notes,
                   events: calendarEvents,
                   dicos,
@@ -1645,189 +1381,19 @@ export default function QuoteBuilder() {
                 })
               : null}
 
-            {activeView === 'editor' ? (
-              <div className="tp-layout">
-                <div className="tp-col">
-                  <IssuerPanel issuer={quote.issuer} onChange={setIssuerField} />
-
-                  <ClientPanel
-                    client={quote.client}
-                    clients={clients}
-                    onChange={setClientField}
-                    onApplyClient={applyClient}
-                    onRememberClient={rememberClient}
-                  />
-
-                  <DocumentMeta quote={quote} onChange={setField} />
-
-                  <Panel
-                    step="04"
-                    title="Voci del preventivo"
-                    sub="Organizza le lavorazioni in una o più sezioni con relativo importo."
-                  >
-                    <div>
-                      {quote.sections.map((section, index) => (
-                        <SectionEditor
-                          key={section.id}
-                          section={section}
-                          index={index}
-                          sectionCount={quote.sections.length}
-                          sectionAmount={totals.bySection[section.id]?.amount || 0}
-                          onUpdateSection={(field, value) => updateSection(section.id, field, value)}
-                          onRemoveSection={() => removeSection(section.id)}
-                          onMoveSection={(direction) => moveSection(section.id, direction)}
-                          onAddLine={() => addLine(section.id)}
-                          onUpdateLine={(lineId, field, value) => updateLine(section.id, lineId, field, value)}
-                          onDuplicateLine={(lineId) => duplicateLine(section.id, lineId)}
-                          onRemoveLine={(lineId) => removeLine(section.id, lineId)}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="add-section-bar">
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        style={{ flex: 1, borderStyle: 'dashed' }}
-                        onClick={() => addSection('textual')}
-                      >
-                        + Aggiungi sezione testuale
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        style={{ flex: 1, borderStyle: 'dashed' }}
-                        onClick={() => addSection('boq')}
-                      >
-                        + Aggiungi computo metrico / elenco prezzi
-                      </button>
-                    </div>
-                  </Panel>
-
-                  <TermsPanel quote={quote} onChange={setField} onAppend={appendText} />
-                </div>
-
-                {/* ANTEPRIMA LIVE SU DESKTOP LARGO */}
-                <div className="tp-col">
-                  <div className="preview-dock">
-                    <div className="row-between" style={{ marginBottom: 8 }}>
-                      <span className="eyebrow">Anteprima documento</span>
-                      <span className="small muted">
-                        {quote.sections.length} {quote.sections.length === 1 ? 'sezione' : 'sezioni'}
-                      </span>
-                    </div>
-                    <div className="doc-frame">
-                      <div className="doc-scroll">
-                        <QuotePreview quote={quote} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {activeView === 'archive' ? (
-              <div>
-                <div className="archive-toolbar">
-                  <div className="archive-search">
-                    <IconSearch />
-                    <input
-                      type="search"
-                      className="input"
-                      placeholder="Cerca per numero, cliente o oggetto…"
-                      value={archiveQuery}
-                      onChange={(e) => setArchiveQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="archive-table-wrap">
-                  {filteredArchive.length === 0 ? (
-                    <div className="archive-empty">
-                      {archivedQuotes.length === 0
-                        ? 'Nessun preventivo in archivio. Compila un preventivo e clicca "Salva" per archiviarlo.'
-                        : 'Nessun preventivo corrisponde alla ricerca.'}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="archive-row archive-row-head">
-                        <span>Numero</span>
-                        <span>Cliente e oggetto</span>
-                        <span>Data</span>
-                        <span style={{ textAlign: 'right' }}>Totale</span>
-                        <span style={{ textAlign: 'right' }}>Azioni</span>
-                      </div>
-
-                      {filteredArchive.map((item) => {
-                        const itemTotal = computeQuoteTotals(item.sections || []).total;
-                        return (
-                          <div key={item.id} className="archive-row">
-                            <span className="archive-num">N° {item.quote_number || '—'}</span>
-
-                            <div style={{ minWidth: 0 }}>
-                              <div className="archive-client">
-                                {item.client?.name || 'Cliente senza nome'}
-                              </div>
-                              <div className="archive-obj">
-                                {item.object_title || 'Nessun oggetto specificato'}
-                              </div>
-                            </div>
-
-                            <span className="small muted">{formatDate(item.date) || '—'}</span>
-
-                            <span className="amount" style={{ textAlign: 'right', fontWeight: 600 }}>
-                              € {formatCurrency(itemTotal)}
-                            </span>
-
-                            <div className="archive-actions">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                onClick={() => loadQuoteIntoEditor(item)}
-                              >
-                                Apri
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => handleDuplicateFromArchive(item)}
-                                title="Crea una copia con nuovo numero e data di oggi"
-                              >
-                                Duplica
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => exportQuoteToFile(item)}
-                                title="Scarica backup .json"
-                              >
-                                JSON
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-icon btn-danger"
-                                onClick={() => handleDeleteFromArchive(item.id)}
-                                title="Elimina"
-                                aria-label="Elimina preventivo"
-                              >
-                                ✕
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => handleCreateDicoFromQuote(item)}
-                                title="Crea Dichiarazione di Conformità precompilata"
-                              >
-                                DiCo
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
-              </div>
+            {activeView === 'editor' || activeView === 'archive' ? (
+              <Suspense fallback={<div role="status">Caricamento…</div>}>
+                <PreventivoModule
+                  key={activeView}
+                  state={quoteState}
+                  onPrint={handlePrintQuote}
+                  onNew={handleNewQuote}
+                  onCreateDico={handleCreateDicoFromQuote}
+                  onRememberClient={saveClient}
+                  isPrinting={isPrinting}
+                  defaultShowArchive={activeView === 'archive'}
+                />
+              </Suspense>
             ) : null}
 
             {activeView === 'notes' ? (
@@ -1858,7 +1424,7 @@ export default function QuoteBuilder() {
 
             {activeView === 'dico'
               ? <Suspense fallback={<div role="status">Caricamento…</div>}>
-                <DicoModule state={dicoState} issuer={quote.issuer} onPrint={handlePrintDico} isPrinting={isPrinting} />
+                <DicoModule state={dicoState} issuer={issuer} onPrint={handlePrintDico} isPrinting={isPrinting} />
               </Suspense>
               : null}
 
@@ -1866,7 +1432,7 @@ export default function QuoteBuilder() {
               ? <Suspense fallback={<div role="status">Caricamento…</div>}>
                 <LibrettoModule
                   state={librettoState}
-                  issuer={quote.issuer}
+                  issuer={issuer}
                   onPrint={handlePrintLibretto}
                   onConvertToDico={handleCreateDicoFromLibretto}
                   onCreateRcee={handleCreateRceeFromLibretto}
@@ -1885,7 +1451,7 @@ export default function QuoteBuilder() {
                 <InterventiModule
                   state={interventiState}
                   contratti={contratti}
-                  issuer={quote.issuer}
+                  issuer={issuer}
                   onPrint={handlePrintIntervento}
                   onScheduleFollowUp={handleScheduleFromIntervento}
                   onCreateQuote={handleCreateQuoteFromIntervento}
@@ -1899,7 +1465,7 @@ export default function QuoteBuilder() {
             {activeView === 'fgas'
               ? React.createElement(FgasModule, {
                   state: fgasState,
-                  issuer: quote.issuer,
+                  issuer,
                   onPrint: handlePrintFgas,
                   onSchedule: handleScheduleFgasAlert,
                   isPrinting,
@@ -1909,7 +1475,7 @@ export default function QuoteBuilder() {
             {activeView === 'raee'
               ? React.createElement(RaeeModule, {
                   state: raeeState,
-                  issuer: quote.issuer,
+                  issuer,
                   printMode: raeePrintMode,
                   onChangePrintMode: setRaeePrintMode,
                   onPrint: handlePrintRaee,
@@ -1924,7 +1490,7 @@ export default function QuoteBuilder() {
                   state: verbaliState,
                   libretti,
                   dicos,
-                  issuer: quote.issuer,
+                  issuer,
                   onPrint: handlePrintVerbale,
                   isPrinting,
                 })
@@ -1936,106 +1502,41 @@ export default function QuoteBuilder() {
             {activeView === 'rcee1'
               ? React.createElement(Rcee1Module, {
                   state: rcee1State,
-                  issuer: quote.issuer,
+                  issuer,
                   onPrint: handlePrintRcee1,
                   isPrinting,
                 })
               : null}
 
             {activeView === 'contratti'
-              ? React.createElement(ContrattiModule, {
+              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+                {React.createElement(ContrattiModule, {
                   state: contrattiState,
-                  issuer: quote.issuer,
+                  issuer,
                   onPrint: handlePrintContratto,
                   onSchedule: handleScheduleFromContratto,
                   onCreateIntervento: handleCreateInterventoFromContratto,
                   isPrinting,
-                })
+                })}
+              </Suspense>
               : null}
 
             {activeView === 'rcee'
               ? React.createElement(Rcee2Module, {
                   state: rcee2State,
-                  issuer: quote.issuer,
+                  issuer,
                   onPrint: handlePrintRcee,
                   isPrinting,
                 })
               : null}
           </main>
 
-          {activeView === 'editor' ? (
-            <TotalsBar
-              totals={totals}
-              savedAt={savedAt}
-              onPrint={handlePrint}
-              onOpenPreview={() => setMobilePreview(true)}
-            />
-          ) : null}
         </div>
-
-        {/* ANTEPRIMA FULLSCREEN SU SCHERMI MEDI / MOBILE */}
-        {mobilePreview ? (
-          <div className="preview-mobile-open no-print">
-            <div className="preview-mobile-bar">
-              <span className="eyebrow">Anteprima documento</span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setMobilePreview(false)}
-              >
-                Chiudi
-              </button>
-            </div>
-            <div className="doc-frame">
-              <QuotePreview quote={quote} />
-            </div>
-          </div>
-        ) : null}
       </div>
 
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}
       <div className="print-area">
-        {activeView === 'dico'
-          ? React.createElement(SchemaPrint, { schema: dicoSchema, doc: activeDico, issuer: quote.issuer })
-          : activeView === 'libretto'
-            ? React.createElement(SchemaPrint, { schema: librettoSchema, doc: activeLibretto, issuer: quote.issuer })
-            : activeView === 'rcee'
-              ? React.createElement(SchemaPrint, {
-                  schema: rcee2Schema,
-                  doc: activeRcee,
-                  issuer: quote.issuer,
-                })
-              : activeView === 'rcee1'
-                ? React.createElement(SchemaPrint, {
-                    schema: rcee1Schema,
-                    doc: activeRcee1,
-                    issuer: quote.issuer,
-                  })
-                : activeView === 'contratti'
-                  ? React.createElement(SchemaPrint, {
-                      schema: contrattoSchema,
-                      doc: activeContratto,
-                      issuer: quote.issuer,
-                    })
-                  : activeView === 'interventi'
-                    ? React.createElement(SchemaPrint, { schema: interventoSchema, doc: activeIntervento, issuer: quote.issuer })
-                    : activeView === 'fgas'
-                      ? React.createElement(SchemaPrint, {
-                          schema: fgasSchema,
-                          doc: activeFgas,
-                          issuer: quote.issuer,
-                        })
-                      : activeView === 'verbali'
-                        ? React.createElement(SchemaPrint, {
-                            schema: verbaliSchema,
-                            doc: activeVerbale,
-                            issuer: quote.issuer,
-                          })
-                        : activeView === 'raee'
-                          ? raeePrintMode === 'schedario'
-                            ? React.createElement(RaeeLedgerPrint, { doc: activeRaee, docs: raees, issuer: quote.issuer })
-                            : React.createElement(SchemaPrint, { schema: raeeSchema, doc: activeRaee, issuer: quote.issuer })
-                          : React.createElement(QuotePreview, { quote })}
+        <Suspense fallback={null}>{renderPrint()}</Suspense>
       </div>
     </>
   );

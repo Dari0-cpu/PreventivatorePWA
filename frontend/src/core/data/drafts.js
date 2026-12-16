@@ -4,7 +4,7 @@ import { getDb } from './db';
 /**
  * Bozze: il documento aperto di OGNI modulo si salva da solo in IndexedDB
  * (debounce 400 ms) e si ripristina al riavvio. Generalizza l'autosave
- * che prima esisteva solo per il preventivo (useQuote).
+ * che in origine esisteva solo per il preventivo.
  */
 
 export const DRAFT_DELAY_MS = 400;

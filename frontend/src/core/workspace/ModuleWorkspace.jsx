@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
  * @param {Function} p.onPrint
  * @param {boolean} [p.isPrinting]
  * @param {Function} [p.renderToolbar] ({ doc, setDoc, notify }) => pulsanti in più accanto a "Salva"
+ * @param {boolean} [p.defaultShowArchive] apre il modulo con l'archivio già visibile
  */
 export function ModuleWorkspace({
   state,
@@ -30,10 +31,11 @@ export function ModuleWorkspace({
   onPrint,
   isPrinting = false,
   renderToolbar = null,
+  defaultShowArchive = false,
 }) {
   const { docs, doc, setDoc, save, create, select, remove, dirty, restored, saving } = state;
   const [activeTab, setActiveTab] = useState('compila');
-  const [showArchive, setShowArchive] = useState(false);
+  const [showArchive, setShowArchive] = useState(defaultShowArchive);
   const [search, setSearch] = useState('');
   // { text, n }: n cambia a ogni avviso, così lo stesso messaggio ripetuto riavvia il timer
   const [notice, setNotice] = useState({ text: '', n: 0 });

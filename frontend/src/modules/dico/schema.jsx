@@ -1,6 +1,6 @@
 import React from 'react';
 import { defineSchema } from '../../core/forms/schema';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import { CadEditor } from './cad/CadEditor';
 import {
   BUILDING_USES,

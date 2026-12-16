@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
-import { makeId } from '../../../quote/quoteModel';
+import { makeId } from '../../../core/id';
 import { computePipeMeters } from '../model';
 import {
   CAD_SYMBOLS,

@@ -1,9 +1,8 @@
 import React, { useRef, useEffect } from 'react';
-import { InlineTitle } from '../components/Field';
-import { sanitizeHtml } from '../core/sanitize';
-import { formatCurrency } from '../lib/format';
-import { computeLineAmount } from '../lib/totals';
-import { AMOUNT_NOTE_PRESETS, SECTION_TITLE_PRESETS, UNIT_PRESETS } from './quoteModel';
+import { InlineTitle } from '../../components/Field';
+import { formatEuro } from '../../core/money';
+import { sanitizeHtml } from '../../core/sanitize';
+import { AMOUNT_NOTE_PRESETS, computeLineAmount, SECTION_TITLE_PRESETS, UNIT_PRESETS } from './model';
 
 export function SectionEditor({
   section,
@@ -220,10 +219,8 @@ export function SectionEditor({
                   <span className="single-op-euro">€</span>
                   <input
                     className="input amount-input"
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    min="0"
-                    step="0.01"
                     placeholder="0,00"
                     aria-label={`Prezzo operazione ${lineIndex + 1}`}
                     value={line.unit_price ?? ''}
@@ -341,10 +338,8 @@ export function SectionEditor({
                         <label className="field-label">Quantità</label>
                         <input
                           className="input amount-input"
-                          type="number"
+                          type="text"
                           inputMode="decimal"
-                          min="0"
-                          step="0.01"
                           placeholder="1"
                           value={line.quantity ?? ''}
                           onChange={(e) => onUpdateLine(line.id, 'quantity', e.target.value)}
@@ -356,10 +351,8 @@ export function SectionEditor({
                       <label className="field-label">Prezzo unit. (€)</label>
                       <input
                         className="input amount-input"
-                        type="number"
+                        type="text"
                         inputMode="decimal"
-                        min="0"
-                        step="0.01"
                         placeholder="0,00"
                         value={line.unit_price ?? ''}
                         onChange={(e) => onUpdateLine(line.id, 'unit_price', e.target.value)}
@@ -369,7 +362,7 @@ export function SectionEditor({
                     {boqMode === 'metric' ? (
                       <div className="field">
                         <span className="field-label">Importo</span>
-                        <div className="boq-row-total amount">€ {formatCurrency(rowTotal)}</div>
+                        <div className="boq-row-total amount">{formatEuro(rowTotal)}</div>
                       </div>
                     ) : null}
                   </div>
@@ -435,10 +428,8 @@ export function SectionEditor({
             <input
               id={`amount-${section.id}`}
               className="input amount-input"
-              type="number"
+              type="text"
               inputMode="decimal"
-              min="0"
-              step="0.01"
               placeholder="0,00"
               value={section.amount}
               onChange={(event) => onUpdateSection('amount', event.target.value)}
@@ -454,7 +445,7 @@ export function SectionEditor({
         ) : (
           <div className="field">
             <span className="field-label">Totale calcolato (€)</span>
-            <div className="amount-auto-box amount">€ {formatCurrency(sectionAmount)}</div>
+            <div className="amount-auto-box amount">{formatEuro(sectionAmount)}</div>
           </div>
         )}
 
@@ -478,7 +469,7 @@ export function SectionEditor({
             <span className="amount-preview-value">
               Il prezzo di quanto sopra descritto è:{' '}
               <strong>
-                € {formatCurrency(sectionAmount)}
+                {formatEuro(sectionAmount)}
                 {section.amount_note ? ` ${section.amount_note}` : ''}
               </strong>
             </span>

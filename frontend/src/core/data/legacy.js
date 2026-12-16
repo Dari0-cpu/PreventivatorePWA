@@ -8,6 +8,8 @@ import { TABLES } from './tables';
  * - Importa gli archivi (`crima_*_archive`, ...) segnando i record `_dirty`:
  *   il primo sync fa prima il PULL (il server più recente vince) e poi il PUSH.
  * - Importa la bozza del preventivo (`pv:draft:v1`) nell'archivio bozze.
+ * - Ogni chiave si importa UNA volta: il localStorage resta lì, e rileggerlo farebbe
+ *   risorgere i documenti eliminati.
  * - NON cancella nulla: `cleanupLegacyStorage` lo fa solo dopo un sync completo
  *   riuscito, e mai prima.
  */
@@ -50,10 +52,16 @@ export async function migrateFromLocalStorage({
 
   const keys = [];
   const now = new Date().toISOString();
+  const previous = (await getMeta(db, 'migration', null)) || { keys: [] };
+  const done = new Set(previous.imported || []);
 
   for (const entry of Object.values(tables)) {
     const list = readJson(storage, entry.legacyKey);
     if (!Array.isArray(list)) continue;
+    if (done.has(entry.legacyKey)) {
+      summary.imported[entry.table] = 0;
+      continue;
+    }
     keys.push(entry.legacyKey);
 
     const store = db.table(entry.table);
@@ -85,24 +93,19 @@ export async function migrateFromLocalStorage({
     summary.skipped[entry.table] = skipped;
   }
 
-  const draft = readJson(storage, LEGACY_DRAFT_KEY);
-  if (draft && typeof draft === 'object') {
+  // La bozza del preventivo si importa solo a modulo migrato (prima la scriveva ancora il
+  // vecchio codice): sostituisce l'eventuale copia rimasta da un import precedente.
+  const draft = tables[LEGACY_DRAFT_MODULE] ? readJson(storage, LEGACY_DRAFT_KEY) : null;
+  if (draft && typeof draft === 'object' && !done.has(LEGACY_DRAFT_KEY)) {
     keys.push(LEGACY_DRAFT_KEY);
-    const existing = await db.table('drafts').get(LEGACY_DRAFT_MODULE);
-    if (!existing) {
-      await db.table('drafts').put({
-        moduleId: LEGACY_DRAFT_MODULE,
-        doc: draft,
-        saved_at: now,
-      });
-      summary.draft = true;
-    }
+    await db.table('drafts').put({ moduleId: LEGACY_DRAFT_MODULE, doc: draft, saved_at: now });
+    summary.draft = true;
   }
 
-  const previous = (await getMeta(db, 'migration', null)) || { keys: [] };
   await setMeta(db, 'migration', {
     at: now,
     keys: [...new Set([...(previous.keys || []), ...keys])],
+    imported: [...new Set([...done, ...keys])],
   });
   return summary;
 }

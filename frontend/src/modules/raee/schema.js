@@ -1,6 +1,6 @@
 import { defineSchema } from '../../core/forms/schema';
 import { todayIso } from '../../lib/format';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import {
   FASI_TRASPORTO_RAEE,
   ORIGINI_RAEE,

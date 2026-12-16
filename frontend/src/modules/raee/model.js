@@ -2,7 +2,7 @@
 // schema.js e print.jsx; l'archivio è il repository condiviso (core/data).
 import { parseMeasure } from '../../core/measure';
 import { formatDate, todayIso } from '../../lib/format';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 
 export const RAEE_TABLE = 'pratiche_raee';
 const RAEE_DEFAULTS_KEY = 'crima_raee_defaults_v1';

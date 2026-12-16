@@ -1,5 +1,5 @@
 import React from 'react';
-import QuoteBuilder from './quote/QuoteBuilder';
+import AppShell from './core/AppShell';
 import { AuthGate } from './core/auth/AuthGate';
 import { DataBoundary } from './core/data/DataBoundary';
 
@@ -8,7 +8,7 @@ export default function App() {
     <div className="tp-shell">
       <AuthGate>
         <DataBoundary>
-          <QuoteBuilder />
+          <AppShell />
         </DataBoundary>
       </AuthGate>
     </div>

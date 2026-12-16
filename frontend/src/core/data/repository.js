@@ -1,4 +1,5 @@
 import { supabase as sharedSupabase } from '../../lib/supabase';
+import { makeId } from '../id';
 import { nextNumber } from '../numbering';
 import { notifyLocalChange, subscribeTable } from './bus';
 import { getDb } from './db';
@@ -15,12 +16,7 @@ import { TABLES } from './tables';
  * I campi `_*` non escono mai da list/get.
  */
 
-export function makeId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
+export { makeId };
 
 /** Toglie i campi interni (`_dirty`, `_deleted`, `_localOnly`, ...). */
 export function stripInternal(record) {

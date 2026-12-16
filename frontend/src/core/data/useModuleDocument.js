@@ -54,6 +54,7 @@ const snapshot = (doc) => JSON.stringify(doc);
  * @param {Function} p.createEmpty   (...args) => documento nuovo
  * @param {Function} [p.isBlank]     (doc) => true se non c'è nulla da salvare come bozza
  * @param {string} [p.numberField]   campo del numero progressivo (riletto dopo il salvataggio)
+ * @param {Function} [p.hydrate]     (doc) => doc completo: applicato a bozza ripresa e documento aperto
  */
 export function useModuleDocument({
   moduleId,
@@ -61,6 +62,7 @@ export function useModuleDocument({
   createEmpty,
   isBlank = () => false,
   numberField = null,
+  hydrate = (doc) => doc,
   drafts = getDrafts(),
 }) {
   const { docs, loaded } = useRepositoryList(repository);
@@ -88,7 +90,7 @@ export function useModuleDocument({
       .then((draft) => {
         if (!alive) return;
         if (draft && typeof draft === 'object' && !isBlank(draft)) {
-          setDoc(draft);
+          setDoc(hydrate(draft));
           setRestored(true);
         }
       })
@@ -112,7 +114,7 @@ export function useModuleDocument({
   );
 
   const create = useCallback((...args) => open(createEmpty(...args)), [open, createEmpty]);
-  const select = useCallback((item) => open(item), [open]);
+  const select = useCallback((item) => open(hydrate(item)), [open, hydrate]);
 
   const save = useCallback(async () => {
     const sent = docRef.current;

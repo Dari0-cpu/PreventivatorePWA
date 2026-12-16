@@ -3,7 +3,7 @@
 // codice di salvataggio qui.
 import { parseMeasure } from '../../core/measure';
 import { QUALIFICHE_RESPONSABILE } from '../libretto/model';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import { isRceeBlank } from '../rceeShared/model';
 
 export const RCEE1_TABLE = 'rcee_tipo1';

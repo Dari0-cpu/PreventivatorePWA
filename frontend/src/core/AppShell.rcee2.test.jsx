@@ -3,10 +3,10 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb } from '../core/data/db';
-import { DataBoundary } from '../core/data/DataBoundary';
+import { getDb } from './data/db';
+import { DataBoundary } from './data/DataBoundary';
 import { rceeCompletoLegacy } from '../modules/rcee2/fixtures';
-import QuoteBuilder from './QuoteBuilder';
+import AppShell from './AppShell';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -21,12 +21,12 @@ afterEach(async () => {
   await Promise.all(['rcee_tipo2', 'drafts', 'meta'].map((t) => db.table(t).clear()));
 });
 
-describe('QuoteBuilder + RCEE Tipo 2', () => {
+describe('AppShell + RCEE Tipo 2', () => {
   it('migra il vecchio archivio, lo apre, salva e stampa col nome file', async () => {
     window.localStorage.setItem('crima_rcee_tipo2_archive_v1', JSON.stringify([rceeCompletoLegacy()]));
     render(
       <DataBoundary>
-        <QuoteBuilder />
+        <AppShell />
       </DataBoundary>,
     );
     fireEvent.click(await screen.findByRole('button', { name: /RCEE Tipo 2/ }));

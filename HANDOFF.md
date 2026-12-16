@@ -2,58 +2,53 @@
 
 ## 1. Stato git
 - Branch: `feat/fase-3-verbali` (non pushato, nessuna PR aperta). Base: `main` con Fase 2 già unita.
-- `git status`: pulito prima di questo file.
-- Ultimo commit di codice: `cf9ba84` feat(rcee1). Prima: `bf95036` feat(verbali).
-- Controlli: lint 0 errori (solo warning già esistenti: CadEditor, DicoPrintPreview, ecc.), 369 test OK, build OK (bundle 387 KB gzip, limite piano 300).
+- Ultimo commit di codice: `feat(preventivo): fase 3 - modulo Preventivo e AppShell`.
+- Controlli (16/12/2026): lint 0 errori (solo warning già esistenti), 466 test OK, build OK.
+- Bundle iniziale: `index` + chunk condiviso `logo` ≈ 297 KB gzip (limite piano 300: margine minimo). Preventivo, Libretto, DiCo, Interventi e Contratti sono in chunk separati.
 
 ## 2. Fatto e funzionante
 - Fase 0 (sicurezza) e Fase 1 (nucleo: money, data offline-first, sync, bozze, allegati, numerazione) — in `main`.
 - Fase 2 (motore schema `core/forms`, kit di stampa `core/print`, `usePrint`) — in `main`.
-- Fase 3: **Verbali** e **RCEE 1** migrati (`src/modules/verbali`, `src/modules/rcee1`): schema, stampa del kit, repository IndexedDB + sync, migrazione dal localStorage, bozza automatica, test con dati nel formato vecchio.
-- Pezzi comuni pronti per i prossimi moduli:
-  - `core/data/useModuleDocument` (archivio, bozza, salva, numero al primo salvataggio)
+- Fase 3: tutti i 10 moduli documento sono in `src/modules/` (schema, stampa, repository IndexedDB + sync, migrazione dal localStorage, bozza automatica). Ultimo: **Preventivo** (`modules/preventivo/`).
+- `QuoteBuilder.jsx` non esiste più: la cornice (menu, titoli, azioni "crea X da Y", area di stampa) è `core/AppShell.jsx`.
+- Pezzi comuni:
+  - `core/data/useModuleDocument` (archivio, bozza, salva, numero al primo salvataggio, `hydrate` per i documenti di versioni vecchie)
   - `core/workspace/ModuleWorkspace` (archivio, ricerca, salva, stampa, schede compila/anteprima)
-  - `core/print/resolveIssuer`, classe `pk-dense`
-  - campo `cliente` con `map` / `clientDefaults` / `fromClient`; campo `text` con `suggestions`; `onChange(nextDoc, prevDoc)` sui campi
-- `MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1']` in `core/data/tables.js`: solo queste usano il nucleo dati; le altre usano ancora il loro vecchio codice.
+  - `core/clients.js` (rubrica clienti), `core/id.js` (`makeId`)
+  - `core/router.js`: moduli e stampe caricati con `React.lazy`
+- `MIGRATED_TABLES` in `core/data/tables.js`: tutte le tabelle tranne `notes` e `calendar_events`.
 
 ## 3. Da fare (secondo PLAN.md)
-**Fase 3, in ordine:**
-1. [x] RCEE 2 (`src/modules/rcee2`, parti comuni in `src/modules/rceeShared`)
-2. [x] F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
-3. [x] RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto") — fatto: peso × quantità, "crea da Libretto" collegato
-4. [x] Contratti (`computeContrattoAnnualFee`) — fatto: schema, KPI canone corretto per i contratti a tabella, layout di stampa invariato
-5. [x] Interventi (`src/modules/interventi`) — fatto: schema, stampa invariata, foto con fase, modulo in React.lazy
-6. [x] DiCo (`src/modules/dico`, CAD in `modules/dico/cad`) — fatto: CAD come campo custom, stampa invariata, modulo in React.lazy
-7. [x] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*) — `modules/libretto/`; analisi in `useNameplateQueue.js`, scartata se si apre un altro libretto
-8. [ ] Preventivo (componente personalizzato su repository/`money`/kit; sconti negativi mostrati)
-9. [ ] Note e Calendario (`prefill.date`, corregge il promemoria F-Gas)
-10. [ ] Dashboard (legge dai repository)
-11. [ ] Smontaggio `QuoteBuilder.jsx` → `core/AppShell.jsx` + registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`), con `React.lazy` per modulo.
+**Residuo Fase 3:**
+- [ ] 9. Note e Calendario su repository: usano ancora `noteModel.js` / `calendarModel.js` (Supabase + localStorage, tabelle non in `MIGRATED_TABLES`). Fatto solo `prefill.date` (promemoria F-Gas nel giorno giusto).
+- [ ] 10. Dashboard: i documenti arrivano dai repository; note ed eventi ancora dal vecchio codice (dipende dal punto 9).
+- [ ] 11. Registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`): `AppShell.jsx` ha ancora menu, titoli e azioni scritti a mano. Da fare insieme al menu raggruppato della Fase 4.
 
 **Fase 4:** menu raggruppato (Oggi/Commerciale/Cantiere/Impianti/Adempimenti) + barra in basso su telefono; tap ≥44px, input 16px; variabili di stile, via Tailwind; tema scuro prima del mount; indicatore sync; `aria-live` e conferma propria al posto di `alert`/`confirm`; segnaposto di caricamento; anteprima A4 ridotta con Stampa su mobile; service worker con precache (`vite-plugin-pwa`); icone maskable e scorciatoie; `logo.png` 1,37 MB → <100 KB; `prefers-reduced-motion`, `dvh`, safe-area.
 
-**A fine lavoro:** aggiornare `SPEC.md` e `.cursorrules.txt` (nuova architettura, regola "un campo = una riga in schema.js"); `.github/workflows/ci.yml`.
+**A fine lavoro:** aggiornare `SPEC.md` e `.cursorrules.txt` (nuova architettura, regola "un campo = una riga in schema.js"; per il preventivo anche `print.jsx`, ha un layout suo); `.github/workflows/ci.yml`.
 
 ## 4. Note tecniche e verifiche
-- **Supabase:** applicare `supabase/migrations/0002_numbering.sql` (il sync scrive `deleted_at`; senza, i record vanno in `_error` ma restano locali). Verificare che `rcee_tipo1` abbia la colonna `location` (la scriviamo come faceva il vecchio codice).
+- **Supabase, PRIMA di pubblicare:** applicare `supabase/migrations/0002_numbering.sql`. Ora serve anche ai preventivi: senza `deleted_at` la tabella `quotes` non si sincronizza (prima il vecchio codice funzionava anche senza). Verificare che `quotes` e le altre tabelle abbiano `created_at`, e che `rcee_tipo1` abbia `location`.
 - Al primo avvio dopo la migrazione i documenti locali vengono spinti al server; vince `updated_at` più recente.
-- Mai testato in browser reale con login e Supabase veri: solo test automatici e PDF di Edge headless.
-- Gli altri 8 `handlePrint*` in `QuoteBuilder.jsx` usano ancora `previousTitle` + `window.print()`; i moduli migrati usano `runPrintFlow`.
+- Il vecchio localStorage si importa **una sola volta** per chiave (`meta.migration.imported`): rileggerlo faceva risorgere i documenti eliminati.
+- Mai testato in browser reale con login e Supabase veri: solo test automatici e stampe in Edge headless.
+- Preventivo, differenze volute dal vecchio: numero assegnato al primo salvataggio; importi come "1.250,00 €"; sconti negativi stampati; l'archivio è dentro il modulo (Duplica, DiCo, .json agiscono sul preventivo aperto); la rubrica è il menu a discesa del nome.
+- Stampa del preventivo: piè di pagina sotto il contenuto e non in fondo all'ultima pagina (comportamento del kit, tutti i moduli).
+- Sconto su iPhone: la tastiera `decimal` non ha il segno meno.
 - `cleanupMigratedLegacyStorage` esiste ma non è mai chiamato: il vecchio localStorage resta (voluto, finché il sync non è confermato).
 - `formatCurrency` in `lib/format.js` ha ancora il difetto del raggruppamento a 4 cifre: usare `formatEuro` (`core/money.js`).
 - Rimuovere una foto da un documento non cancella il file in Storage.
-- Piè di pagina dell'ultima pagina di stampa: resta sotto il contenuto invece che in fondo (comportamento del kit, tutti i moduli).
-- `@page` in `index.css` resta finché non migra l'ultimo modulo.
-- Confronto PDF vecchio/nuovo: harness temporaneo (pagina `cmp.html` + copia del vecchio file con `git show HEAD:...`, Vite su porta spare, Edge headless `--print-to-pdf`; per vederlo serve pdf.js + screenshot via CDP perché `pdftoppm` non c'è). Rimuovere sempre l'harness a fine prova.
+- `@page` in `index.css` serve ancora alle stampe non costruite col kit.
+- Confronto PDF vecchio/nuovo: harness temporaneo (cartella `cmp/` + copia del vecchio file con `git show HEAD:...`, Vite su porta libera, Edge headless `--print-to-pdf`). Rimuovere sempre l'harness e fermare il server a fine prova.
 - Il tool Bash perde i backslash e i backtick in `node -e`/`sed`: per modifiche con backslash usare Edit o heredoc con script `.mjs`. I file hanno terminatori CRLF.
 
 ## 5. Prossimo blocco alla ripartenza
-**Migrare RCEE 2** sul modello di RCEE 1:
-1. leggere `src/rcee/{rceeModel.js,RceeView.jsx,RceePrintPreview.jsx}`;
-2. creare `src/modules/rcee2/` (model, schema, print, repository, Rcee2Module con `ModuleWorkspace`, fixtures, test);
-3. aggiungere `rcee_tipo2` a `MIGRATED_TABLES` e il suo `toRow` in `tables.js`;
-4. collegare in `QuoteBuilder.jsx` con `useModuleDocument` (stato, handler, dashboard, badge, stampa) ed eliminare i vecchi file;
-5. confronto PDF, lint/test/build, commit sul branch.
+**Fase 4 (interfaccia mobile e stile)**, su un branch nuovo dopo push/PR di `feat/fase-3-verbali`:
+1. registro `modules/index.js` e menu raggruppato + barra in basso (chiude il punto 11);
+2. misure touch, variabili di stile, tema scuro, via Tailwind;
+3. `logo.png` ottimizzato (aiuta anche il limite del bundle) e service worker con precache.
+
+In coda, se serve prima: Note e Calendario su repository (punti 9 e 10).
 
 Regole di lavoro: sessione principale, niente sub-agenti, risposte in italiano "caveman" (brevi), trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, niente push/PR senza richiesta.

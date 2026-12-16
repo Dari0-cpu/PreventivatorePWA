@@ -5,7 +5,7 @@ import {
   sortEventsByTime,
 } from './calendarModel';
 import { formatDate, todayIso } from '../lib/format';
-import { clientLabel, clientSubLabel, formatClientAddress } from '../quote/quoteModel';
+import { clientLabel, clientSubLabel, formatClientAddress } from '../core/clients';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 

@@ -1,6 +1,6 @@
 import { defineSchema } from '../../core/forms/schema';
 import { formatEuro } from '../../core/money';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import { EsclusioniPresets } from './Esclusioni';
 import {
   CADENZE_FATTURAZIONE,

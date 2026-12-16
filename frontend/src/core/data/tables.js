@@ -1,5 +1,5 @@
 import { contrattoToRow } from '../../modules/contratti/model';
-import { computeQuoteTotals } from '../../lib/totals';
+import { quoteToRow } from '../../modules/preventivo/model';
 import { dicoToRow } from '../../modules/dico/model';
 import { librettoToRow } from '../../modules/libretto/model';
 import { interventoToRow } from '../../modules/interventi/model';
@@ -31,13 +31,7 @@ export const TABLES = {
     table: 'quotes',
     legacyKey: 'crima_quotes_archive',
     numberField: 'quote_number',
-    toRow: (d) => ({
-      quote_number: text(d.quote_number),
-      date: text(d.date),
-      client_name: text(d.client?.name),
-      object_title: text(d.object_title),
-      total: computeQuoteTotals(d.sections).total,
-    }),
+    toRow: quoteToRow,
   },
   dico_documents: {
     table: 'dico_documents',
@@ -123,7 +117,7 @@ export const TABLE_NAMES = Object.keys(TABLES);
  * continua a leggere e scrivere le proprie chiavi: il nucleo non deve toccarle.
  * Ogni modulo migrato aggiunge qui la sua tabella.
  */
-export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2', 'schede_fgas', 'pratiche_raee', 'contratti_manutenzione', 'rapporti_intervento', 'dico_documents', 'libretti_impianto'];
+export const MIGRATED_TABLES = ['quotes', 'verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2', 'schede_fgas', 'pratiche_raee', 'contratti_manutenzione', 'rapporti_intervento', 'dico_documents', 'libretti_impianto'];
 
 export function migratedTables(names = MIGRATED_TABLES) {
   return Object.fromEntries(names.filter((name) => TABLES[name]).map((name) => [name, TABLES[name]]));

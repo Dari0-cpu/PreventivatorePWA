@@ -2,7 +2,7 @@
 // stanno in schema.js e print.jsx; l'archivio è il repository condiviso (core/data).
 import { parseMeasure } from '../../core/measure';
 import { QUALIFICHE_RESPONSABILE } from '../libretto/model';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import { isRceeBlank } from '../rceeShared/model';
 
 export const RCEE2_TABLE = 'rcee_tipo2';

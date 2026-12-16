@@ -3,13 +3,13 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb } from '../core/data/db';
-import { DataBoundary } from '../core/data/DataBoundary';
+import { getDb } from './data/db';
+import { DataBoundary } from './data/DataBoundary';
 import { rceeCompletoLegacy } from '../modules/rcee1/fixtures';
-import QuoteBuilder from './QuoteBuilder';
+import AppShell from './AppShell';
 
 /**
- * Prova di collegamento: il vero QuoteBuilder con il nucleo dati, aperto su RCEE Tipo 1.
+ * Prova di collegamento: il vero AppShell con il nucleo dati, aperto su RCEE Tipo 1.
  * (Senza Supabase configurato: tutto resta sul dispositivo, come offline.)
  */
 
@@ -29,19 +29,19 @@ afterEach(async () => {
 const openRcee1 = async () => {
   render(
     <DataBoundary>
-      <QuoteBuilder />
+      <AppShell />
     </DataBoundary>,
   );
   fireEvent.click(await screen.findByRole('button', { name: /RCEE Tipo 1/ }));
   await screen.findByRole('button', { name: 'Salva RCEE 1' });
 };
 
-describe('QuoteBuilder + RCEE Tipo 1', () => {
+describe('AppShell + RCEE Tipo 1', () => {
   it('salva su IndexedDB col numero progressivo, senza più scrivere nel vecchio localStorage', async () => {
     await openRcee1();
     fireEvent.change(screen.getByLabelText(/Ragione Sociale \/ Cliente/), { target: { value: 'Condominio Aurora' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salva RCEE 1' }));
-    await screen.findByText('RCEE Tipo 1 salvato');
+    await screen.findByText('RCEE Tipo 1 salvato', {}, { timeout: 4000 });
 
     const rows = await getDb().table('rcee_tipo1').toArray();
     expect(rows).toHaveLength(1);

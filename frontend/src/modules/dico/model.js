@@ -1,6 +1,7 @@
 import { todayIso } from '../../lib/format';
 import { parseMeasure } from '../../core/measure';
-import { createEmptyClient, makeId } from '../../quote/quoteModel';
+import { createEmptyClient } from '../../core/clients';
+import { makeId } from '../../core/id';
 import { CAD_SYMBOLS, PIPE_TYPES } from './cad/symbols';
 
 export const DICO_TABLE = 'dico_documents';

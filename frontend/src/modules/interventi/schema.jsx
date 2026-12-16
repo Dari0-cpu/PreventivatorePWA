@@ -3,7 +3,7 @@ import { defineSchema } from '../../core/forms/schema';
 import { useFormServices } from '../../core/forms/services';
 import { isDataUrl } from '../../core/data/attachments';
 import { formatEuro } from '../../core/money';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 import {
   AMBITI_IMPIANTO,
   CAUSALI_FGAS,

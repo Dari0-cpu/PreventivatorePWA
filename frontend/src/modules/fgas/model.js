@@ -2,7 +2,7 @@
 // l'archivio è il repository condiviso (core/data).
 import { GWP_MAP, parseKw } from '../libretto/model';
 import { formatDate, todayIso } from '../../lib/format';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 
 export const FGAS_TABLE = 'schede_fgas';
 

@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computeLineAmount, computeQuoteTotals, computeSectionAmount, roundMoney } from './totals';
+import { computeLineAmount, computeQuoteTotals, computeSectionAmount } from './model';
 
-describe('totals', () => {
-  it('roundMoney è HALF_UP', () => {
-    expect(roundMoney(1.005)).toBe(1.01);
-    expect(roundMoney(NaN)).toBe(0);
-  });
-
+describe('importi del preventivo', () => {
   it('riga computo: quantità x prezzo, arrotondata', () => {
     const section = { type: 'boq', boq_mode: 'quantities' };
     expect(computeLineAmount({ quantity: '3', unit_price: '1,005' }, section)).toBe(3.02);

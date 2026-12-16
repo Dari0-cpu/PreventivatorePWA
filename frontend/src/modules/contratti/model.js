@@ -1,6 +1,6 @@
 import { parseAmount, todayIso } from '../../lib/format';
-import { roundMoney } from '../../lib/totals';
-import { makeId } from '../../quote/quoteModel';
+import { round2 as roundMoney } from '../../core/money';
+import { makeId } from '../../core/id';
 import {
   QUALIFICHE_RESPONSABILE,
   computeTco2Eq,

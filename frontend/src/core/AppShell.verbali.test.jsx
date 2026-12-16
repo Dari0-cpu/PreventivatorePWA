@@ -3,12 +3,12 @@ import 'fake-indexeddb/auto';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb } from '../core/data/db';
-import { DataBoundary } from '../core/data/DataBoundary';
-import QuoteBuilder from './QuoteBuilder';
+import { getDb } from './data/db';
+import { DataBoundary } from './data/DataBoundary';
+import AppShell from './AppShell';
 
 /**
- * Prova di collegamento: il vero QuoteBuilder con il nucleo dati, aperto sui Verbali.
+ * Prova di collegamento: il vero AppShell con il nucleo dati, aperto sui Verbali.
  * (Senza Supabase configurato: tutto resta sul dispositivo, come offline.)
  */
 
@@ -28,14 +28,14 @@ afterEach(async () => {
 const openVerbali = async () => {
   render(
     <DataBoundary>
-      <QuoteBuilder />
+      <AppShell />
     </DataBoundary>,
   );
   fireEvent.click(await screen.findByRole('button', { name: /Verbali Rapidi/ }));
   await screen.findByRole('button', { name: 'Salva Verbale' });
 };
 
-describe('QuoteBuilder + Verbali', () => {
+describe('AppShell + Verbali', () => {
   it('apre il modulo, salva su IndexedDB col numero progressivo e lo elenca in archivio', async () => {
     await openVerbali();
     fireEvent.change(screen.getByLabelText(/Committente \/ Cliente Finale/), { target: { value: 'Rossi Mario' } });

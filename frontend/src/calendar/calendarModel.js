@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { todayIso } from '../lib/format';
-import { makeId } from '../quote/quoteModel';
+import { makeId } from '../core/id';
 
 const CALENDAR_STORAGE_KEY = 'crima_calendar_events';
 
@@ -14,7 +14,7 @@ export const EVENT_TITLE_PRESETS = [
 export function createEmptyEvent(date = todayIso(), prefill = {}) {
   return {
     id: makeId('evt'),
-    date: date || todayIso(),
+    date: prefill.date || date || todayIso(),
     time: '',
     title: prefill.title || '',
     client_name: prefill.client_name || '',

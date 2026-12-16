@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { todayIso } from '../../lib/format';
-import { makeId } from '../../quote/quoteModel';
+import { makeId } from '../../core/id';
 
 export const LIBRETTO_TABLE = 'libretti_impianto';
 export const PHOTO_BATCH_SIZE = 3;
