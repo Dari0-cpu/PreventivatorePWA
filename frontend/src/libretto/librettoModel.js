@@ -323,12 +323,22 @@ export function compressNameplateImage(file, maxDim = 1280, quality = 0.78) {
 
 /** Invia un batch di foto (max PHOTO_BATCH_SIZE) alla Vercel Function /api/extract-libretto. */
 export async function analyzePhotoBatchWithGemini(batchPhotos) {
+  const { data: sessionData } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null } };
+  const token = sessionData?.session?.access_token;
+  if (!token) {
+    throw new Error('Sessione scaduta: effettua di nuovo il login.');
+  }
+
   const res = await fetch('/api/extract-libretto', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
       images: batchPhotos.map((p) => ({
-        name: p.name,
         mimeType: p.mimeType || 'image/jpeg',
         base64: p.base64,
       })),
