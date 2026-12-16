@@ -2,6 +2,7 @@
 import { supabase } from '../lib/supabase';
 import { formatDate, todayIso } from '../lib/format';
 import { makeId } from '../quote/quoteModel';
+import { parseMeasure } from '../core/measure';
 
 const RAEE_STORAGE_KEY = 'crima_pratiche_raee_v1';
 const RAEE_DEFAULTS_KEY = 'crima_raee_defaults_v1';
@@ -180,8 +181,8 @@ export function saveRaeeDefaults(cfg) {
 }
 
 export function parseRaeeNum(val) {
-  const n = Number.parseFloat(String(val ?? '').replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  const n = parseMeasure(val);
+  return n >= 0 ? n : 0;
 }
 
 export function getAutoEerCode(raggruppamento = 'R1', origine = 'domestico', pericolosoExtra = false) {

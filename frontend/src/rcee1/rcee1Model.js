@@ -1,6 +1,7 @@
 // frontend/src/rcee1/rcee1Model.js
 import { supabase } from '../lib/supabase';
 import { makeId } from '../quote/quoteModel';
+import { parseMeasure } from '../core/measure';
 import { QUALIFICHE_RESPONSABILE } from '../libretto/librettoModel';
 
 const RCEE1_STORAGE_KEY = 'crima_rcee_tipo1_archive_v1';
@@ -274,10 +275,7 @@ export function createRcee1FromLibretto(libretto, nextNumber = '1') {
   const resp = libretto?.responsabile || {};
   const caldaie = Array.isArray(libretto?.caldaie) ? libretto.caldaie : [];
 
-  const parseNum = (v) => {
-    const n = Number.parseFloat(String(v || '').replace(',', '.').replace(/[^0-9.-]/g, ''));
-    return Number.isFinite(n) ? n : 0;
-  };
+  const parseNum = parseMeasure;
 
   const totKw = caldaie.reduce((s, c) => s + parseNum(c.potenza_termica_utile_kw), 0);
 

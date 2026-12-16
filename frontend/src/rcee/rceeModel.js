@@ -1,6 +1,7 @@
 // frontend/src/rcee/rceeModel.js
 import { supabase } from '../lib/supabase';
 import { makeId } from '../quote/quoteModel';
+import { parseMeasure } from '../core/measure';
 import { QUALIFICHE_RESPONSABILE } from '../libretto/librettoModel';
 
 const RCEE_STORAGE_KEY = 'crima_rcee_tipo2_archive_v1';
@@ -200,10 +201,7 @@ export function createRceeFromLibretto(libretto, nextRceeNumber = '1') {
   const resp = libretto?.responsabile || {};
   const macchine = Array.isArray(libretto?.macchine_frigo) ? libretto.macchine_frigo : [];
 
-  const parseNum = (v) => {
-    const n = Number.parseFloat(String(v || '').replace(',', '.').replace(/[^0-9.-]/g, ''));
-    return Number.isFinite(n) ? n : 0;
-  };
+  const parseNum = parseMeasure;
 
   const totFrigo = macchine.reduce((s, m) => s + parseNum(m.potenza_frigorifera_kw), 0);
   const totRisc = macchine.reduce((s, m) => s + parseNum(m.potenza_termica_kw), 0);

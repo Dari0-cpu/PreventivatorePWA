@@ -1,6 +1,8 @@
 // frontend/src/interventi/interventoModel.js
 import { supabase } from '../lib/supabase';
-import { formatCurrency, formatDate, parseAmount, todayIso } from '../lib/format';
+import { formatCurrency, formatDate, todayIso } from '../lib/format';
+import { lineTotal, parseAmount, round2, sum as sumMoney, vat } from '../core/money';
+import { parseMeasure } from '../core/measure';
 import { makeId } from '../quote/quoteModel';
 import { GWP_MAP, computeTco2Eq, parseKw } from '../libretto/librettoModel';
 import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../contratti/contrattoModel';
@@ -753,27 +755,25 @@ export function computeInterventoTotals(intervento) {
     intervento?.ora_partenza,
     intervento?.pausa_minuti,
   );
-  const manualHours = parseAmount(intervento?.ore_lavorate_manuali);
+  const manualHours = parseMeasure(intervento?.ore_lavorate_manuali);
   const oreSingoloTecnico = manualHours > 0 ? manualHours : autoHours;
   const numTecnici = Math.max(1, parseInt(intervento?.num_tecnici, 10) || 1);
-  const oreTotaliUomo = Math.round(oreSingoloTecnico * numTecnici * 100) / 100;
+  const oreTotaliUomo = round2(oreSingoloTecnico * numTecnici);
 
   const econ = intervento?.economico || {};
   const chiamata = parseAmount(econ.diritto_chiamata);
   const tariffaOraria = parseAmount(econ.tariffa_oraria);
-  const totManodopera = Math.round(oreTotaliUomo * tariffaOraria * 100) / 100;
+  const totManodopera = lineTotal(oreTotaliUomo, tariffaOraria);
 
   const materiali = Array.isArray(intervento?.materiali) ? intervento.materiali : [];
-  const totMateriali = materiali.reduce((sum, item) => {
-    const q = parseAmount(item.quantita) || 0;
-    const pu = parseAmount(item.prezzo_unitario) || 0;
-    return sum + q * pu;
-  }, 0);
+  const totMateriali = sumMoney(
+    materiali.map((item) => lineTotal(item.quantita, item.prezzo_unitario)),
+  );
 
-  const imponibile = Math.round((chiamata + totManodopera + totMateriali) * 100) / 100;
+  const imponibile = sumMoney([chiamata, totManodopera, totMateriali]);
   const ivaPerc = parseAmount(econ.iva_percentuale);
-  const importoIva = Math.round(((imponibile * ivaPerc) / 100) * 100) / 100;
-  const totaleIvato = Math.round((imponibile + importoIva) * 100) / 100;
+  const importoIva = vat(imponibile, ivaPerc);
+  const totaleIvato = sumMoney([imponibile, importoIva]);
 
   return {
     autoHours,
@@ -782,7 +782,7 @@ export function computeInterventoTotals(intervento) {
     oreTotaliUomo,
     chiamata,
     totManodopera,
-    totMateriali: Math.round(totMateriali * 100) / 100,
+    totMateriali,
     imponibile,
     ivaPerc,
     importoIva,

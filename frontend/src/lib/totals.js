@@ -1,17 +1,9 @@
-import { parseAmount } from './format';
+import { lineTotal, parseAmount, round2, sum } from '../core/money';
 
 export { parseAmount };
 
-/**
- * Arrotondamento HALF_UP a 2 decimali. L'EPSILON compensa i casi
- * tipo 1.005 * 100 = 100.49999999999999.
- */
-export function roundMoney(value) {
-  if (!Number.isFinite(value)) return 0;
-  const scaled = value * 100;
-  const epsilon = Math.abs(scaled) * Number.EPSILON * 4;
-  return Math.round(scaled + (scaled >= 0 ? epsilon : -epsilon)) / 100;
-}
+/** Arrotondamento HALF_UP a 2 decimali (alias storico di round2). */
+export const roundMoney = round2;
 
 /** Calcola l'importo di una singola riga in base al tipo di sezione. */
 export function computeLineAmount(line, section) {
@@ -20,12 +12,11 @@ export function computeLineAmount(line, section) {
 
   if (section?.type === 'boq') {
     if (section.boq_mode === 'unit_prices') return 0;
-    const qty = parseAmount(line.quantity);
-    return roundMoney(qty * unitPrice);
+    return lineTotal(line.quantity, unitPrice);
   }
 
   // Sezione testuale in modalità "single": ogni operazione ha il suo prezzo
-  return roundMoney(unitPrice);
+  return round2(unitPrice);
 }
 
 /** Calcola l'importo totale di una sezione. */
@@ -34,22 +25,14 @@ export function computeSectionAmount(section) {
 
   if (section.type === 'boq') {
     if (section.boq_mode === 'unit_prices') return 0;
-    const sum = (section.lines || []).reduce(
-      (acc, line) => acc + computeLineAmount(line, section),
-      0,
-    );
-    return roundMoney(sum);
+    return sum((section.lines || []).map((line) => computeLineAmount(line, section)));
   }
 
   if (section.pricing_mode === 'single') {
-    const sum = (section.lines || []).reduce(
-      (acc, line) => acc + roundMoney(parseAmount(line.unit_price)),
-      0,
-    );
-    return roundMoney(sum);
+    return sum((section.lines || []).map((line) => round2(parseAmount(line.unit_price))));
   }
 
-  return roundMoney(parseAmount(section.amount));
+  return round2(parseAmount(section.amount));
 }
 
 /**
@@ -58,22 +41,18 @@ export function computeSectionAmount(section) {
  */
 export function computeQuoteTotals(sections = []) {
   const bySection = {};
-  let total = 0;
-  let optionsTotal = 0;
+  const totalParts = [];
+  const optionParts = [];
 
   (sections || []).forEach((section) => {
     const amount = computeSectionAmount(section);
     bySection[section.id] = { amount };
-    if (section.is_optional) {
-      optionsTotal += amount;
-    } else {
-      total += amount;
-    }
+    (section.is_optional ? optionParts : totalParts).push(amount);
   });
 
   return {
-    total: roundMoney(total),
-    optionsTotal: roundMoney(optionsTotal),
+    total: sum(totalParts),
+    optionsTotal: sum(optionParts),
     bySection,
   };
 }

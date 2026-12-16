@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { todayIso } from '../lib/format';
+import { parseMeasure } from '../core/measure';
 import { createEmptyClient, makeId } from '../quote/quoteModel';
 import { CAD_SYMBOLS, PIPE_TYPES } from './cad/symbols';
 
@@ -799,10 +800,7 @@ export function createDicoFromLibretto(libretto, nextDicoNumber = '1') {
     norms.push('UNI 10412 (Impianti di riscaldamento)');
   }
 
-  const parseNum = (v) => {
-    const n = Number.parseFloat(String(v || '').replace(',', '.').replace(/[^0-9.-]/g, ''));
-    return Number.isFinite(n) ? n : 0;
-  };
+  const parseNum = parseMeasure;
   const totFrigo = macchine.reduce((s, m) => s + parseNum(m.potenza_frigorifera_kw), 0);
   const totRisc =
     macchine.reduce((s, m) => s + parseNum(m.potenza_termica_kw), 0) +

@@ -133,6 +133,7 @@ import {
   deleteVerbaleFromArchive,
 } from '../verbali/verbaliModel';
 import { ToolboxView } from '../toolbox/ToolboxView';
+import { sanitizeQuoteDoc } from '../core/sanitize';
 
 import { DashboardView } from '../dashboard/DashboardView';
 
@@ -615,7 +616,8 @@ export default function QuoteBuilder() {
     setArchivedQuotes(updatedList);
   };
 
-  const loadQuoteIntoEditor = (savedQuote) => {
+  const loadQuoteIntoEditor = (rawQuote) => {
+    const savedQuote = sanitizeQuoteDoc(rawQuote);
     const fields = [
       'id',
       'quote_number',
@@ -658,7 +660,7 @@ export default function QuoteBuilder() {
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const parsed = JSON.parse(String(e.target?.result || ''));
+        const parsed = sanitizeQuoteDoc(JSON.parse(String(e.target?.result || '')));
         if (parsed && Array.isArray(parsed.sections)) {
           loadQuoteIntoEditor(parsed);
           const importedTotal = computeQuoteTotals(parsed.sections).total;
