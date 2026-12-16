@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { InlineTitle } from '../components/Field';
+import { sanitizeHtml } from '../core/sanitize';
 import { formatCurrency } from '../lib/format';
 import { computeLineAmount } from '../lib/totals';
 import { AMOUNT_NOTE_PRESETS, SECTION_TITLE_PRESETS, UNIT_PRESETS } from './quoteModel';
@@ -31,7 +32,7 @@ export function SectionEditor({
       editorRef.current &&
       editorRef.current.innerHTML !== (section.body || '')
     ) {
-      editorRef.current.innerHTML = section.body || '';
+      editorRef.current.innerHTML = sanitizeHtml(section.body);
     }
   }, [section.id, section.body, sectionType, pricingMode]);
 

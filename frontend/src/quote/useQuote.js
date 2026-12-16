@@ -10,12 +10,14 @@ import {
   removeClientFromDirectory,
 } from '../lib/storage';
 import { computeQuoteTotals } from '../lib/totals';
+import { sanitizeQuoteDoc } from '../core/sanitize';
 
 const AUTOSAVE_DELAY = 400;
 
 /** Ricostruisce un preventivo coerente anche se la bozza salvata è parziale o di versione precedente. */
-function hydrateQuote(draft, issuer) {
+function hydrateQuote(rawDraft, issuer) {
   const base = createEmptyQuote();
+  const draft = sanitizeQuoteDoc(rawDraft);
   if (!draft) return { ...base, issuer: issuer || base.issuer };
 
   const sections =

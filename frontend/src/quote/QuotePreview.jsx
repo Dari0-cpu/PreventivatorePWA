@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatCurrency, formatDate } from '../lib/format';
 import { computeQuoteTotals, computeLineAmount, parseAmount } from '../lib/totals';
+import { sanitizeHtml } from '../core/sanitize';
 import logoUrl from '../assets/logo.png';
 
 /** Formatta CAP, Città e Provincia su una riga pulita in stile lettera commerciale. */
@@ -130,7 +131,7 @@ export function QuotePreview({ quote }) {
               section.body ? (
                 <div
                   className="doc-body"
-                  dangerouslySetInnerHTML={{ __html: section.body }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(section.body) }}
                 />
               ) : (
                 <div className="doc-empty">Descrizione da compilare…</div>
