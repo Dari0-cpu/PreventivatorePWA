@@ -1,6 +1,5 @@
-// frontend/src/contratti/ContrattoPrintPreview.jsx
 import React from 'react';
-import { formatCurrency, formatDate, parseAmount } from '../lib/format';
+import { formatCurrency, formatDate, parseAmount } from '../../lib/format';
 import {
   OPERAZIONI_INCLUSE_PRESET,
   PERIODICITA_VISITE,
@@ -9,8 +8,8 @@ import {
   computeContrattoAnnualFee,
   computeVoceServizioTotals,
   normalizeContratto,
-} from './contrattoModel';
-import logoUrl from '../assets/logo.png';
+} from './model';
+import logoUrl from '../../assets/logo.png';
 
 function BlankVal({ value, width = 70 }) {
   const clean = String(value ?? '').trim();
@@ -26,8 +25,9 @@ function BlankVal({ value, width = 70 }) {
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-export function ContrattoPrintPreview({ contratto: rawContratto, issuer }) {
-  const contratto = normalizeContratto(rawContratto);
+/** Layout del contratto (testo legale su più pagine): `print.layout` dello schema. */
+export function ContrattoPrint({ doc, issuer }) {
+  const contratto = normalizeContratto(doc);
   const comm = contratto.committente;
   const ub = contratto.ubicazione;
   const norm = contratto.normativa;
@@ -523,7 +523,7 @@ export function ContrattoPrintPreview({ contratto: rawContratto, issuer }) {
                       </thead>
                       <tbody>
                         {apparecchi.map((app, idx) => (
-                          <tr key={app.id}>
+                          <tr key={app.id || idx}>
                             <td>
                               <strong>{app.sigla || idx + 1}</strong>
                             </td>
@@ -622,7 +622,7 @@ export function ContrattoPrintPreview({ contratto: rawContratto, issuer }) {
                         .filter(Boolean);
 
                       return (
-                        <div key={voce.id} className="cnt-service-block">
+                        <div key={voce.id || idx} className="cnt-service-block">
                           <div className="cnt-service-block-head">
                             <strong>
                               {letter}) N. {calc.visitsPerYear}{' '}
@@ -944,7 +944,7 @@ export function ContrattoPrintPreview({ contratto: rawContratto, issuer }) {
                         {vociServizio.map((voce, idx) => {
                           const calc = computeVoceServizioTotals(voce);
                           return (
-                            <tr key={voce.id}>
+                            <tr key={voce.id || idx}>
                               <td>
                                 <strong>{voce.titolo || `Servizio ${idx + 1}`}</strong>
                                 {voce.periodo_consigliato ? (

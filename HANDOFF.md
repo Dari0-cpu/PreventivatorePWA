@@ -22,7 +22,7 @@
 1. [x] RCEE 2 (`src/modules/rcee2`, parti comuni in `src/modules/rceeShared`)
 2. [x] F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
 3. [x] RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto") — fatto: peso × quantità, "crea da Libretto" collegato
-4. [ ] Contratti (`computeContrattoAnnualFee`)
+4. [x] Contratti (`computeContrattoAnnualFee`) — fatto: schema, KPI canone corretto per i contratti a tabella, layout di stampa invariato
 5. [ ] Interventi (firma, foto, `money`)
 6. [ ] DiCo (CAD come campo `custom`)
 7. [ ] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*)

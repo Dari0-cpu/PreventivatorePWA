@@ -5,7 +5,7 @@ import { lineTotal, parseAmount, round2, sum as sumMoney, vat } from '../core/mo
 import { parseMeasure } from '../core/measure';
 import { makeId } from '../quote/quoteModel';
 import { GWP_MAP, computeTco2Eq, parseKw } from '../libretto/librettoModel';
-import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../contratti/contrattoModel';
+import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../modules/contratti/model';
 
 const INTERVENTI_STORAGE_KEY = 'crima_rapporti_intervento_v1';
 const TECH_SIGNATURE_KEY = 'crima_tech_signature_default_v1';

@@ -1,15 +1,13 @@
-// frontend/src/contratti/contrattoModel.js
-import { supabase } from '../lib/supabase';
-import { parseAmount, todayIso } from '../lib/format';
-import { roundMoney } from '../lib/totals';
-import { makeId } from '../quote/quoteModel';
+import { parseAmount, todayIso } from '../../lib/format';
+import { roundMoney } from '../../lib/totals';
+import { makeId } from '../../quote/quoteModel';
 import {
   QUALIFICHE_RESPONSABILE,
   computeTco2Eq,
   parseKw,
-} from '../libretto/librettoModel';
+} from '../../libretto/librettoModel';
 
-const CONTRATTI_STORAGE_KEY = 'crima_contratti_manutenzione_v1';
+export const CONTRATTI_TABLE = 'contratti_manutenzione';
 
 export { QUALIFICHE_RESPONSABILE, parseKw, parseAmount };
 
@@ -257,14 +255,13 @@ export function createDefaultClausole(profilo = 'standard') {
   };
 }
 
-export function createEmptyContratto(contrattoNumber = '1', profilo = 'standard') {
-  const now = new Date().toISOString();
+/** Contratto nuovo, senza id né numero: li assegna il primo salvataggio. */
+export function createEmptyContratto(profilo = 'standard') {
   const today = todayIso();
   const isFull = profilo === 'completo';
 
   return {
-    id: makeId('cnt'),
-    contratto_number: String(contrattoNumber || '1'),
+    contratto_number: '',
     date: today,
     profilo, // 'standard' | 'completo'
 
@@ -415,16 +412,13 @@ export function createEmptyContratto(contrattoNumber = '1', profilo = 'standard'
     include_clausola_1341: true,
     duplice_copia: isFull,
     note_particolari: '',
-
-    created_at: now,
-    updated_at: now,
   };
 }
 
 /** Normalizza contratti salvati in versioni precedenti garantendo tutti i nuovi campi. */
 export function normalizeContratto(raw) {
   const profilo = raw?.profilo === 'completo' ? 'completo' : 'standard';
-  const base = createEmptyContratto(raw?.contratto_number || '1', profilo);
+  const base = createEmptyContratto(profilo);
   if (!raw || typeof raw !== 'object') return base;
 
   return {
@@ -512,8 +506,8 @@ export function applyProfiloContratto(contratto, nextProfilo) {
 }
 
 /** Genera un Contratto di Manutenzione Programmata precompilato da un Libretto Impianto. */
-export function createContrattoFromLibretto(libretto, nextNumber = '1') {
-  const base = createEmptyContratto(nextNumber, 'standard');
+export function createContrattoFromLibretto(libretto) {
+  const base = createEmptyContratto('standard');
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
   const srv = libretto?.servizi || {};
@@ -692,171 +686,70 @@ export function createContrattoFromLibretto(libretto, nextNumber = '1') {
   };
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastContrattoSyncError = '';
-
-export function getLastContrattoSyncError() {
-  return lastContrattoSyncError;
+/** Cliente della rubrica -> Committente: un'azienda in ragione sociale, una persona in nome e cognome. */
+export function committenteFromClient(item, current = {}) {
+  const rawName = String(item.name || '').trim();
+  const isCompany =
+    Boolean(item.vat || item.p_iva) ||
+    /\b(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|onlus|associazione|immobiliare|condominio|soc\.|studio|impresa|ditta)\b/i.test(rawName);
+  const parts = rawName.split(/\s+/).filter(Boolean);
+  return {
+    ...current,
+    ragione_sociale: isCompany ? rawName : '',
+    nome: !isCompany && parts.length >= 2 ? parts[0] : '',
+    cognome: !isCompany ? (parts.length >= 2 ? parts.slice(1).join(' ') : rawName) : '',
+    p_iva: item.vat || item.p_iva || '',
+    codice_fiscale: item.cf || item.tax_id || '',
+    indirizzo: item.address || '',
+    cap: item.cap || '',
+    comune: item.city || '',
+    provincia: item.province || 'RM',
+    telefono: item.phone || '',
+    email: item.email || '',
+  };
 }
 
-function readLocalContratti() {
-  try {
-    const raw = window.localStorage.getItem(CONTRATTI_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.map(normalizeContratto) : [];
-  } catch {
-    return [];
-  }
+export function getContrattoClientDisplay(contratto) {
+  const c = contratto?.committente || {};
+  return String(c.ragione_sociale || [c.cognome, c.nome].filter(Boolean).join(' ')).trim();
 }
 
-function writeLocalContratti(list) {
-  try {
-    window.localStorage.setItem(CONTRATTI_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
+/** Colonne "denormalizzate" della tabella `contratti_manutenzione`. */
+export function contrattoToRow(contratto) {
+  const text = (v) => String(v ?? '').trim();
+  return {
+    contratto_number: text(contratto.contratto_number),
+    contract_date: text(contratto.date),
+    client_name: getContrattoClientDisplay(contratto),
+    location: [contratto.ubicazione?.indirizzo, contratto.ubicazione?.comune].filter(Boolean).join(', '),
+    annual_fee: computeContrattoAnnualFee(contratto),
+  };
 }
 
-export function computeNextContrattoNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.contratto_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
+/** Testo su cui cerca la ricerca dell'archivio. */
+export function contrattoSearchText(c) {
+  return [
+    c.contratto_number,
+    c.titolo_copertina,
+    c.codice_catasto,
+    c.committente?.ragione_sociale,
+    c.committente?.cognome,
+    c.ubicazione?.indirizzo,
+    c.ubicazione?.comune,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 }
 
-export async function getSavedContratti() {
-  const localList = readLocalContratti();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('contratti_manutenzione')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) =>
-            normalizeContratto({
-              ...row.data,
-              _localOnly: false,
-              created_at: row.created_at || row.data.created_at,
-              updated_at: row.updated_at || row.data.updated_at,
-            }),
-          );
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalContratti(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastContrattoSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastContrattoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveContrattoToArchive(contratto) {
-  const now = new Date().toISOString();
-  lastContrattoSyncError = '';
-
-  const entry = normalizeContratto({
-    ...contratto,
-    id: contratto.id || makeId('cnt'),
-    created_at: contratto.created_at || now,
-    updated_at: now,
-  });
-
-  const annualFee = computeContrattoAnnualFee(entry);
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune]
-        .filter(Boolean)
-        .join(', ');
-      const clientName =
-        entry.committente?.ragione_sociale ||
-        [entry.committente?.cognome, entry.committente?.nome].filter(Boolean).join(' ') ||
-        '';
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('contratti_manutenzione').upsert(
-        {
-          id: cleanEntry.id,
-          contratto_number: String(cleanEntry.contratto_number || '').trim(),
-          contract_date: String(cleanEntry.date || ''),
-          client_name: clientName.trim(),
-          location: loc,
-          annual_fee: annualFee,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastContrattoSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastContrattoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalContratti();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
+/** Contratto senza dati inseriti: non vale una bozza. */
+export function isContrattoBlank(c) {
+  return !(
+    getContrattoClientDisplay(c) ||
+    c?.ubicazione?.indirizzo ||
+    c?.canone_annuo ||
+    c?.source_libretto_id ||
+    c?.oggetto_sintetico ||
+    c?.apparecchi?.length
   );
-  writeLocalContratti(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedContratti();
-  }
-  return sortedLocal;
-}
-
-export async function deleteContrattoFromArchive(contrattoId) {
-  lastContrattoSyncError = '';
-  const nextLocal = readLocalContratti().filter((item) => item.id !== contrattoId);
-  writeLocalContratti(nextLocal);
-
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from('contratti_manutenzione')
-        .delete()
-        .eq('id', contrattoId);
-      if (!error) return await getSavedContratti();
-      lastContrattoSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastContrattoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return nextLocal;
 }

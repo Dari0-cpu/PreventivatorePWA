@@ -1,4 +1,5 @@
 // frontend/src/dashboard/dashboardModel.js
+import { computeContrattoAnnualFee } from '../modules/contratti/model';
 import { formatDate, todayIso } from '../lib/format';
 import { parseAmount } from '../core/money';
 import { computeInterventoTotals, getInterventoLocationString } from '../interventi/interventoModel';
@@ -474,7 +475,7 @@ export function buildDashboardData({
   const activeContratti = (contratti || []).filter(
     (c) => !c.data_scadenza || String(c.data_scadenza) >= today,
   );
-  const canoniAnnuiTotale = activeContratti.reduce((sum, c) => sum + parseAmount(c.canone_annuo), 0);
+  const canoniAnnuiTotale = activeContratti.reduce((sum, c) => sum + computeContrattoAnnualFee(c), 0);
 
   // --- KPI 3: Interventi del mese ---
   const monthInterventi = (interventi || []).filter((it) => isSameMonth(it.date, today));

@@ -65,16 +65,15 @@ import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modu
 import { getRcee2Repository } from '../modules/rcee2/repository';
 import { rcee2Schema } from '../modules/rcee2/schema';
 
-import { ContrattoView } from '../contratti/ContrattoView';
-import { ContrattoPrintPreview } from '../contratti/ContrattoPrintPreview';
+import { ContrattiModule } from '../modules/contratti/ContrattiModule';
 import {
-  createEmptyContratto,
   createContrattoFromLibretto,
-  computeNextContrattoNumber,
-  getSavedContratti,
-  saveContrattoToArchive,
-  deleteContrattoFromArchive,
-} from '../contratti/contrattoModel';
+  createEmptyContratto,
+  getContrattoClientDisplay,
+  isContrattoBlank,
+} from '../modules/contratti/model';
+import { getContrattiRepository } from '../modules/contratti/repository';
+import { contrattoSchema } from '../modules/contratti/schema';
 
 
 import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
@@ -445,8 +444,15 @@ export default function QuoteBuilder() {
   const rcees = rcee2State.docs;
   const activeRcee = rcee2State.doc;
 
-  const [contratti, setContratti] = useState([]);
-  const [activeContratto, setActiveContratto] = useState(() => createEmptyContratto('1'));
+  const contrattiState = useModuleDocument({
+    moduleId: 'contratti_manutenzione',
+    repository: getContrattiRepository(),
+    createEmpty: createEmptyContratto,
+    isBlank: isContrattoBlank,
+    numberField: 'contratto_number',
+  });
+  const contratti = contrattiState.docs;
+  const activeContratto = contrattiState.doc;
 
   const [interventi, setInterventi] = useState([]);
   const [activeIntervento, setActiveIntervento] = useState(() => createEmptyIntervento('1'));
@@ -529,14 +535,6 @@ export default function QuoteBuilder() {
       );
     });
 
-    getSavedContratti().then((list) => {
-      setContratti(list);
-      setActiveContratto((prev) =>
-        prev.committente?.ragione_sociale || prev.ubicazione?.indirizzo
-          ? prev
-          : createEmptyContratto(computeNextContrattoNumber(list)),
-      );
-    });
 
     getSavedInterventi().then((list) => {
       setInterventi(list);
@@ -902,33 +900,15 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo Contratti di Manutenzione --- */
-  const handleSaveContratto = async (cntData) => {
-    const updatedList = await saveContrattoToArchive(cntData);
-    setContratti(updatedList);
-  };
-
-  const handleDeleteContratto = async (cntId) => {
-    if (!window.confirm('Eliminare definitivamente questo Contratto di Manutenzione?')) return;
-    const updatedList = await deleteContrattoFromArchive(cntId);
-    setContratti(updatedList);
-    if (activeContratto.id === cntId) {
-      setActiveContratto(
-        updatedList[0] || createEmptyContratto(computeNextContrattoNumber(updatedList)),
-      );
-    }
-  };
-
-  const handleNewContratto = () => {
-    setActiveContratto(createEmptyContratto(computeNextContrattoNumber(contratti)));
-  };
-
-  const handleCreateContrattoFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextContrattoNumber(contratti);
-    const draft = createContrattoFromLibretto(sourceLibretto, nextNum);
-    setActiveContratto(draft);
+  const openContrattoDraft = (draft) => {
+    contrattiState.create();
+    contrattiState.setDoc(draft);
     setActiveView('contratti');
     setSidebarOpen(false);
   };
+
+  const handleCreateContrattoFromLibretto = (sourceLibretto) =>
+    openContrattoDraft(createContrattoFromLibretto(sourceLibretto));
 
   const handleScheduleFromContratto = (cnt) => {
     const clientName =
@@ -952,20 +932,18 @@ export default function QuoteBuilder() {
   };
 
   const handlePrintContratto = () => {
-    const previousTitle = document.title;
-    const num = (activeContratto.contratto_number || 'bozza').trim();
-    const client = (
-      activeContratto.committente?.ragione_sociale ||
-      activeContratto.committente?.cognome ||
-      'Cliente'
-    )
-      .trim()
-      .replace(/\s+/g, '_');
-    document.title = `Contratto_Manutenzione_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeContratto;
+    return runPrintFlow({
+      save: async () => {
+        printed = await contrattiState.save();
+      },
+      fileName: () =>
+        buildPrintFileName(
+          'Contratto_Manutenzione',
+          printed.contratto_number,
+          getContrattoClientDisplay(printed) || 'Cliente',
+        ),
+    });
   };
 
   /* --- Azioni modulo Rapporti di Intervento --- */
@@ -1245,7 +1223,7 @@ export default function QuoteBuilder() {
         setActiveView('rcee');
         break;
       case 'contratti':
-        setActiveContratto(item.raw);
+        contrattiState.select(item.raw);
         setActiveView('contratti');
         break;
       case 'verbali':
@@ -1298,7 +1276,7 @@ export default function QuoteBuilder() {
         setActiveView('rcee');
         break;
       case 'contratti':
-        handleNewContratto();
+        contrattiState.create();
         setActiveView('contratti');
         break;
       case 'verbali':
@@ -2067,19 +2045,13 @@ export default function QuoteBuilder() {
               : null}
 
             {activeView === 'contratti'
-              ? React.createElement(ContrattoView, {
-                  contratti,
-                  activeContratto,
-                  onChangeContratto: setActiveContratto,
-                  onSelectContratto: setActiveContratto,
-                  onNewContratto: handleNewContratto,
-                  onSaveContratto: handleSaveContratto,
-                  onDeleteContratto: handleDeleteContratto,
-                  onPrintContratto: handlePrintContratto,
-                  onScheduleInCalendar: handleScheduleFromContratto,
-                  onCreateIntervento: handleCreateInterventoFromContratto, // <-- AGGIUNGI QUESTA RIGA
-                  clients,
+              ? React.createElement(ContrattiModule, {
+                  state: contrattiState,
                   issuer: quote.issuer,
+                  onPrint: handlePrintContratto,
+                  onSchedule: handleScheduleFromContratto,
+                  onCreateIntervento: handleCreateInterventoFromContratto,
+                  isPrinting,
                 })
               : null}
 
@@ -2148,8 +2120,9 @@ export default function QuoteBuilder() {
                     issuer: quote.issuer,
                   })
                 : activeView === 'contratti'
-                  ? React.createElement(ContrattoPrintPreview, {
-                      contratto: activeContratto,
+                  ? React.createElement(SchemaPrint, {
+                      schema: contrattoSchema,
+                      doc: activeContratto,
                       issuer: quote.issuer,
                     })
                   : activeView === 'interventi'
