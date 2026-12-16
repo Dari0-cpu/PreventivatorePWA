@@ -7,12 +7,7 @@ import {
   formatNoteTimestamp,
   polishNoteTextWithAI,
 } from './noteModel';
-import {
-  SALUTATIONS,
-  clientLabel,
-  clientSubLabel,
-  formatClientAddress,
-} from '../quote/quoteModel';
+import { SALUTATIONS, clientLabel, clientSubLabel, formatClientAddress } from '../core/clients';
 
 const IconMic = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

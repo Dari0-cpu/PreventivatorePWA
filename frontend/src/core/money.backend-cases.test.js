@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineTotal, sum, vat } from './money';
-import { computeQuoteTotals } from '../lib/totals';
+import { computeQuoteTotals } from '../modules/preventivo/model';
 
 /**
  * Casi limite portati da backend/test_calculations.py (FastAPI eliminato in Fase 1.8).

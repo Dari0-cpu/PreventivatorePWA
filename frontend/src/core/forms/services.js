@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 import { getAttachments } from '../data';
-import { loadClients } from '../../lib/storage';
+import { loadClients } from '../clients';
 import { compressImage } from './image';
 
 /**

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { createElement, lazy, useCallback, useEffect, useSyncExternalStore } from 'react';
+import { SchemaPrint } from './print/SchemaPrint';
 
 /**
  * Router a hash (`#/interventi/abc123`): il tasto Indietro del browser/telefono
@@ -105,3 +106,26 @@ export function useRoute(routes, { fallback } = {}) {
 export function useNavigate() {
   return useCallback((path, options) => navigate(path, options), []);
 }
+
+/* ---- moduli caricati solo quando servono ---- */
+
+export const InterventiModule = lazy(() => import('../modules/interventi/InterventiModule'));
+export const DicoModule = lazy(() => import('../modules/dico/DicoModule'));
+export const LibrettoModule = lazy(() => import('../modules/libretto/LibrettoModule'));
+export const PreventivoModule = lazy(() => import('../modules/preventivo/PreventivoModule'));
+export const ContrattiModule = lazy(() =>
+  import('../modules/contratti/ContrattiModule').then((m) => ({ default: m.ContrattiModule })),
+);
+
+/** Stampa di un modulo caricato a parte: schema e layout restano nel suo chunk. */
+const lazyPrint = (load, name) =>
+  lazy(async () => {
+    const module = await load();
+    return { default: (props) => createElement(SchemaPrint, { schema: module[name], ...props }) };
+  });
+
+export const ContrattoPrint = lazyPrint(() => import('../modules/contratti/schema'), 'contrattoSchema');
+export const InterventoPrint = lazyPrint(() => import('../modules/interventi/schema'), 'interventoSchema');
+export const DicoPrint = lazyPrint(() => import('../modules/dico/schema'), 'dicoSchema');
+export const LibrettoPrint = lazyPrint(() => import('../modules/libretto/schema'), 'librettoSchema');
+export const PreventivoPrint = lazyPrint(() => import('../modules/preventivo/schema'), 'preventivoSchema');

@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
-import { createEmptyClient, makeId } from '../quote/quoteModel';
+import { createEmptyClient } from '../core/clients';
+import { makeId } from '../core/id';
 
 const NOTES_STORAGE_KEY = 'crima_notes_archive';
 

@@ -4,7 +4,7 @@ import { getDb } from './db';
 /**
  * Bozze: il documento aperto di OGNI modulo si salva da solo in IndexedDB
  * (debounce 400 ms) e si ripristina al riavvio. Generalizza l'autosave
- * che prima esisteva solo per il preventivo (useQuote).
+ * che in origine esisteva solo per il preventivo.
  */
 
 export const DRAFT_DELAY_MS = 400;
@@ -86,11 +86,16 @@ export function getDrafts() {
  * `enabled=false` (es. documento vuoto o appena salvato) sospende l'autosave.
  * Ritorna `{ clear }` per scartare la bozza dopo il salvataggio definitivo.
  */
-export function useAutosaveDraft(moduleId, doc, { enabled = true, delay = DRAFT_DELAY_MS } = {}) {
+export function useAutosaveDraft(moduleId, doc, { enabled = true, delay = DRAFT_DELAY_MS, drafts = null } = {}) {
   const saverRef = useRef(null);
+  const draftsRef = useRef(drafts);
 
   useEffect(() => {
-    saverRef.current = getDrafts().createSaver(moduleId, { delay });
+    draftsRef.current = drafts;
+  });
+
+  useEffect(() => {
+    saverRef.current = (draftsRef.current || getDrafts()).createSaver(moduleId, { delay });
     const saver = saverRef.current;
     return () => {
       saver.flush().catch(() => {}); // all'uscita non si perde l'ultima modifica
@@ -104,7 +109,7 @@ export function useAutosaveDraft(moduleId, doc, { enabled = true, delay = DRAFT_
   return {
     clear: async () => {
       saverRef.current?.cancel();
-      await getDrafts().clear(moduleId);
+      await (draftsRef.current || getDrafts()).clear(moduleId);
     },
   };
 }

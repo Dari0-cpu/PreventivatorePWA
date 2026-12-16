@@ -1,0 +1,77 @@
+/* Stile proprio del preventivo, sopra il kit di stampa (`pk-`). */
+.pk-doc .pq-addressee {
+  margin-left: auto;
+  width: 85mm;
+  margin-bottom: var(--pk-gap-lg);
+}
+
+.pk-doc .pq-addressee strong {
+  font-size: var(--pk-fs-md);
+}
+
+.pk-doc .pq-object {
+  padding: 2mm 3mm;
+  margin-bottom: var(--pk-gap);
+  border-left: 1mm solid var(--pk-brand);
+  background: var(--pk-brand-soft);
+  font-weight: 700;
+  white-space: pre-line;
+}
+
+.pk-doc .pq-title {
+  margin-bottom: var(--pk-gap);
+  text-align: center;
+  font-size: var(--pk-fs-lg);
+  font-weight: 700;
+}
+
+.pk-doc .pq-intro {
+  margin-bottom: var(--pk-gap);
+  text-align: center;
+  white-space: pre-line;
+}
+
+.pk-doc .pq-price {
+  text-align: right;
+  break-inside: avoid;
+}
+
+.pk-doc .pq-price strong {
+  font-size: var(--pk-fs-md);
+}
+
+.pk-doc .pq-note {
+  color: var(--pk-muted);
+  font-style: italic;
+  white-space: pre-line;
+}
+
+.pk-doc .pq-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pk-gap);
+  padding: 2mm 0;
+  break-inside: avoid;
+}
+
+.pk-doc .pq-total.is-grand {
+  border-top: 0.5mm solid var(--pk-brand);
+  font-size: var(--pk-fs-md);
+  font-weight: 700;
+}
+
+/* Tailwind toglie i pallini agli elenchi: qui servono. */
+.pk-doc .pk-notes-body ul {
+  list-style: disc;
+  padding-left: 5mm;
+}
+
+.pk-doc .pk-notes-body ol {
+  list-style: decimal;
+  padding-left: 5mm;
+}
+
+/* Anteprima affiancata all'editor: il foglio A4 in scala. */
+.doc-scroll .pk-doc {
+  zoom: 0.5;
+}

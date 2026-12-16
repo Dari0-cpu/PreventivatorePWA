@@ -61,13 +61,39 @@ describe('migrateFromLocalStorage', () => {
     expect(row.id).toBeTruthy();
   });
 
-  it('non sostituisce una bozza già presente in IndexedDB', async () => {
+  it('la bozza più recente del vecchio localStorage sostituisce la copia di un import precedente', async () => {
     const db = freshDb();
-    await db.table('drafts').put({ moduleId: 'quotes', doc: { a: 'attuale' } });
-    const storage = fakeStorage({ 'pv:draft:v1': { a: 'vecchia' } });
-    const summary = await migrateFromLocalStorage({ db, storage });
-    expect(summary.draft).toBe(false);
-    expect((await db.table('drafts').get('quotes')).doc.a).toBe('attuale');
+    // copia rimasta da quando il preventivo non era ancora migrato
+    await db.table('drafts').put({ moduleId: 'quotes', doc: { a: 'vecchia' } });
+    const storage = fakeStorage({ 'pv:draft:v1': { a: 'ultima' } });
+    await migrateFromLocalStorage({ db, storage });
+    expect((await db.table('drafts').get('quotes')).doc.a).toBe('ultima');
+  });
+
+  it('la bozza si importa una volta sola: scartata, non torna', async () => {
+    const db = freshDb();
+    const storage = fakeStorage({ 'pv:draft:v1': { a: 1 } });
+    await migrateFromLocalStorage({ db, storage });
+    await db.table('drafts').delete('quotes');
+    const again = await migrateFromLocalStorage({ db, storage });
+    expect(again.draft).toBe(false);
+    expect(await db.table('drafts').get('quotes')).toBeUndefined();
+  });
+
+  it('la bozza del preventivo resta dov’è finché il modulo non è migrato', async () => {
+    const db = freshDb();
+    const storage = fakeStorage({ 'pv:draft:v1': { a: 1 } });
+    await migrateFromLocalStorage({ db, storage, tables: {} });
+    expect(await db.table('drafts').get('quotes')).toBeUndefined();
+  });
+
+  it('un documento eliminato e già sincronizzato non risorge al riavvio', async () => {
+    const db = freshDb();
+    const storage = fakeStorage({ crima_quotes_archive: [quote('q1')] });
+    await migrateFromLocalStorage({ db, storage });
+    await db.table('quotes').delete('q1'); // il sync toglie il segnaposto dopo l'invio
+    await migrateFromLocalStorage({ db, storage });
+    expect(await db.table('quotes').count()).toBe(0);
   });
 });
 

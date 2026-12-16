@@ -1,6 +1,6 @@
 // frontend/src/toolbox/ToolboxView.jsx
 import React, { useMemo, useState } from 'react';
-import { GWP_FGAS_MAP, computeLeakCheckRule } from '../fgas/fgasModel';
+import { GWP_FGAS_MAP, computeLeakCheckRule } from '../modules/fgas/model';
 
 const TOOL_TABS = [
   { id: 'btu', label: '1. BTU/h ↔ kW' },

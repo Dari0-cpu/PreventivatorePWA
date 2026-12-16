@@ -1,13 +1,14 @@
 // frontend/src/dashboard/dashboardModel.js
+import { computeContrattoAnnualFee } from '../modules/contratti/model';
 import { formatDate, todayIso } from '../lib/format';
 import { parseAmount } from '../core/money';
-import { computeInterventoTotals, getInterventoLocationString } from '../interventi/interventoModel';
+import { computeInterventoTotals, getInterventoLocationString } from '../modules/interventi/model';
 import {
   computeFgasDeadlineInfo,
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
-} from '../fgas/fgasModel';
-import { TIPI_VERBALE, getVerbaleLocationString } from '../verbali/verbaliModel';
+} from '../modules/fgas/model';
+import { TIPI_VERBALE, getVerbaleLocationString } from '../modules/verbali/model';
 
 /** Estrae l'importo totale di un preventivo in modo resiliente. */
 export function extractQuoteTotal(q) {
@@ -474,7 +475,7 @@ export function buildDashboardData({
   const activeContratti = (contratti || []).filter(
     (c) => !c.data_scadenza || String(c.data_scadenza) >= today,
   );
-  const canoniAnnuiTotale = activeContratti.reduce((sum, c) => sum + parseAmount(c.canone_annuo), 0);
+  const canoniAnnuiTotale = activeContratti.reduce((sum, c) => sum + computeContrattoAnnualFee(c), 0);
 
   // --- KPI 3: Interventi del mese ---
   const monthInterventi = (interventi || []).filter((it) => isSameMonth(it.date, today));

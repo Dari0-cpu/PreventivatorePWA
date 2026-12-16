@@ -43,7 +43,7 @@ export function formatFieldValue(field, value, doc, rootDoc = doc) {
     case 'datetime':
       return formatDateTimeIt(value);
     case 'select':
-      return value === undefined || value === null || value === '' ? '' : String(optionLabel(field, value));
+      return value === undefined || value === null || value === '' ? '' : String(optionLabel(field, value, doc));
     case 'si_no_nc':
       return SI_NO_NC[value] || '';
     case 'cliente':
@@ -61,7 +61,7 @@ export function formatFieldValue(field, value, doc, rootDoc = doc) {
     case 'checkbox':
       return value === true ? 'Sì' : '';
     case 'checkbox_group':
-      return Array.isArray(value) ? value.map((v) => optionLabel(field, v)).join(', ') : '';
+      return Array.isArray(value) ? value.map((v) => optionLabel(field, v, doc)).join(', ') : '';
     default:
       return value === undefined || value === null ? '' : String(value);
   }

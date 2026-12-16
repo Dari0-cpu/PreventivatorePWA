@@ -65,6 +65,22 @@ export function FieldGrid({ items, hideEmpty = false }) {
   );
 }
 
+/** Una casella da sola (spuntata o no), per tabelle e righe personalizzate. */
+export function CheckBox({ checked = false }) {
+  return (
+    <span
+      className={`pk-box${checked ? ' is-checked' : ''}`}
+      role="img"
+      aria-label={checked ? 'Spuntato' : 'Non spuntato'}
+    />
+  );
+}
+
+/** Paragrafo di testo corrente (giustificato) o, con `small`, nota in corpo ridotto. */
+export function Paragraph({ children, small = false }) {
+  return <p className={small ? 'pk-note' : 'pk-text'}>{children}</p>;
+}
+
 /** Caselle spuntabili: item { label, checked }. Le caselle sono disegnate in CSS (nessun font necessario). */
 export function CheckboxGrid({ items, columns = 3, title }) {
   if (!items.length) return null;
@@ -74,7 +90,7 @@ export function CheckboxGrid({ items, columns = 3, title }) {
       <ul className="pk-check-list" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {items.map((item, index) => (
           <li className="pk-check" key={item.key ?? `${item.label}-${index}`}>
-            <span className={`pk-box${item.checked ? ' is-checked' : ''}`} role="img" aria-label={item.checked ? 'Spuntato' : 'Non spuntato'} />
+            <CheckBox checked={item.checked} />
             <span>{item.label}</span>
           </li>
         ))}

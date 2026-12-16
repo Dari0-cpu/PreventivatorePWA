@@ -1,5 +1,5 @@
 import React from 'react';
-import { getPath, visibleFields, visibleSections } from '../forms/schema';
+import { getPath, resolveOptions, visibleFields, visibleSections } from '../forms/schema';
 import { CheckboxGrid, DataTable, DocHeader, FieldGrid, NotesBlock, PhotoGrid, SignatureBlock } from './blocks';
 import { PrintDocument, PrintSection } from './PrintDocument';
 import { formatFieldValue, readFieldValue } from './values';
@@ -30,11 +30,11 @@ function renderBlock(field, doc) {
       return <NotesBlock key={field.id} title={labelOf(field)} text={value} minHeight={field.print?.minHeight} />;
     case 'checkbox_group': {
       const selected = Array.isArray(value) ? value : [];
-      const items = field.options.map((option) => {
-        const v = option && typeof option === 'object' ? option.value : option;
-        const label = option && typeof option === 'object' ? option.label ?? String(option.value) : String(option);
-        return { key: String(v), label, checked: selected.includes(v) };
-      });
+      const items = resolveOptions(field, doc).map((option) => ({
+        key: String(option.value),
+        label: option.label,
+        checked: selected.includes(option.value),
+      }));
       return <CheckboxGrid key={field.id} title={labelOf(field)} items={items} columns={field.print?.columns || 3} />;
     }
     case 'repeater': {

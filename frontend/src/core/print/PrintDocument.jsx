@@ -6,9 +6,9 @@ import './print.css';
  * pagina correnti si ripetono su ogni pagina con la tecnica della tabella
  * (`thead`/`tfoot` ripetuti dal browser in stampa).
  */
-export function PrintDocument({ runningHeader = null, runningFooter = null, children, className = '', ...rest }) {
+export function PrintDocument({ runningHeader = null, runningFooter = null, children, className = '', compact = false, ...rest }) {
   return (
-    <div className={`pk-doc ${className}`.trim()} {...rest}>
+    <div className={`pk-doc${compact ? ' pk-compact' : ''} ${className}`.trim()} {...rest}>
       <table className="pk-flow">
         {runningHeader ? (
           <thead>

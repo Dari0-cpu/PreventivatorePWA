@@ -2472,7 +2472,6 @@ a {
 
   html[data-theme='dark'] .dico-doc,
   html[data-theme='dark'] .dico-page,
-  html[data-theme='dark'] #documento-preventivo,
   html[data-theme='dark'] .cad-canvas-frame {
     --surf: #ffffff;
     --surf-2: #f8fafc;
