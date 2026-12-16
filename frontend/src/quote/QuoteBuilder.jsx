@@ -122,19 +122,18 @@ import { sanitizeQuoteDoc } from '../core/sanitize';
 import { DashboardView } from '../dashboard/DashboardView';
 
 
-import { RaeeView } from '../raee/RaeeView';
-import { RaeePrintPreview } from '../raee/RaeePrintPreview';
+import { RaeeModule } from '../modules/raee/RaeeModule';
 import {
   createEmptyRaee,
   createRaeeFromLibretto,
   createRaeeFromIntervento,
-  computeNextRaeeNumber,
   computeRaeeTotals,
   getRaeeOriginLocation,
-  getSavedRaees,
-  saveRaeeToArchive,
-  deleteRaeeFromArchive,
-} from '../raee/raeeModel';
+  isRaeeBlank,
+} from '../modules/raee/model';
+import { getRaeeRepository } from '../modules/raee/repository';
+import { RaeeLedgerPrint } from '../modules/raee/print';
+import { raeeSchema } from '../modules/raee/schema';
 
 
 /* Icone SVG minimali */
@@ -473,8 +472,15 @@ export default function QuoteBuilder() {
   const verbali = verbaliState.docs;
   const activeVerbale = verbaliState.doc;
 
-  const [raees, setRaees] = useState([]);
-  const [activeRaee, setActiveRaee] = useState(() => createEmptyRaee('1'));
+  const raeeState = useModuleDocument({
+    moduleId: 'pratiche_raee',
+    repository: getRaeeRepository(),
+    createEmpty: createEmptyRaee,
+    isBlank: isRaeeBlank,
+    numberField: 'ddt_number',
+  });
+  const raees = raeeState.docs;
+  const activeRaee = raeeState.doc;
   const [raeePrintMode, setRaeePrintMode] = useState('ddt');
 
   const [archiveQuery, setArchiveQuery] = useState('');
@@ -541,14 +547,6 @@ export default function QuoteBuilder() {
       );
     });
 
-    getSavedRaees().then((list) => {
-      setRaees(list);
-      setActiveRaee((prev) =>
-        prev.cliente?.nome || (prev.items || []).some((i) => i.descrizione)
-          ? prev
-          : createEmptyRaee(computeNextRaeeNumber(list)),
-      );
-    });
 
     if (!quote.quote_number) {
       fetchNextQuoteNumber().then((nextNum) => setField('quote_number', nextNum));
@@ -1165,37 +1163,16 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo RAEE 1 contro 1 & RENTRI --- */
-  const handleSaveRaee = async (raeeData) => {
-    const updatedList = await saveRaeeToArchive(raeeData);
-    setRaees(updatedList);
-  };
-
-  const handleDeleteRaee = async (raeeId) => {
-    if (!window.confirm('Eliminare definitivamente questa pratica RAEE?')) return;
-    const updatedList = await deleteRaeeFromArchive(raeeId);
-    setRaees(updatedList);
-    if (activeRaee.id === raeeId) {
-      setActiveRaee(updatedList[0] || createEmptyRaee(computeNextRaeeNumber(updatedList)));
-    }
-  };
-
-  const handleNewRaee = () => {
-    setActiveRaee(createEmptyRaee(computeNextRaeeNumber(raees)));
-  };
-
-  const handleCreateRaeeFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextRaeeNumber(raees);
-    setActiveRaee(createRaeeFromLibretto(sourceLibretto, nextNum));
+  // Documento precompilato: resta una bozza finché non si salva
+  const openRaeeDraft = (draft) => {
+    raeeState.create();
+    raeeState.setDoc(draft);
     setActiveView('raee');
     setSidebarOpen(false);
   };
 
-  const handleCreateRaeeFromIntervento = (sourceIntervento) => {
-    const nextNum = computeNextRaeeNumber(raees);
-    setActiveRaee(createRaeeFromIntervento(sourceIntervento, nextNum));
-    setActiveView('raee');
-    setSidebarOpen(false);
-  };
+  const handleCreateRaeeFromLibretto = (sourceLibretto) => openRaeeDraft(createRaeeFromLibretto(sourceLibretto));
+  const handleCreateRaeeFromIntervento = (sourceIntervento) => openRaeeDraft(createRaeeFromIntervento(sourceIntervento));
 
   const handleCreateFgasFromRaee = (sourceRaee) => openFgasDraft(createFgasFromRaee(sourceRaee));
 
@@ -1218,18 +1195,17 @@ export default function QuoteBuilder() {
   };
 
   const handlePrintRaee = (mode = 'ddt') => {
-    setRaeePrintMode(mode);
-    const previousTitle = document.title;
-    const num = (activeRaee.ddt_number || 'bozza').trim();
-    const client = (activeRaee.cliente?.nome || 'Impianto').trim().replace(/\s+/g, '_');
-    document.title =
-      mode === 'schedario'
-        ? `Schedario_RAEE_CRIMA_${todayIso()}`
-        : `DDT_RAEE_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 90);
+    let printed = activeRaee;
+    return runPrintFlow({
+      save: async () => {
+        printed = await raeeState.save();
+      },
+      prepare: () => setRaeePrintMode(mode),
+      fileName: () =>
+        mode === 'schedario'
+          ? buildPrintFileName('Schedario_RAEE_CRIMA', todayIso())
+          : buildPrintFileName('DDT_RAEE', printed.ddt_number || 'bozza', (printed.cliente?.nome || '').trim() || 'Impianto'),
+    });
   };
 
   /* --- Navigazione e apertura documenti dalla Dashboard --- */
@@ -1249,7 +1225,7 @@ export default function QuoteBuilder() {
         break;
       // in handleOpenFromDashboard:
       case 'raee':
-        setActiveRaee(item.raw);
+        raeeState.select(item.raw);
         setActiveView('raee');
         break;
       case 'dico':
@@ -1310,7 +1286,7 @@ export default function QuoteBuilder() {
         break;
       // in handleCreateFromDashboard:
       case 'raee':
-        handleNewRaee();
+        raeeState.create();
         setActiveView('raee');
         break;
       case 'rcee1':
@@ -2018,6 +1994,7 @@ export default function QuoteBuilder() {
                   onCreateContratto: handleCreateContrattoFromLibretto,
                   onCreateIntervento: handleCreateInterventoFromLibretto,
                   onCreateFgas: handleCreateFgasFromLibretto,
+                  onCreateRaee: handleCreateRaeeFromLibretto,
                   clients,
                   issuer: quote.issuer,
                 })
@@ -2053,22 +2030,16 @@ export default function QuoteBuilder() {
                 })
               : null}
 
-              {activeView === 'raee'
-              ? React.createElement(RaeeView, {
-                  raees,
-                  activeRaee,
-                  onChangeRaee: setActiveRaee,
-                  onSelectRaee: setActiveRaee,
-                  onNewRaee: handleNewRaee,
-                  onSaveRaee: handleSaveRaee,
-                  onDeleteRaee: handleDeleteRaee,
+            {activeView === 'raee'
+              ? React.createElement(RaeeModule, {
+                  state: raeeState,
+                  issuer: quote.issuer,
                   printMode: raeePrintMode,
                   onChangePrintMode: setRaeePrintMode,
-                  onPrintRaee: handlePrintRaee,
-                  onScheduleRaee: handleScheduleRaee,
-                  onCreateFgasFromRaee: handleCreateFgasFromRaee,
-                  clients,
-                  issuer: quote.issuer,
+                  onPrint: handlePrintRaee,
+                  onSchedule: handleScheduleRaee,
+                  onCreateFgas: handleCreateFgasFromRaee,
+                  isPrinting,
                 })
               : null}
 
@@ -2199,12 +2170,9 @@ export default function QuoteBuilder() {
                             issuer: quote.issuer,
                           })
                         : activeView === 'raee'
-                          ? React.createElement(RaeePrintPreview, {
-                              raee: activeRaee,
-                              raees,
-                              printMode: raeePrintMode,
-                              issuer: quote.issuer,
-                            })
+                          ? raeePrintMode === 'schedario'
+                            ? React.createElement(RaeeLedgerPrint, { doc: activeRaee, docs: raees, issuer: quote.issuer })
+                            : React.createElement(SchemaPrint, { schema: raeeSchema, doc: activeRaee, issuer: quote.issuer })
                           : React.createElement(QuotePreview, { quote })}
       </div>
     </>

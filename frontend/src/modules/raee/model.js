@@ -1,10 +1,10 @@
-// frontend/src/raee/raeeModel.js
-import { supabase } from '../lib/supabase';
-import { formatDate, todayIso } from '../lib/format';
-import { makeId } from '../quote/quoteModel';
-import { parseMeasure } from '../core/measure';
+// Pratiche RAEE (ritiro "1 contro 1" / RENTRI): dati e regole. Campi e stampa stanno in
+// schema.js e print.jsx; l'archivio è il repository condiviso (core/data).
+import { parseMeasure } from '../../core/measure';
+import { formatDate, todayIso } from '../../lib/format';
+import { makeId } from '../../quote/quoteModel';
 
-const RAEE_STORAGE_KEY = 'crima_pratiche_raee_v1';
+export const RAEE_TABLE = 'pratiche_raee';
 const RAEE_DEFAULTS_KEY = 'crima_raee_defaults_v1';
 
 export const REGIMI_RAEE = [
@@ -221,13 +221,12 @@ export function createEmptyRaeeItem(index = 1, origine = 'domestico', overrides 
   };
 }
 
-export function createEmptyRaee(ddtNumber = '1') {
-  const now = new Date().toISOString();
+/** Pratica nuova, senza id né numero: li assegna il primo salvataggio. */
+export function createEmptyRaee() {
   const defs = loadRaeeDefaults();
 
   return {
-    id: makeId('raee'),
-    ddt_number: String(ddtNumber || '1'),
+    ddt_number: '',
     date: todayIso(),
     ora_inizio_trasporto: '',
 
@@ -303,14 +302,12 @@ export function createEmptyRaee(ddtNumber = '1') {
 
     // Note operative / stato integrità
     note: '',
-    created_at: now,
-    updated_at: now,
   };
 }
 
 /** Genera una pratica RAEE precompilata dal Libretto Impianto. */
-export function createRaeeFromLibretto(libretto, nextNumber = '1') {
-  const base = createEmptyRaee(nextNumber);
+export function createRaeeFromLibretto(libretto) {
+  const base = createEmptyRaee();
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
   const fullResp = [resp.cognome, resp.nome].filter(Boolean).join(' ');
@@ -373,8 +370,8 @@ export function createRaeeFromLibretto(libretto, nextNumber = '1') {
 }
 
 /** Genera una pratica RAEE precompilata da un Rapporto di Intervento. */
-export function createRaeeFromIntervento(intervento, nextNumber = '1') {
-  const base = createEmptyRaee(nextNumber);
+export function createRaeeFromIntervento(intervento) {
+  const base = createEmptyRaee();
   const comm = intervento?.committente || {};
   const ub = intervento?.ubicazione || {};
   const app = intervento?.apparecchio || {};
@@ -460,8 +457,8 @@ export function computeRaeeTotals(raee) {
   const byGroup = { R1: 0, R2: 0, R4: 0 };
 
   items.forEach((it) => {
-    const q = parseRaeeNum(it.quantita) || 0;
-    const kg = parseRaeeNum(it.peso_kg) || 0;
+    const q = String(it.quantita ?? '').trim() ? parseRaeeNum(it.quantita) : 1;
+    const kg = parseRaeeNum(it.peso_kg) * q; // il peso di riga è per pezzo
     totalQty += q;
     totalKg += kg;
     if (it.raggruppamento === 'R1') hasR1 = true;
@@ -612,183 +609,66 @@ export function buildRaeeClipboardText(raee) {
         it.caratteristica_hp ? ` ${it.caratteristica_hp}` : ''
       }] ${it.descrizione || 'RAEE'} ${it.marca_modello ? `(${it.marca_modello})` : ''} — ${
         it.quantita || 1
-      } pz, ${it.peso_kg || '0'} kg`,
+      } pz, ${it.peso_kg || '0'} kg cad.`,
     );
   });
 
   return lines.join('\n');
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastRaeeSyncError = '';
-
-export function getLastRaeeSyncError() {
-  return lastRaeeSyncError;
-}
-
-function readLocalRaees() {
-  try {
-    const raw = window.localStorage.getItem(RAEE_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalRaees(list) {
-  try {
-    window.localStorage.setItem(RAEE_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextRaeeNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.ddt_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedRaees() {
-  const localList = readLocalRaees();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('pratiche_raee')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalRaees(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastRaeeSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastRaeeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveRaeeToArchive(raee) {
-  const now = new Date().toISOString();
-  lastRaeeSyncError = '';
-
-  const entry = {
-    ...raee,
-    id: raee.id || makeId('raee'),
-    created_at: raee.created_at || now,
-    updated_at: now,
+/** Colonne "denormalizzate" della tabella `pratiche_raee`. */
+export function raeeToRow(raee) {
+  const text = (v) => String(v ?? '').trim();
+  return {
+    ddt_number: text(raee.ddt_number),
+    regime: text(raee.regime || 'semplificato_1c1'),
+    origin_type: text(raee.origine || 'domestico'),
+    status: text(raee.stato || 'in_deposito_d6'),
+    pickup_date: text(raee.date),
+    client_name: text(raee.cliente?.nome),
+    location: getRaeeOriginLocation(raee),
+    total_kg: computeRaeeTotals(raee).totalKg,
+    xfir_code: text(raee.rentri?.numero_xfir),
   };
-
-  // Aggiorna automaticamente i predefiniti aziendali (CdC D6, RENTRI, targa, CdR)
-  saveRaeeDefaults({
-    codice_cdc_d6: entry.codice_cdc_d6,
-    deposito_d6_indirizzo: entry.deposito_d6_indirizzo,
-    codice_rentri: entry.codice_rentri,
-    targa_automezzo: entry.trasporto?.targa_automezzo,
-    conducente_nome: entry.trasporto?.conducente,
-    cdr_nome_abituale: entry.destinatario?.nome,
-    cdr_indirizzo_abituale: entry.destinatario?.indirizzo,
-    cdr_autorizzazione_abituale: entry.destinatario?.autorizzazione,
-  });
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const totals = computeRaeeTotals(entry);
-      const originLoc = getRaeeOriginLocation(entry);
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('pratiche_raee').upsert(
-        {
-          id: cleanEntry.id,
-          ddt_number: String(cleanEntry.ddt_number || '').trim(),
-          regime: String(cleanEntry.regime || 'semplificato_1c1'),
-          origin_type: String(cleanEntry.origine || 'domestico'),
-          status: String(cleanEntry.stato || 'in_deposito_d6'),
-          pickup_date: String(cleanEntry.date || ''),
-          client_name: String(cleanEntry.cliente?.nome || '').trim(),
-          location: originLoc,
-          total_kg: totals.totalKg,
-          xfir_code: String(cleanEntry.rentri?.numero_xfir || '').trim(),
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastRaeeSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastRaeeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalRaees();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
-  );
-  writeLocalRaees(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedRaees();
-  }
-  return sortedLocal;
 }
 
-export async function deleteRaeeFromArchive(raeeId) {
-  lastRaeeSyncError = '';
-  const nextLocal = readLocalRaees().filter((item) => item.id !== raeeId);
-  writeLocalRaees(nextLocal);
+/** Testo su cui cerca la ricerca dell'archivio. */
+export function raeeSearchText(r) {
+  return [
+    r.ddt_number,
+    r.cliente?.nome,
+    r.luogo_ritiro?.indirizzo,
+    r.luogo_ritiro?.comune,
+    r.destinatario?.nome,
+    r.rentri?.numero_xfir,
+    ...(r.items || []).map((i) => `${i.raggruppamento} ${i.codice_eer} ${i.descrizione}`),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('pratiche_raee').delete().eq('id', raeeId);
-      if (!error) return await getSavedRaees();
-      lastRaeeSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastRaeeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
+/** Pratica senza dati inseriti: non vale una bozza. */
+export function isRaeeBlank(r) {
+  return !(
+    r?.cliente?.nome ||
+    r?.luogo_ritiro?.indirizzo ||
+    r?.source_libretto_id ||
+    r?.source_intervento_id ||
+    (r?.items || []).some((i) => i.descrizione || i.marca_modello)
+  );
+}
 
-  return nextLocal;
+/** Dati aziendali della pratica da ricordare per le prossime. */
+export function raeeDefaultsFrom(raee) {
+  return {
+    codice_cdc_d6: raee.codice_cdc_d6,
+    deposito_d6_indirizzo: raee.deposito_d6_indirizzo,
+    codice_rentri: raee.codice_rentri,
+    targa_automezzo: raee.trasporto?.targa_automezzo,
+    conducente_nome: raee.trasporto?.conducente,
+    cdr_nome_abituale: raee.destinatario?.nome,
+    cdr_indirizzo_abituale: raee.destinatario?.indirizzo,
+    cdr_autorizzazione_abituale: raee.destinatario?.autorizzazione,
+  };
 }
