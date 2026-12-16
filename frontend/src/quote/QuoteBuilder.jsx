@@ -60,16 +60,10 @@ import {
   deleteLibrettoFromArchive,
 } from '../libretto/librettoModel';
 
-import { RceeView } from '../rcee/RceeView';
-import { RceePrintPreview } from '../rcee/RceePrintPreview';
-import {
-  createEmptyRcee,
-  createRceeFromLibretto,
-  computeNextRceeNumber,
-  getSavedRcees,
-  saveRceeToArchive,
-  deleteRceeFromArchive,
-} from '../rcee/rceeModel';
+import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
+import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
+import { getRcee2Repository } from '../modules/rcee2/repository';
+import { rcee2Schema } from '../modules/rcee2/schema';
 
 import { ContrattoView } from '../contratti/ContrattoView';
 import { ContrattoPrintPreview } from '../contratti/ContrattoPrintPreview';
@@ -443,8 +437,15 @@ export default function QuoteBuilder() {
   const rcee1s = rcee1State.docs;
   const activeRcee1 = rcee1State.doc;
 
-  const [rcees, setRcees] = useState([]);
-  const [activeRcee, setActiveRcee] = useState(() => createEmptyRcee('1'));
+  const rcee2State = useModuleDocument({
+    moduleId: 'rcee_tipo2',
+    repository: getRcee2Repository(),
+    createEmpty: createEmptyRcee2,
+    isBlank: isRcee2Blank,
+    numberField: 'rcee_number',
+  });
+  const rcees = rcee2State.docs;
+  const activeRcee = rcee2State.doc;
 
   const [contratti, setContratti] = useState([]);
   const [activeContratto, setActiveContratto] = useState(() => createEmptyContratto('1'));
@@ -513,15 +514,6 @@ export default function QuoteBuilder() {
         prev.committente_nome || (prev.macchine_frigo?.length || 0) > 0
           ? prev
           : createEmptyLibretto(computeNextLibrettoNumber(list)),
-      );
-    });
-
-    getSavedRcees().then((list) => {
-      setRcees(list);
-      setActiveRcee((prev) =>
-        prev.responsabile?.ragione_sociale || prev.ubicazione?.indirizzo
-          ? prev
-          : createEmptyRcee(computeNextRceeNumber(list)),
       );
     });
 
@@ -862,47 +854,29 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo RCEE Tipo 2 --- */
-  const handleSaveRcee = async (rceeData) => {
-    const updatedList = await saveRceeToArchive(rceeData);
-    setRcees(updatedList);
-  };
+  const handleNewRcee = () => rcee2State.create();
 
-  const handleDeleteRcee = async (rceeId) => {
-    if (!window.confirm('Eliminare definitivamente questo Rapporto RCEE Tipo 2?')) return;
-    const updatedList = await deleteRceeFromArchive(rceeId);
-    setRcees(updatedList);
-    if (activeRcee.id === rceeId) {
-      setActiveRcee(updatedList[0] || createEmptyRcee(computeNextRceeNumber(updatedList)));
-    }
-  };
-
-  const handleNewRcee = () => {
-    setActiveRcee(createEmptyRcee(computeNextRceeNumber(rcees)));
-  };
-
+  // Dal Libretto: documento nuovo precompilato (resta una bozza finché non si salva)
   const handleCreateRceeFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextRceeNumber(rcees);
-    const draft = createRceeFromLibretto(sourceLibretto, nextNum);
-    setActiveRcee(draft);
+    rcee2State.create();
+    rcee2State.setDoc(createRcee2FromLibretto(sourceLibretto));
     setActiveView('rcee');
     setSidebarOpen(false);
   };
 
   const handlePrintRcee = () => {
-    const previousTitle = document.title;
-    const num = (activeRcee.rcee_number || 'bozza').trim();
-    const client = (
-      activeRcee.responsabile?.ragione_sociale ||
-      activeRcee.responsabile?.cognome ||
-      'Impianto'
-    )
-      .trim()
-      .replace(/\s+/g, '_');
-    document.title = `RCEE_Tipo2_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeRcee;
+    return runPrintFlow({
+      save: async () => {
+        printed = await rcee2State.save();
+      },
+      fileName: () =>
+        buildPrintFileName(
+          'RCEE_Tipo2',
+          printed.rcee_number || 'bozza',
+          (printed.responsabile?.ragione_sociale || printed.responsabile?.cognome || '').trim() || 'Impianto',
+        ),
+    });
   };
 
   /* --- Azioni modulo RCEE Tipo 1 (Caldaie / Gruppi Termici) --- */
@@ -1336,7 +1310,7 @@ export default function QuoteBuilder() {
         setActiveView('rcee1');
         break;
       case 'rcee':
-        setActiveRcee(item.raw);
+        rcee2State.select(item.raw);
         setActiveView('rcee');
         break;
       case 'contratti':
@@ -2190,16 +2164,11 @@ export default function QuoteBuilder() {
               : null}
 
             {activeView === 'rcee'
-              ? React.createElement(RceeView, {
-                  rcees,
-                  activeRcee,
-                  onChangeRcee: setActiveRcee,
-                  onSelectRcee: setActiveRcee,
-                  onNewRcee: handleNewRcee,
-                  onSaveRcee: handleSaveRcee,
-                  onDeleteRcee: handleDeleteRcee,
-                  onPrintRcee: handlePrintRcee,
+              ? React.createElement(Rcee2Module, {
+                  state: rcee2State,
                   issuer: quote.issuer,
+                  onPrint: handlePrintRcee,
+                  isPrinting,
                 })
               : null}
           </main>
@@ -2247,8 +2216,9 @@ export default function QuoteBuilder() {
                 issuer: quote.issuer,
               })
             : activeView === 'rcee'
-              ? React.createElement(RceePrintPreview, {
-                  rcee: activeRcee,
+              ? React.createElement(SchemaPrint, {
+                  schema: rcee2Schema,
+                  doc: activeRcee,
                   issuer: quote.issuer,
                 })
               : activeView === 'rcee1'

@@ -19,17 +19,17 @@
 
 ## 3. Da fare (secondo PLAN.md)
 **Fase 3, in ordine:**
-1. RCEE 2 (`src/rcee/`) ← prossimo
-2. F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
-3. RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto")
-4. Contratti (`computeContrattoAnnualFee`)
-5. Interventi (firma, foto, `money`)
-6. DiCo (CAD come campo `custom`)
-7. Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*)
-8. Preventivo (componente personalizzato su repository/`money`/kit; sconti negativi mostrati)
-9. Note e Calendario (`prefill.date`, corregge il promemoria F-Gas)
-10. Dashboard (legge dai repository)
-11. Smontaggio `QuoteBuilder.jsx` → `core/AppShell.jsx` + registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`), con `React.lazy` per modulo.
+1. [x] RCEE 2 (`src/modules/rcee2`, parti comuni in `src/modules/rceeShared`)
+2. [ ] F-Gas (`src/fgas/`; mantenere `computeFgasDeadlineInfo`, `computeLeakCheckRule`)
+3. [ ] RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto")
+4. [ ] Contratti (`computeContrattoAnnualFee`)
+5. [ ] Interventi (firma, foto, `money`)
+6. [ ] DiCo (CAD come campo `custom`)
+7. [ ] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*)
+8. [ ] Preventivo (componente personalizzato su repository/`money`/kit; sconti negativi mostrati)
+9. [ ] Note e Calendario (`prefill.date`, corregge il promemoria F-Gas)
+10. [ ] Dashboard (legge dai repository)
+11. [ ] Smontaggio `QuoteBuilder.jsx` → `core/AppShell.jsx` + registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`), con `React.lazy` per modulo.
 
 **Fase 4:** menu raggruppato (Oggi/Commerciale/Cantiere/Impianti/Adempimenti) + barra in basso su telefono; tap ≥44px, input 16px; variabili di stile, via Tailwind; tema scuro prima del mount; indicatore sync; `aria-live` e conferma propria al posto di `alert`/`confirm`; segnaposto di caricamento; anteprima A4 ridotta con Stampa su mobile; service worker con precache (`vite-plugin-pwa`); icone maskable e scorciatoie; `logo.png` 1,37 MB → <100 KB; `prefers-reduced-motion`, `dvh`, safe-area.
 

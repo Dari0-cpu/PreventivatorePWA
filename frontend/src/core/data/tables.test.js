@@ -5,9 +5,9 @@ import { MIGRATED_TABLES, TABLES, migratedTables } from './tables';
 import { fakeStorage, freshDb } from './testing/helpers';
 
 describe('tabelle migrate', () => {
-  it('verbali e RCEE Tipo 1 passano dal nucleo dati', () => {
-    expect(MIGRATED_TABLES).toEqual(['verbali_tecnici', 'rcee_tipo1']);
-    expect(Object.keys(migratedTables())).toEqual(['verbali_tecnici', 'rcee_tipo1']);
+  it('verbali e RCEE passano dal nucleo dati', () => {
+    expect(MIGRATED_TABLES).toEqual(['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2']);
+    expect(Object.keys(migratedTables())).toEqual(['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2']);
     expect(Object.keys(migratedTables(['verbali_tecnici', 'inesistente']))).toEqual(['verbali_tecnici']);
   });
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import logoUrl from '../../assets/logo.png';
 import { formatDateIt } from '../../core/forms/datetime';
+import { BLANK_DATE, ReceiptBox, TriTable, dateOrBlank, formatCivico, withUnit } from '../rceeShared/print';
 import {
   CheckBox,
   CheckboxGrid,
@@ -28,61 +29,6 @@ import {
  * mattoncini del kit (core/print). Ogni campo vuoto resta una riga da compilare a penna.
  *   Pag. 1  Sezioni A, B, C, D     Pag. 2  Sezione E (gruppi termici)     Pag. 3  Sezione F
  */
-
-const BLANK_DATE = '____ / ____ / ________';
-const dateOrBlank = (value) => formatDateIt(value) || BLANK_DATE;
-const withUnit = (value, unit) => (String(value ?? '').trim() ? `${String(value).trim()} ${unit}` : '');
-
-function formatCivico(civico) {
-  const clean = String(civico || '').trim();
-  if (!clean) return '';
-  if (/^(s\.?\s*n\.?\s*c\.?|s\.?\s*c\.?)$/i.test(clean)) return 's.n.c.';
-  if (/^(n°|n\.|num)/i.test(clean)) return clean;
-  return `n° ${clean}`;
-}
-
-/** Tabella "voce / Sì No NC" delle sezioni B e D. */
-function TriTable({ items, values }) {
-  const columns = [
-    { id: 'label', label: 'Voce' },
-    ...[
-      ['si', 'Sì'],
-      ['no', 'No'],
-      ['nc', 'NC'],
-    ].map(([value, label]) => ({
-      id: value,
-      label,
-      width: '12mm',
-      align: 'center',
-      render: (row) => <CheckBox checked={row.value === value} />,
-    })),
-  ];
-  return <DataTable columns={columns} rows={items.map((item) => ({ label: item.label, value: values?.[item.key] || '' }))} />;
-}
-
-/** Riquadro per incollare lo scontrino dell'analizzatore di combustione. */
-function ReceiptBox({ label, strumento, taratura }) {
-  return (
-    <div
-      style={{
-        border: '0.35mm dashed #64748b',
-        borderRadius: '1.5mm',
-        padding: '2.5mm 3mm',
-        minHeight: '22mm',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        background: '#fafafa',
-      }}
-    >
-      <div className="pk-label">Spazio per allegare lo scontrino dell’analizzatore di combustione ({label})</div>
-      <div className="pk-note">
-        Strumento: <strong>{strumento || '____________________'}</strong> · Taratura valida fino al:{' '}
-        <strong>{taratura ? formatDateIt(taratura) : BLANK_DATE}</strong>
-      </div>
-    </div>
-  );
-}
 
 function PaginaAD({ rcee, issuer }) {
   const ub = rcee.ubicazione || {};

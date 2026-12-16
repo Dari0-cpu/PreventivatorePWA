@@ -1,21 +1,33 @@
-// frontend/src/rcee/rceeModel.js
-import { supabase } from '../lib/supabase';
-import { makeId } from '../quote/quoteModel';
-import { parseMeasure } from '../core/measure';
-import { QUALIFICHE_RESPONSABILE } from '../libretto/librettoModel';
+// RCEE Tipo 2 (gruppi frigo / pompe di calore): dati e regole del modulo. Campi e stampa
+// stanno in schema.js e print.jsx; l'archivio è il repository condiviso (core/data).
+import { parseMeasure } from '../../core/measure';
+import { QUALIFICHE_RESPONSABILE } from '../../libretto/librettoModel';
+import { makeId } from '../../quote/quoteModel';
+import { isRceeBlank } from '../rceeShared/model';
 
-const RCEE_STORAGE_KEY = 'crima_rcee_tipo2_archive_v1';
+export const RCEE2_TABLE = 'rcee_tipo2';
 
 export { QUALIFICHE_RESPONSABILE };
 
-export const CONTROLLI_SEZ_B = [
+export const TIPI_CONTROLLO_T2 = [
+  { value: 'prima_messa_in_esercizio', label: 'Prima messa in esercizio' },
+  { value: 'periodico', label: 'Controllo periodico' },
+  { value: 'straordinario', label: 'Straordinario / Sostituzione' },
+];
+
+export const MODALITA_PROVA_T2 = [
+  { value: 'raffrescamento', label: 'Raffrescamento' },
+  { value: 'riscaldamento', label: 'Riscaldamento' },
+];
+
+export const CONTROLLI_T2_SEZ_B = [
   { key: 'libretto_presente', label: 'Libretto di impianto presente' },
   { key: 'libretto_compilato', label: 'Libretto compilato in tutte le sue parti' },
   { key: 'dico_presente', label: 'Dichiarazione di Conformità (D.M. 37/08) presente' },
   { key: 'libretti_uso_presenti', label: 'Libretti di uso e manutenzione apparecchi presenti' },
 ];
 
-export const CONTROLLI_SEZ_D = [
+export const CONTROLLI_T2_SEZ_D = [
   { key: 'locale_idoneo', label: 'Locale / luogo di installazione idoneo' },
   { key: 'aperture_ventilazione_adeguate', label: 'Dimensioni aperture di ventilazione adeguate' },
   { key: 'aperture_libere', label: 'Aperture di ventilazione libere da ostruzioni' },
@@ -35,7 +47,7 @@ export const CONTROLLI_SEZ_D = [
   },
 ];
 
-export const CHECKLIST_SEZ_F = [
+export const CHECKLIST_T2_SEZ_F = [
   {
     key: 'isolamento_canali',
     label: 'Isolamento dei canali di distribuzione aria fredda/calda nei locali non climatizzati',
@@ -54,7 +66,27 @@ export const CHECKLIST_SEZ_F = [
   },
 ];
 
-export function createEmptyRceeGruppoFrigo(index = 1, overrides = {}) {
+/** Misure e verifiche da rilevare sul posto: vuote = spazio da compilare a penna in stampa. */
+const MISURE_GRUPPO_FRIGO = {
+  modalita_prova: '',
+  circuito_controllato: '',
+  assenza_perdite_gas: '',
+  filtri_puliti: '',
+  leak_detector: '',
+  scambiatori_puliti: '',
+  t_surriscaldamento: '',
+  t_sottoraffreddamento: '',
+  t_condensazione: '',
+  t_evaporazione: '',
+  t_ing_esterno: '',
+  t_usc_esterno: '',
+  t_ing_utenze: '',
+  t_usc_utenze: '',
+  potenza_assorbita_misurata_kw: '',
+  corrente_misurata_a: '',
+};
+
+export function createEmptyRcee2GruppoFrigo(index = 1, overrides = {}) {
   return {
     id: makeId('rcee_gf'),
     sigla: `GF ${index}`,
@@ -71,32 +103,15 @@ export function createEmptyRceeGruppoFrigo(index = 1, overrides = {}) {
     potenza_assorbita_risc_kw: '',
     num_circuiti: '1',
 
-    // --- Campi misurati sul posto (vuoti = ____ in stampa) ---
-    modalita_prova: '', // '' | 'raffrescamento' | 'riscaldamento'
-    circuito_controllato: '',
-    assenza_perdite_gas: '', // '' | 'si' | 'no'
-    filtri_puliti: '', // '' | 'si' | 'no' | 'nc'
-    leak_detector: '', // '' | 'si' | 'no' | 'nc'
-    scambiatori_puliti: '', // '' | 'si' | 'no' | 'nc'
-    t_surriscaldamento: '',
-    t_sottoraffreddamento: '',
-    t_condensazione: '',
-    t_evaporazione: '',
-    t_ing_esterno: '',
-    t_usc_esterno: '',
-    t_ing_utenze: '',
-    t_usc_utenze: '',
-    potenza_assorbita_misurata_kw: '',
-    corrente_misurata_a: '',
+    ...MISURE_GRUPPO_FRIGO,
     ...overrides,
   };
 }
 
-export function createEmptyRcee(rceeNumber = '1') {
-  const now = new Date().toISOString();
+/** RCEE Tipo 2 nuovo, senza id né numero: li assegna il primo salvataggio. */
+export function createEmptyRcee2() {
   return {
-    id: makeId('rcee'),
-    rcee_number: String(rceeNumber || '1'),
+    rcee_number: '',
     source_libretto_id: '',
     source_libretto_number: '',
     codice_catasto: '',
@@ -125,9 +140,9 @@ export function createEmptyRcee(rceeNumber = '1') {
     potenza_termica_tot_kw: '',
 
     responsabile: {
-        qualifica: 'proprietario',
-        cognome: '',
-        nome: '',
+      qualifica: 'proprietario',
+      cognome: '',
+      nome: '',
       codice_fiscale: '',
       ragione_sociale: '',
       p_iva: '',
@@ -172,7 +187,7 @@ export function createEmptyRcee(rceeNumber = '1') {
     },
 
     // Sezione E: Gruppi Frigo / PdC
-    gruppi_frigo: [createEmptyRceeGruppoFrigo(1)],
+    gruppi_frigo: [createEmptyRcee2GruppoFrigo(1)],
 
     // Sezione F: Check-list, esito e firme
     checklist: {
@@ -189,27 +204,23 @@ export function createEmptyRcee(rceeNumber = '1') {
     tecnico_nome: 'Mario Pimpini',
     patentino_fgas: '',
 
-    created_at: now,
-    updated_at: now,
   };
 }
 
 /** Genera un RCEE Tipo 2 precompilato dal Libretto Impianto con misure vuote (____) per il sopralluogo. */
-export function createRceeFromLibretto(libretto, nextRceeNumber = '1') {
-  const base = createEmptyRcee(nextRceeNumber);
+export function createRcee2FromLibretto(libretto) {
+  const base = createEmptyRcee2();
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
   const macchine = Array.isArray(libretto?.macchine_frigo) ? libretto.macchine_frigo : [];
 
-  const parseNum = parseMeasure;
-
-  const totFrigo = macchine.reduce((s, m) => s + parseNum(m.potenza_frigorifera_kw), 0);
-  const totRisc = macchine.reduce((s, m) => s + parseNum(m.potenza_termica_kw), 0);
+  const totFrigo = macchine.reduce((s, m) => s + parseMeasure(m.potenza_frigorifera_kw), 0);
+  const totRisc = macchine.reduce((s, m) => s + parseMeasure(m.potenza_termica_kw), 0);
 
   const gruppiFrigo =
     macchine.length > 0
       ? macchine.map((m, idx) =>
-          createEmptyRceeGruppoFrigo(idx + 1, {
+          createEmptyRcee2GruppoFrigo(idx + 1, {
             sigla: m.sigla || `GF ${idx + 1}`,
             fabbricante: m.fabbricante || '',
             modello: m.modello || '',
@@ -226,7 +237,7 @@ export function createRceeFromLibretto(libretto, nextRceeNumber = '1') {
             num_circuiti: m.num_circuiti || '1',
           }),
         )
-      : [createEmptyRceeGruppoFrigo(1)];
+      : [createEmptyRcee2GruppoFrigo(1)];
 
   const respNameFallback =
     !resp.ragione_sociale && !resp.cognome && !resp.nome
@@ -287,201 +298,23 @@ export function createRceeFromLibretto(libretto, nextRceeNumber = '1') {
   };
 }
 
-/** Svuota tutte le misure strumentali e i controlli sul campo per stampare un modulo compilabile a penna. */
-export function clearFieldMeasurements(rcee) {
-  const emptyD = {};
-  CONTROLLI_SEZ_D.forEach((c) => {
-    emptyD[c.key] = '';
-  });
-
+/** Svuota data, orari, controlli, esito e misure per stampare un modulo a penna. */
+export function clearRcee2FieldMeasurements(rcee) {
   return {
     ...rcee,
     data_controllo: '',
     ora_arrivo: '',
     ora_partenza: '',
-    controlli_impianto: emptyD,
+    controlli_impianto: Object.fromEntries(CONTROLLI_T2_SEZ_D.map((c) => [c.key, ''])),
     impianto_puo_funzionare: '',
-    gruppi_frigo: (rcee.gruppi_frigo || []).map((g) => ({
-      ...g,
-      modalita_prova: '',
-      circuito_controllato: '',
-      assenza_perdite_gas: '',
-      filtri_puliti: '',
-      leak_detector: '',
-      scambiatori_puliti: '',
-      t_surriscaldamento: '',
-      t_sottoraffreddamento: '',
-      t_condensazione: '',
-      t_evaporazione: '',
-      t_ing_esterno: '',
-      t_usc_esterno: '',
-      t_ing_utenze: '',
-      t_usc_utenze: '',
-      potenza_assorbita_misurata_kw: '',
-      corrente_misurata_a: '',
-    })),
+    gruppi_frigo: (rcee.gruppi_frigo || []).map((g) => ({ ...g, ...MISURE_GRUPPO_FRIGO })),
   };
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastRceeSyncError = '';
+export {
+  rceeSearchText as rcee2SearchText,
+  rceeToRow as rcee2ToRow,
+  rceeResponsabileName as rcee2ResponsabileName,
+} from '../rceeShared/model';
 
-export function getLastRceeSyncError() {
-  return lastRceeSyncError;
-}
-
-function readLocalRcees() {
-  try {
-    const raw = window.localStorage.getItem(RCEE_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalRcees(list) {
-  try {
-    window.localStorage.setItem(RCEE_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextRceeNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.rcee_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedRcees() {
-  const localList = readLocalRcees();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('rcee_tipo2')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalRcees(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastRceeSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastRceeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveRceeToArchive(rcee) {
-  const now = new Date().toISOString();
-  lastRceeSyncError = '';
-
-  const entry = {
-    ...rcee,
-    id: rcee.id || makeId('rcee'),
-    created_at: rcee.created_at || now,
-    updated_at: now,
-  };
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune]
-        .filter(Boolean)
-        .join(', ');
-      const clientName =
-        entry.responsabile?.ragione_sociale ||
-        [entry.responsabile?.cognome, entry.responsabile?.nome].filter(Boolean).join(' ') ||
-        '';
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('rcee_tipo2').upsert(
-        {
-          id: cleanEntry.id,
-          rcee_number: String(cleanEntry.rcee_number || '').trim(),
-          codice_catasto: String(cleanEntry.codice_catasto || '').trim(),
-          control_date: String(cleanEntry.data_controllo || ''),
-          client_name: clientName.trim(),
-          location: loc,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastRceeSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastRceeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalRcees();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
-  );
-  writeLocalRcees(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedRcees();
-  }
-  return sortedLocal;
-}
-
-export async function deleteRceeFromArchive(rceeId) {
-  lastRceeSyncError = '';
-  const nextLocal = readLocalRcees().filter((item) => item.id !== rceeId);
-  writeLocalRcees(nextLocal);
-
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('rcee_tipo2').delete().eq('id', rceeId);
-      if (!error) return await getSavedRcees();
-      lastRceeSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastRceeSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return nextLocal;
-}
+export const isRcee2Blank = (r) => isRceeBlank(r, r?.gruppi_frigo);

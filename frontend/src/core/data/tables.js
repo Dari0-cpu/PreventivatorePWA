@@ -1,5 +1,6 @@
 import { computeQuoteTotals } from '../../lib/totals';
 import { rcee1ToRow } from '../../modules/rcee1/model';
+import { rcee2ToRow } from '../../modules/rcee2/model';
 import { verbaleToRow } from '../../modules/verbali/model';
 
 /**
@@ -63,12 +64,7 @@ export const TABLES = {
     table: 'rcee_tipo2',
     legacyKey: 'crima_rcee_tipo2_archive_v1',
     numberField: 'rcee_number',
-    toRow: (d) => ({
-      rcee_number: text(d.rcee_number),
-      codice_catasto: text(d.codice_catasto),
-      control_date: text(d.data_controllo),
-      client_name: personName(d.responsabile),
-    }),
+    toRow: rcee2ToRow,
   },
   contratti_manutenzione: {
     table: 'contratti_manutenzione',
@@ -153,7 +149,7 @@ export const TABLE_NAMES = Object.keys(TABLES);
  * continua a leggere e scrivere le proprie chiavi: il nucleo non deve toccarle.
  * Ogni modulo migrato aggiunge qui la sua tabella.
  */
-export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1'];
+export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2'];
 
 export function migratedTables(names = MIGRATED_TABLES) {
   return Object.fromEntries(names.filter((name) => TABLES[name]).map((name) => [name, TABLES[name]]));
