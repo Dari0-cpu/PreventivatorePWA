@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import html2pdf from 'html2pdf.js';
 import { useQuote } from './useQuote';
 import { IssuerPanel } from './IssuerPanel';
 import { ClientPanel } from './ClientPanel';
@@ -10,6 +9,7 @@ import { QuotePreview } from './QuotePreview';
 import { TotalsBar } from './TotalsBar';
 import { Panel } from '../components/Panel';
 import { useAuth } from '../core/auth/authContext';
+import { buildPrintFileName, usePrint } from '../core/print/usePrint';
 import { NotesView } from '../notes/NotesView';
 import { CalendarView } from '../calendar/CalendarView';
 import { DicoView } from '../dico/DicoView';
@@ -465,19 +465,26 @@ export default function QuoteBuilder() {
 
   const [archiveQuery, setArchiveQuery] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const { print: runPrintFlow, isPrinting, error: printError, clearError: clearPrintError } = usePrint();
   const [newNoteTrigger, setNewNoteTrigger] = useState(0);
   const [jumpTodayTrigger, setJumpTodayTrigger] = useState(0);
   const [calendarPrefill, setCalendarPrefill] = useState(null);
 
   const fileInputRef = useRef(null);
 
-  const getPdfFileName = () => {
-    const num = (quote.quote_number || '').trim();
-    const client = (quote.client?.name || '').trim() || 'Cliente';
-    const clean = (str) => str.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_');
-    return num ? `Preventivo_${clean(num)}_${clean(client)}` : `Preventivo_${clean(client)}`;
-  };
+  const getPdfFileName = () =>
+    buildPrintFileName('Preventivo', quote.quote_number, (quote.client?.name || '').trim() || 'Cliente');
+
+  // Errore di salvataggio durante la stampa: lo mostra nella pillola di stato
+  useEffect(() => {
+    if (!printError) return undefined;
+    setSaveNotice(printError);
+    const timer = window.setTimeout(() => {
+      setSaveNotice('');
+      clearPrintError();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [printError, clearPrintError]);
 
   useEffect(() => {
     getSavedQuotes().then(setArchivedQuotes);
@@ -677,73 +684,14 @@ export default function QuoteBuilder() {
     event.target.value = '';
   };
 
-  const handlePrint = () => {
-    handleSaveQuote();
-    setMobilePreview(false);
-    const previousTitle = document.title;
-    document.title = getPdfFileName();
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 60);
-  };
-
-  const handleDownloadPdf = async () => {
-    await handleSaveQuote();
-    const element = document.getElementById('documento-preventivo');
-    if (!element) return;
-
-    try {
-      setIsGeneratingPdf(true);
-      const opt = {
-        margin: [12, 12, 20, 12],
-        filename: `${getPdfFileName()}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'] },
-      };
-
-      const worker = html2pdf().set(opt).from(element).toPdf();
-      const pdf = await worker.get('pdf');
-      const totalPages = pdf.internal.getNumberOfPages();
-
-      const leftText = [
-        quote.issuer.name || 'CRI.MA. IMPIANTI S.R.L.',
-        quote.issuer.address,
-        quote.issuer.vat ? `P.IVA ${quote.issuer.vat}` : '',
-      ]
-        .filter(Boolean)
-        .join('  ·  ');
-
-      const rightText = [quote.issuer.phone, quote.issuer.email]
-        .filter(Boolean)
-        .join('  ·  ');
-
-      for (let i = 1; i <= totalPages; i += 1) {
-        pdf.setPage(i);
-        pdf.setDrawColor(203, 213, 225);
-        pdf.setLineWidth(0.3);
-        pdf.line(12, 282, 198, 282);
-
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(6.8);
-        pdf.setTextColor(100, 116, 139);
-        pdf.text(leftText, 12, 286.5, { maxWidth: 112 });
-        if (rightText) {
-          pdf.text(`${rightText}  |  Pag. ${i}/${totalPages}`, 198, 286.5, {
-            align: 'right',
-          });
-        } else {
-          pdf.text(`Pag. ${i}/${totalPages}`, 198, 286.5, { align: 'right' });
-        }
-      }
-
-      await worker.save();
-    } finally {
-      setIsGeneratingPdf(false);
-    }
-  };
+  // Stampa e "Salva come PDF" sono lo stesso flusso: salva, poi apre la stampa del browser
+  // (nella finestra si sceglie "Salva come PDF"). Il nome del file è il titolo della pagina.
+  const handlePrint = () =>
+    runPrintFlow({
+      fileName: getPdfFileName,
+      save: handleSaveQuote,
+      prepare: () => setMobilePreview(false),
+    });
 
   const handleNewQuote = async () => {
     const hasContent = quote.client.name.trim() || quote.object_title.trim();
@@ -1848,13 +1796,19 @@ export default function QuoteBuilder() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={handleDownloadPdf}
-                    disabled={isGeneratingPdf}
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                    title="Si apre la stampa del browser: scegli «Salva come PDF»"
                   >
                     <IconDownload />
-                    {isGeneratingPdf ? 'Creazione…' : 'Scarica PDF'}
+                    {isPrinting ? 'Preparazione…' : 'Salva come PDF'}
                   </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handlePrint}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                  >
                     <IconPrinter />
                     Stampa
                   </button>
