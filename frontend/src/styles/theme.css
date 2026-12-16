@@ -145,6 +145,7 @@ a {
   gap: 4px;
   padding: 10px 12px;
   flex: 1;
+  overflow-y: auto;
 }
 
 .sidebar-section-label {
@@ -2790,4 +2791,36 @@ a {
   html[data-theme='dark'] .cnt-profile-card.is-selected strong {
     color: #86efac;
   }
+}
+/* ---------- Login ---------- */
+.auth-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.auth-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.auth-card .input {
+  font-size: 16px;
+}
+.auth-error {
+  font-size: 13px;
+  color: #b91c1c;
 }

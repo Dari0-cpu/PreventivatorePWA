@@ -1,0 +1,16 @@
+# Segreti e config locali
+.cursor/mcp.json
+.env
+.env.*
+!.env.example
+
+# Graphify
+graphify-out/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+.DS_Store
+Thumbs.db

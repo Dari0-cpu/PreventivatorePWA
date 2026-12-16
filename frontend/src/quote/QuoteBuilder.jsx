@@ -9,6 +9,7 @@ import { TermsPanel } from './TermsPanel';
 import { QuotePreview } from './QuotePreview';
 import { TotalsBar } from './TotalsBar';
 import { Panel } from '../components/Panel';
+import { useAuth } from '../core/auth/authContext';
 import { NotesView } from '../notes/NotesView';
 import { CalendarView } from '../calendar/CalendarView';
 import { DicoView } from '../dico/DicoView';
@@ -380,6 +381,7 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
 };
 
 export default function QuoteBuilder() {
+  const { session, signOut } = useAuth();
   const {
     quote,
     clients,
@@ -1803,6 +1805,11 @@ export default function QuoteBuilder() {
           <div className="sidebar-footer">
             <span>{quote.issuer.vat ? `P.IVA ${quote.issuer.vat}` : 'Dati azienda configurabili'}</span>
             <span style={{ opacity: 0.8 }}>{clients.length} clienti in rubrica</span>
+            {session ? (
+              <button type="button" className="btn" onClick={signOut}>
+                Esci
+              </button>
+            ) : null}
           </div>
         </aside>
 
