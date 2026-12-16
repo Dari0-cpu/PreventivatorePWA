@@ -1,0 +1,406 @@
+/* ==========================================================================
+   Kit di stampa A4. Misure in mm, tipografia in pt, un solo punto di verità
+   per colori e scala dei caratteri. Tutte le classi iniziano con `pk-`.
+   Il marchio si cambia da `--pk-brand`.
+   ========================================================================== */
+
+.pk-doc {
+  /* marchio e colori */
+  --pk-brand: var(--acc, #14532d);
+  --pk-brand-soft: var(--acc-soft, #f0fdf4);
+  --pk-ink: #111827;
+  --pk-ink-2: #334155;
+  --pk-muted: #64748b;
+  --pk-line: #cbd5e1;
+  --pk-line-soft: #e2e8f0;
+
+  /* scala tipografica */
+  --pk-fs-xs: 7pt;
+  --pk-fs-sm: 8pt;
+  --pk-fs-base: 9pt;
+  --pk-fs-md: 10pt;
+  --pk-fs-lg: 13pt;
+  --pk-fs-xl: 17pt;
+  --pk-leading: 1.4;
+
+  /* misure pagina (devono coincidere con @page pk) */
+  --pk-page-w: 210mm;
+  --pk-page-h: 297mm;
+  --pk-margin-t: 12mm;
+  --pk-margin-x: 14mm;
+  --pk-margin-b: 18mm;
+
+  /* spaziature */
+  --pk-gap: 3mm;
+  --pk-gap-lg: 5mm;
+
+  box-sizing: border-box;
+  width: var(--pk-page-w);
+  min-height: var(--pk-page-h);
+  margin: 0 auto;
+  padding: var(--pk-margin-t) var(--pk-margin-x) var(--pk-margin-b);
+  background: #ffffff;
+  color: var(--pk-ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: var(--pk-fs-base);
+  line-height: var(--pk-leading);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  page: pk;
+}
+
+.pk-doc *,
+.pk-doc *::before,
+.pk-doc *::after {
+  box-sizing: border-box;
+}
+
+/* ---- Struttura a tabella: intestazione/piè di pagina ripetuti ---- */
+.pk-flow {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pk-flow > thead > tr > td,
+.pk-flow > tbody > tr > td,
+.pk-flow > tfoot > tr > td {
+  padding: 0;
+  border: none;
+  vertical-align: top;
+}
+
+.pk-running-header,
+.pk-running-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pk-gap);
+  font-size: var(--pk-fs-xs);
+  color: var(--pk-muted);
+}
+
+.pk-running-header {
+  padding-bottom: 1.5mm;
+  margin-bottom: var(--pk-gap);
+  border-bottom: 0.25mm solid var(--pk-line-soft);
+}
+
+.pk-running-footer {
+  padding-top: 1.5mm;
+  margin-top: var(--pk-gap-lg);
+  border-top: 0.25mm solid var(--pk-line);
+}
+
+/* ---- Testata ---- */
+.pk-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--pk-gap-lg);
+  padding-bottom: var(--pk-gap);
+  margin-bottom: var(--pk-gap-lg);
+  border-bottom: 0.7mm solid var(--pk-brand);
+}
+
+.pk-header-issuer {
+  display: flex;
+  align-items: center;
+  gap: var(--pk-gap);
+  min-width: 0;
+}
+
+.pk-logo {
+  height: 14mm;
+  width: auto;
+}
+
+.pk-issuer-name {
+  font-size: var(--pk-fs-md);
+  font-weight: 700;
+}
+
+.pk-issuer-contact {
+  font-size: var(--pk-fs-xs);
+  color: var(--pk-muted);
+}
+
+.pk-header-doc {
+  text-align: right;
+}
+
+.pk-title {
+  margin: 0;
+  font-size: var(--pk-fs-xl);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--pk-brand);
+}
+
+.pk-subtitle {
+  font-size: var(--pk-fs-sm);
+  color: var(--pk-ink-2);
+}
+
+.pk-header-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pk-gap);
+  font-size: var(--pk-fs-sm);
+  color: var(--pk-ink-2);
+}
+
+/* ---- Sezioni ---- */
+.pk-section {
+  margin-bottom: var(--pk-gap-lg);
+}
+
+.pk-section-title {
+  margin: 0 0 var(--pk-gap);
+  padding: 1mm 2mm;
+  font-size: var(--pk-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pk-brand);
+  background: var(--pk-brand-soft);
+  border-left: 1mm solid var(--pk-brand);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.pk-section > * + * {
+  margin-top: var(--pk-gap);
+}
+
+.pk-avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* ---- Coppie etichetta / valore ---- */
+.pk-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1.5mm var(--pk-gap);
+  margin: 0;
+}
+
+.pk-cell {
+  min-width: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pk-label {
+  margin: 0;
+  font-size: var(--pk-fs-xs);
+  font-weight: 600;
+  color: var(--pk-muted);
+}
+
+.pk-value {
+  margin: 0;
+  min-height: 4.6mm;
+  padding-bottom: 0.4mm;
+  border-bottom: 0.2mm solid var(--pk-line-soft);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* riga lasciata vuota: si compila a penna */
+.pk-blank {
+  display: inline-block;
+  width: 100%;
+  height: 4mm;
+}
+
+.pk-value.is-blank {
+  border-bottom-color: var(--pk-line);
+}
+
+/* ---- Caselle ---- */
+.pk-check-list {
+  display: grid;
+  gap: 1mm var(--pk-gap);
+  margin: 1mm 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5mm;
+  break-inside: avoid;
+}
+
+.pk-box {
+  position: relative;
+  flex: none;
+  width: 3.2mm;
+  height: 3.2mm;
+  margin-top: 0.4mm;
+  border: 0.3mm solid var(--pk-ink-2);
+  border-radius: 0.5mm;
+  background: #ffffff;
+}
+
+.pk-box.is-checked::after {
+  content: '';
+  position: absolute;
+  left: 0.55mm;
+  top: -0.1mm;
+  width: 1.2mm;
+  height: 2.4mm;
+  border: solid var(--pk-brand);
+  border-width: 0 0.5mm 0.5mm 0;
+  transform: rotate(40deg);
+}
+
+/* ---- Tabelle ---- */
+.pk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pk-fs-sm);
+}
+
+.pk-table thead {
+  display: table-header-group;
+}
+
+.pk-table th {
+  padding: 1mm 1.5mm;
+  font-weight: 700;
+  text-align: left;
+  color: #ffffff;
+  background: var(--pk-brand);
+}
+
+.pk-table td {
+  padding: 1mm 1.5mm;
+  vertical-align: top;
+  border-bottom: 0.2mm solid var(--pk-line-soft);
+  overflow-wrap: anywhere;
+}
+
+.pk-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pk-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.pk-table-blank td {
+  height: 6.5mm;
+}
+
+.pk-table-empty {
+  color: var(--pk-muted);
+  text-align: center;
+}
+
+/* ---- Firme ---- */
+.pk-signatures {
+  display: grid;
+  gap: var(--pk-gap-lg);
+  margin-top: var(--pk-gap-lg);
+}
+
+.pk-signature-box {
+  height: 18mm;
+  border-bottom: 0.3mm solid var(--pk-ink-2);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pk-signature-img {
+  max-width: 100%;
+  max-height: 17mm;
+  object-fit: contain;
+}
+
+.pk-signature-name {
+  font-size: var(--pk-fs-xs);
+  color: var(--pk-ink-2);
+}
+
+/* ---- Note ---- */
+.pk-notes-body {
+  min-height: 12mm;
+  padding: 1.5mm 2mm;
+  border: 0.2mm solid var(--pk-line);
+  border-radius: 1mm;
+  overflow-wrap: anywhere;
+}
+
+.pk-pre {
+  white-space: pre-wrap;
+}
+
+/* ---- Foto ---- */
+.pk-photo-list {
+  display: grid;
+  gap: var(--pk-gap);
+  margin: 1mm 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 1mm;
+}
+
+.pk-photo-img {
+  width: 100%;
+  max-height: 70mm;
+  object-fit: contain;
+  background: #f8fafc;
+  border: 0.2mm solid var(--pk-line-soft);
+}
+
+.pk-photo-caption {
+  font-size: var(--pk-fs-xs);
+  color: var(--pk-ink-2);
+}
+
+/* ---- Salto pagina ---- */
+.pk-page-break {
+  break-after: page;
+  page-break-after: always;
+  height: 0;
+}
+
+/* ---- Pagina di stampa ----
+   Pagina con nome: vale SOLO per i documenti del kit (`page: pk`), così le vecchie
+   stampe, che usano ancora il @page globale di index.css, restano identiche. */
+@page pk {
+  size: A4 portrait;
+  margin: 12mm 14mm 18mm 14mm;
+
+  @bottom-right {
+    content: 'Pag. ' counter(page) ' / ' counter(pages);
+    font-family: 'Inter', Arial, sans-serif;
+    font-size: 7pt;
+    color: #64748b;
+  }
+}
+
+@media print {
+  .pk-doc {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}
+
+@media screen {
+  .pk-doc {
+    box-shadow: 0 1px 6px rgba(15, 23, 42, 0.18);
+  }
+}

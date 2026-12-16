@@ -1,7 +1,7 @@
 import React from 'react';
-import { parseAmount } from '../../money';
+import { formatEuro } from '../../money';
 
-const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+
 
 /**
  * Numero tecnico (kg, kW, ore): testo libero, riletto con `parseMeasure`
@@ -29,7 +29,6 @@ export function NumberField({ id, field, value, onChange, readOnly }) {
 /** Importo in euro: testo libero ("1.250,50", "€ 50"), letto con `parseAmount`. */
 export function AmountField({ id, field, value, onChange, readOnly }) {
   const raw = value === null || value === undefined ? '' : String(value);
-  const parsed = parseAmount(raw);
   const showPreview = raw.trim() !== '' && !/^-?\d+$/.test(raw.trim());
 
   return (
@@ -47,7 +46,7 @@ export function AmountField({ id, field, value, onChange, readOnly }) {
         />
         <span className="muted small">{field.unit || '€'}</span>
       </div>
-      {showPreview ? <span className="field-hint sf-preview">= {euro.format(parsed)}</span> : null}
+      {showPreview ? <span className="field-hint sf-preview">= {formatEuro(raw)}</span> : null}
     </div>
   );
 }
