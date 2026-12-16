@@ -144,3 +144,29 @@ describe('normalizeOptions', () => {
     ]);
   });
 });
+
+describe('repeater nello schema', () => {
+  const rep = (fields) => ({
+    id: 'd',
+    sections: [{ id: 's', fields: [{ id: 'r', type: 'repeater', label: 'R', fields }] }],
+  });
+
+  it('valida i campi figli', () => {
+    expect(() => defineSchema(rep([{ id: 'a', type: 'text', label: 'A' }]))).not.toThrow();
+    expect(() => defineSchema(rep([{ id: 'a', type: 'boh', label: 'A' }]))).toThrow(/sconosciuto/);
+    expect(() =>
+      defineSchema(rep([{ id: 'a', type: 'text', label: 'A' }, { id: 'a', type: 'text', label: 'B' }])),
+    ).toThrow(/campo duplicato/);
+  });
+
+  it('non ammette repeater dentro repeater', () => {
+    expect(() =>
+      defineSchema(rep([{ id: 'in', type: 'repeater', label: 'In', fields: [{ id: 'a', type: 'text', label: 'A' }] }])),
+    ).toThrow(/annidati/);
+  });
+
+  it('when riceve anche il documento radice', () => {
+    expect(isVisible({ when: (row, root) => row.a && root.b }, { a: 1 }, { b: 1 })).toBeTruthy();
+    expect(isVisible({ when: (row, root) => row.a && root.b }, { a: 1 }, { b: 0 })).toBe(false);
+  });
+});

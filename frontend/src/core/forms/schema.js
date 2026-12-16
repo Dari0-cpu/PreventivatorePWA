@@ -97,10 +97,10 @@ export function optionLabel(field, value) {
 /* ----------------------------- condizioni ----------------------------- */
 
 /** Vero se l'elemento (sezione o campo) va mostrato per questo documento. */
-export function isVisible(item, doc) {
+export function isVisible(item, doc, root) {
   if (typeof item.when !== 'function') return true;
   try {
-    return Boolean(item.when(doc));
+    return Boolean(item.when(doc, root));
   } catch {
     return false; // una condizione che esplode non deve rompere la schermata
   }

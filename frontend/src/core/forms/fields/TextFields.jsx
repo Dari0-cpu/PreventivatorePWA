@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { useSpeechToText } from '../../../hooks/useSpeechToText';
 
 export function TextField({ id, field, value, onChange, readOnly }) {
@@ -20,7 +20,9 @@ export function TextField({ id, field, value, onChange, readOnly }) {
 /** Testo multiriga con dettatura vocale (dove il browser la supporta). */
 export function TextAreaField({ id, field, value, onChange, readOnly }) {
   const valueRef = useRef(value);
-  valueRef.current = value;
+  useLayoutEffect(() => {
+    valueRef.current = value;
+  });
 
   const speech = useSpeechToText({
     onFinalTranscript: (text) => {

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FieldRenderer } from './FieldRenderer';
-import { fieldPath, isVisible, schemaTabs, sectionTab, visibleFields, visibleSections } from './schema';
+import { fieldPath, schemaTabs, sectionTab, visibleFields, visibleSections } from './schema';
 import './forms.css';
 
 /**
@@ -106,4 +106,4 @@ export function SchemaForm({
   );
 }
 
-export { isVisible };
+
