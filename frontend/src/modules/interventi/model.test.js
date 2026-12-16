@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeInterventoTotals } from './interventoModel';
+import { computeInterventoTotals } from './model';
 
 describe('computeInterventoTotals', () => {
   it('calcola manodopera, materiali, imponibile e IVA', () => {

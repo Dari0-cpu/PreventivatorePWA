@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { isAttachmentRef } from '../../data/attachments';
 import { AttachmentImage } from '../AttachmentImage';
 import { useFormServices } from '../services';
 
@@ -7,6 +8,8 @@ import { useFormServices } from '../services';
  * (Blob in IndexedDB, upload in coda) e il documento tiene `[{ id, path, caption }]`.
  * Rimuovere una foto dal documento NON cancella il file: potrebbe servire a una
  * versione già salvata del documento.
+ * `field.tags` (es. ['Prima', 'Dopo']) aggiunge una scelta per foto, salvata in
+ * `field.tagKey`; `field.defaultTag` è quella delle foto nuove.
  */
 export function FotoField({ id, field, value, onChange, readOnly }) {
   const { getAttachments, compressImage } = useFormServices();
@@ -27,7 +30,8 @@ export function FotoField({ id, field, value, onChange, readOnly }) {
       const added = [];
       for (const file of files) {
         const blob = await compressImage(file, { maxSize: field.maxSize || 1600 });
-        added.push(await getAttachments().add(blob, { caption: '' }));
+        const ref = await getAttachments().add(blob, { caption: '' });
+        added.push(field.defaultTag ? { ...ref, [field.tagKey]: field.defaultTag } : ref);
       }
       onChange([...photos, ...added]);
     } catch (err) {
@@ -39,6 +43,8 @@ export function FotoField({ id, field, value, onChange, readOnly }) {
 
   const setCaption = (index, caption) =>
     onChange(photos.map((photo, i) => (i === index ? { ...photo, caption } : photo)));
+  const setTag = (index, tag) =>
+    onChange(photos.map((photo, i) => (i === index ? { ...photo, [field.tagKey]: tag } : photo)));
   const removePhoto = (index) => onChange(photos.filter((_, i) => i !== index));
 
   return (
@@ -48,10 +54,26 @@ export function FotoField({ id, field, value, onChange, readOnly }) {
           {photos.map((photo, index) => (
             <li className="sf-foto-item" key={photo.id || index}>
               <AttachmentImage
-                value={photo.id ? photo : photo.src || photo}
+                value={isAttachmentRef(photo) ? photo : photo.src || photo}
                 alt={photo.caption || `Foto ${index + 1}`}
                 className="sf-foto-thumb"
               />
+              {field.tags ? (
+                <div className="chip-row" style={{ gap: 4 }}>
+                  {field.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      aria-pressed={photo[field.tagKey] === tag}
+                      disabled={readOnly}
+                      className={`chip ${photo[field.tagKey] === tag ? 'is-chip-selected' : ''}`}
+                      onClick={() => setTag(index, tag)}
+                    >
+                      {tag}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <input
                 className="input"
                 type="text"

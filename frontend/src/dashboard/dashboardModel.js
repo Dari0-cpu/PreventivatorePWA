@@ -2,7 +2,7 @@
 import { computeContrattoAnnualFee } from '../modules/contratti/model';
 import { formatDate, todayIso } from '../lib/format';
 import { parseAmount } from '../core/money';
-import { computeInterventoTotals, getInterventoLocationString } from '../interventi/interventoModel';
+import { computeInterventoTotals, getInterventoLocationString } from '../modules/interventi/model';
 import {
   computeFgasDeadlineInfo,
   getFgasLocationDisplay,

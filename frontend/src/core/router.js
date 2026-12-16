@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { lazy, useCallback, useEffect, useSyncExternalStore } from 'react';
 
 /**
  * Router a hash (`#/interventi/abc123`): il tasto Indietro del browser/telefono
@@ -105,3 +105,7 @@ export function useRoute(routes, { fallback } = {}) {
 export function useNavigate() {
   return useCallback((path, options) => navigate(path, options), []);
 }
+
+/* ---- moduli caricati solo quando servono ---- */
+
+export const InterventiModule = lazy(() => import('../modules/interventi/InterventiModule'));

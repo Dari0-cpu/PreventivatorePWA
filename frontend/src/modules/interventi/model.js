@@ -1,13 +1,11 @@
-// frontend/src/interventi/interventoModel.js
-import { supabase } from '../lib/supabase';
-import { formatCurrency, formatDate, todayIso } from '../lib/format';
-import { lineTotal, parseAmount, round2, sum as sumMoney, vat } from '../core/money';
-import { parseMeasure } from '../core/measure';
-import { makeId } from '../quote/quoteModel';
-import { GWP_MAP, computeTco2Eq, parseKw } from '../libretto/librettoModel';
-import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../modules/contratti/model';
+import { formatCurrency, formatDate, todayIso } from '../../lib/format';
+import { lineTotal, parseAmount, round2, sum as sumMoney, vat } from '../../core/money';
+import { parseMeasure } from '../../core/measure';
+import { makeId } from '../../quote/quoteModel';
+import { GWP_MAP, computeTco2Eq, parseKw } from '../../libretto/librettoModel';
+import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../contratti/model';
 
-const INTERVENTI_STORAGE_KEY = 'crima_rapporti_intervento_v1';
+export const INTERVENTI_TABLE = 'rapporti_intervento';
 const TECH_SIGNATURE_KEY = 'crima_tech_signature_default_v1';
 
 export { GWP_MAP, computeTco2Eq, parseKw, parseAmount };
@@ -269,13 +267,14 @@ export function createEmptyRicambio(overrides = {}) {
   };
 }
 
-export function createEmptyIntervento(numero = '1') {
+export function createEmptyIntervento(numero = '') {
   const now = new Date().toISOString();
   const savedTechSig = loadSavedTechSignature();
 
   return {
-    id: makeId('int'),
-    rapporto_number: String(numero || '1'),
+    // id e numero li assegna l'archivio al primo salvataggio
+    id: '',
+    rapporto_number: String(numero || ''),
     date: todayIso(),
     ora_arrivo: '',
     ora_partenza: '',
@@ -404,7 +403,7 @@ export function createEmptyIntervento(numero = '1') {
 
 /** Normalizza rapporti salvati in versioni precedenti garantendo retrocompatibilità. */
 export function normalizeIntervento(raw) {
-  const base = createEmptyIntervento(raw?.rapporto_number || '1');
+  const base = createEmptyIntervento(raw?.rapporto_number || '');
   if (!raw || typeof raw !== 'object') return base;
 
   return {
@@ -436,7 +435,7 @@ function extractNumericString(val) {
  */
 export function createInterventoFromContratto(
   rawContratto,
-  nextNumber = '1',
+  nextNumber = '',
   modeOrVoceId = '',
 ) {
   const contratto = normalizeContratto(rawContratto);
@@ -648,7 +647,7 @@ export function createInterventoFromContratto(
 }
 
 /** Genera un Rapporto di Intervento precompilato da un Libretto Impianto. */
-export function createInterventoFromLibretto(libretto, nextNumber = '1') {
+export function createInterventoFromLibretto(libretto, nextNumber = '') {
   const base = createEmptyIntervento(nextNumber);
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
@@ -857,34 +856,6 @@ export function buildWhatsappSummary(rawIntervento, issuer) {
   return lines.filter(Boolean).join('\n');
 }
 
-/** Comprime una foto scattata in cantiere per salvarla in modo leggero. */
-export function compressWorkPhoto(file, maxDim = 1100, quality = 0.74) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error(`Impossibile leggere ${file.name}`));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error(`Immagine non valida: ${file.name}`));
-      img.onload = () => {
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve({
-          id: makeId('wph'),
-          src: canvas.toDataURL('image/jpeg', quality),
-          fase: 'Dopo',
-          caption: '',
-        });
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 /* ---------------- Firma predefinita del Tecnico ---------------- */
 export function loadSavedTechSignature() {
   try {
@@ -903,166 +874,51 @@ export function saveTechSignature(dataUrl) {
   }
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastInterventoSyncError = '';
+/* ---------------- Archivio ---------------- */
 
-export function getLastInterventoSyncError() {
-  return lastInterventoSyncError;
-}
-
-function readLocalInterventi() {
-  try {
-    const raw = window.localStorage.getItem(INTERVENTI_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.map(normalizeIntervento) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalInterventi(list) {
-  try {
-    window.localStorage.setItem(INTERVENTI_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextInterventoNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.rapporto_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedInterventi() {
-  const localList = readLocalInterventi();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('rapporti_intervento')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) =>
-            normalizeIntervento({
-              ...row.data,
-              _localOnly: false,
-              created_at: row.created_at || row.data.created_at,
-              updated_at: row.updated_at || row.data.updated_at,
-            }),
-          );
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalInterventi(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastInterventoSyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastInterventoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveInterventoToArchive(intervento) {
-  const now = new Date().toISOString();
-  lastInterventoSyncError = '';
-
-  const entry = normalizeIntervento({
-    ...intervento,
-    id: intervento.id || makeId('int'),
-    created_at: intervento.created_at || now,
-    updated_at: now,
-  });
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = getInterventoLocationString(entry);
-      const totals = computeInterventoTotals(entry);
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('rapporti_intervento').upsert(
-        {
-          id: cleanEntry.id,
-          rapporto_number: String(cleanEntry.rapporto_number || '').trim(),
-          intervention_date: String(cleanEntry.date || ''),
-          client_name: String(cleanEntry.committente?.nome || '').trim(),
-          location: loc,
-          outcome: String(cleanEntry.esito || ''),
-          total_amount: cleanEntry.economico?.mostra_in_stampa ? totals.totaleIvato : 0,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastInterventoSyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastInterventoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalInterventi();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
+/** Vero se non c'è ancora nulla di scritto: non vale la pena tenerne la bozza. */
+export function isInterventoBlank(doc) {
+  const d = doc || {};
+  const written = [
+    d.committente?.nome,
+    d.committente?.indirizzo,
+    d.titolo_intervento,
+    d.difetto_segnalato,
+    d.lavoro_eseguito,
+    d.raccomandazioni,
+    d.ora_arrivo,
+    d.firma_cliente,
+  ];
+  return (
+    !written.some(Boolean) &&
+    !(d.checklist_operazioni?.length || d.materiali?.length || d.photos?.length)
   );
-  writeLocalInterventi(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedInterventi();
-  }
-  return sortedLocal;
 }
 
-export async function deleteInterventoFromArchive(interventoId) {
-  lastInterventoSyncError = '';
-  const nextLocal = readLocalInterventi().filter((item) => item.id !== interventoId);
-  writeLocalInterventi(nextLocal);
+export function interventoSearchText(item) {
+  return [
+    item.rapporto_number,
+    item.source_contratto_number,
+    item.committente?.nome,
+    item.ubicazione?.indirizzo,
+    item.ubicazione?.comune,
+    item.titolo_intervento,
+    item.codice_catasto,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  if (supabase) {
-    try {
-      const { error } = await supabase
-        .from('rapporti_intervento')
-        .delete()
-        .eq('id', interventoId);
-      if (!error) return await getSavedInterventi();
-      lastInterventoSyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastInterventoSyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return nextLocal;
+/** Colonne della tabella Supabase (stesse scritte dal vecchio codice). */
+export function interventoToRow(doc) {
+  const d = normalizeIntervento(doc);
+  return {
+    rapporto_number: String(d.rapporto_number || '').trim(),
+    intervention_date: String(d.date || ''),
+    client_name: String(d.committente.nome || '').trim(),
+    location: getInterventoLocationString(d),
+    outcome: String(d.esito || ''),
+    total_amount: d.economico.mostra_in_stampa ? computeInterventoTotals(d).totaleIvato : 0,
+  };
 }

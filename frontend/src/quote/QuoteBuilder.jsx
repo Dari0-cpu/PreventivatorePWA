@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, Suspense } from 'react';
 import { useQuote } from './useQuote';
 import { IssuerPanel } from './IssuerPanel';
 import { ClientPanel } from './ClientPanel';
@@ -81,18 +81,16 @@ import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modu
 import { getRcee1Repository } from '../modules/rcee1/repository';
 import { rcee1Schema } from '../modules/rcee1/schema';
 
-import { InterventoView } from '../interventi/InterventoView';
-import { InterventoPrintPreview } from '../interventi/InterventoPrintPreview';
 import {
   createEmptyIntervento,
+  createInterventoFromContratto,
   createInterventoFromLibretto,
-  createInterventoFromContratto, // <-- AGGIUNGI QUESTA RIGA
-  computeNextInterventoNumber,
-  getSavedInterventi,
-  saveInterventoToArchive,
-  deleteInterventoFromArchive,
   getInterventoLocationString,
-} from '../interventi/interventoModel';
+  isInterventoBlank,
+} from '../modules/interventi/model';
+import { getInterventiRepository } from '../modules/interventi/repository';
+import { interventoSchema } from '../modules/interventi/schema';
+import { InterventiModule } from '../core/router';
 
 
 import { FgasModule } from '../modules/fgas/FgasModule';
@@ -454,8 +452,15 @@ export default function QuoteBuilder() {
   const contratti = contrattiState.docs;
   const activeContratto = contrattiState.doc;
 
-  const [interventi, setInterventi] = useState([]);
-  const [activeIntervento, setActiveIntervento] = useState(() => createEmptyIntervento('1'));
+  const interventiState = useModuleDocument({
+    moduleId: 'rapporti_intervento',
+    repository: getInterventiRepository(),
+    createEmpty: createEmptyIntervento,
+    isBlank: isInterventoBlank,
+    numberField: 'rapporto_number',
+  });
+  const interventi = interventiState.docs;
+  const activeIntervento = interventiState.doc;
 
   const fgasState = useModuleDocument({
     moduleId: 'schede_fgas',
@@ -535,15 +540,6 @@ export default function QuoteBuilder() {
       );
     });
 
-
-    getSavedInterventi().then((list) => {
-      setInterventi(list);
-      setActiveIntervento((prev) =>
-        prev.committente?.nome || prev.lavoro_eseguito
-          ? prev
-          : createEmptyIntervento(computeNextInterventoNumber(list)),
-      );
-    });
 
 
     if (!quote.quote_number) {
@@ -947,41 +943,18 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo Rapporti di Intervento --- */
-  const handleSaveIntervento = async (intData) => {
-    const updatedList = await saveInterventoToArchive(intData);
-    setInterventi(updatedList);
-  };
-
-  const handleDeleteIntervento = async (intId) => {
-    if (!window.confirm('Eliminare definitivamente questo Rapporto di Intervento?')) return;
-    const updatedList = await deleteInterventoFromArchive(intId);
-    setInterventi(updatedList);
-    if (activeIntervento.id === intId) {
-      setActiveIntervento(
-        updatedList[0] || createEmptyIntervento(computeNextInterventoNumber(updatedList)),
-      );
-    }
-  };
-
-  const handleNewIntervento = () => {
-    setActiveIntervento(createEmptyIntervento(computeNextInterventoNumber(interventi)));
-  };
-
-  const handleCreateInterventoFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextInterventoNumber(interventi);
-    const draft = createInterventoFromLibretto(sourceLibretto, nextNum);
-    setActiveIntervento(draft);
+  const openInterventoDraft = (draft) => {
+    interventiState.create();
+    interventiState.setDoc(draft);
     setActiveView('interventi');
     setSidebarOpen(false);
   };
 
-  const handleCreateInterventoFromContratto = (sourceContratto) => {
-    const nextNum = computeNextInterventoNumber(interventi);
-    const draft = createInterventoFromContratto(sourceContratto, nextNum);
-    setActiveIntervento(draft);
-    setActiveView('interventi');
-    setSidebarOpen(false);
-  };
+  const handleCreateInterventoFromLibretto = (sourceLibretto) =>
+    openInterventoDraft(createInterventoFromLibretto(sourceLibretto));
+
+  const handleCreateInterventoFromContratto = (sourceContratto) =>
+    openInterventoDraft(createInterventoFromContratto(sourceContratto));
 
   const handleScheduleFromIntervento = (item) => {
     const isFgas = Boolean(item.fgas?.attivo && !item.fgas?.trasmesso_banca_dati);
@@ -1056,16 +1029,18 @@ export default function QuoteBuilder() {
   };
 
   const handlePrintIntervento = () => {
-    const previousTitle = document.title;
-    const num = (activeIntervento.rapporto_number || 'bozza').trim();
-    const client = (activeIntervento.committente?.nome || 'Cliente')
-      .trim()
-      .replace(/\s+/g, '_');
-    document.title = `Rapporto_Intervento_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeIntervento;
+    return runPrintFlow({
+      save: async () => {
+        printed = await interventiState.save();
+      },
+      fileName: () =>
+        buildPrintFileName(
+          'Rapporto_Intervento',
+          printed.rapporto_number,
+          (printed.committente?.nome || '').trim() || 'Cliente',
+        ),
+    });
   };
 
   /* --- Azioni modulo Scheda Banca Dati F-Gas --- */
@@ -1194,7 +1169,7 @@ export default function QuoteBuilder() {
         loadQuoteIntoEditor(item.raw);
         break;
       case 'interventi':
-        setActiveIntervento(item.raw);
+        interventiState.select(item.raw);
         setActiveView('interventi');
         break;
       case 'libretto':
@@ -1247,7 +1222,7 @@ export default function QuoteBuilder() {
         setActiveView('editor');
         break;
       case 'interventi':
-        handleNewIntervento();
+        interventiState.create();
         setActiveView('interventi');
         break;
       case 'libretto':
@@ -1979,23 +1954,19 @@ export default function QuoteBuilder() {
               : null}
 
             {activeView === 'interventi'
-              ? React.createElement(InterventoView, {
-                  interventi,
-                  contratti, // <-- AGGIUNGI QUESTA RIGA (attiva il menu "Carica da Contratto")
-                  activeIntervento,
-                  onChangeIntervento: setActiveIntervento,
-                  onSelectIntervento: setActiveIntervento,
-                  onNewIntervento: handleNewIntervento,
-                  onSaveIntervento: handleSaveIntervento,
-                  onDeleteIntervento: handleDeleteIntervento,
-                  onPrintIntervento: handlePrintIntervento,
-                  onScheduleFollowUp: handleScheduleFromIntervento,
-                  onCreateQuoteFromIntervento: handleCreateQuoteFromIntervento,
-                  onCreateFgas: handleCreateFgasFromIntervento,
-                  onCreateRaee: handleCreateRaeeFromIntervento, // <-- BONUS: attiva anche il tasto RAEE 1c1
-                  clients,
-                  issuer: quote.issuer,
-                })
+              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+                <InterventiModule
+                  state={interventiState}
+                  contratti={contratti}
+                  issuer={quote.issuer}
+                  onPrint={handlePrintIntervento}
+                  onScheduleFollowUp={handleScheduleFromIntervento}
+                  onCreateQuote={handleCreateQuoteFromIntervento}
+                  onCreateFgas={handleCreateFgasFromIntervento}
+                  onCreateRaee={handleCreateRaeeFromIntervento}
+                  isPrinting={isPrinting}
+                />
+              </Suspense>
               : null}
 
             {activeView === 'fgas'
@@ -2126,10 +2097,7 @@ export default function QuoteBuilder() {
                       issuer: quote.issuer,
                     })
                   : activeView === 'interventi'
-                    ? React.createElement(InterventoPrintPreview, {
-                        intervento: activeIntervento,
-                        issuer: quote.issuer,
-                      })
+                    ? React.createElement(SchemaPrint, { schema: interventoSchema, doc: activeIntervento, issuer: quote.issuer })
                     : activeView === 'fgas'
                       ? React.createElement(SchemaPrint, {
                           schema: fgasSchema,

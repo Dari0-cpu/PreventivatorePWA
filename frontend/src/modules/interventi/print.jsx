@@ -1,7 +1,6 @@
-// frontend/src/interventi/InterventoPrintPreview.jsx
 import React from 'react';
-import { formatCurrency, formatDate, parseAmount } from '../lib/format';
-import { lineTotal } from '../core/money';
+import { formatCurrency, formatDate, parseAmount } from '../../lib/format';
+import { lineTotal } from '../../core/money';
 import {
   AMBITI_IMPIANTO,
   CONTROLLI_SICUREZZA,
@@ -14,8 +13,9 @@ import {
   computeTco2Eq,
   getInterventoLocationString,
   normalizeIntervento,
-} from './interventoModel';
-import logoUrl from '../assets/logo.png';
+} from './model';
+import { AttachmentImage } from '../../core/forms/AttachmentImage';
+import logoUrl from '../../assets/logo.png';
 
 function Box({ checked }) {
   return (
@@ -83,7 +83,8 @@ function ChecklistStatusBadge({ stato }) {
   );
 }
 
-export function InterventoPrintPreview({ intervento: rawIntervento, issuer }) {
+/** Layout di stampa del rapporto (`schema.print.layout`). */
+export function InterventoPrint({ doc: rawIntervento, issuer }) {
   const intervento = normalizeIntervento(rawIntervento);
   const comm = intervento.committente;
   const app = intervento.apparecchio;
@@ -695,8 +696,8 @@ export function InterventoPrintPreview({ intervento: rawIntervento, issuer }) {
                     <div>Il Tecnico Esecutore</div>
                     <div className="int-sig-img-wrap">
                       {intervento.firma_tecnico ? (
-                        <img
-                          src={intervento.firma_tecnico}
+                        <AttachmentImage
+                          value={intervento.firma_tecnico}
                           alt="Firma Tecnico"
                           className="int-sig-img"
                         />
@@ -715,8 +716,8 @@ export function InterventoPrintPreview({ intervento: rawIntervento, issuer }) {
                           Cliente non presente al termine dell’intervento
                         </span>
                       ) : intervento.firma_cliente ? (
-                        <img
-                          src={intervento.firma_cliente}
+                        <AttachmentImage
+                          value={intervento.firma_cliente}
                           alt="Firma Cliente"
                           className="int-sig-img"
                         />
@@ -767,7 +768,7 @@ export function InterventoPrintPreview({ intervento: rawIntervento, issuer }) {
           <div className="dico-photos-print-grid">
             {photos.map((ph, idx) => (
               <figure key={ph.id} className="dico-photo-figure">
-                <img src={ph.src} alt={ph.caption || `Foto ${idx + 1}`} />
+                <AttachmentImage value={ph.path ? ph : ph.src} alt={ph.caption || `Foto ${idx + 1}`} />
                 <figcaption>
                   <span className="int-photo-tag">{ph.fase || 'Foto'}</span>
                   {ph.caption || `Documentazione fotografica ${idx + 1}`}

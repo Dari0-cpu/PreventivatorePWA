@@ -1,5 +1,6 @@
 import { contrattoToRow } from '../../modules/contratti/model';
 import { computeQuoteTotals } from '../../lib/totals';
+import { interventoToRow } from '../../modules/interventi/model';
 import { fgasToRow } from '../../modules/fgas/model';
 import { raeeToRow } from '../../modules/raee/model';
 import { rcee1ToRow } from '../../modules/rcee1/model';
@@ -79,12 +80,7 @@ export const TABLES = {
     table: 'rapporti_intervento',
     legacyKey: 'crima_rapporti_intervento_v1',
     numberField: 'rapporto_number',
-    toRow: (d) => ({
-      rapporto_number: text(d.rapporto_number),
-      intervention_date: text(d.date),
-      client_name: text(d.committente?.nome),
-      outcome: text(d.esito),
-    }),
+    toRow: interventoToRow,
   },
   schede_fgas: {
     table: 'schede_fgas',
@@ -134,7 +130,7 @@ export const TABLE_NAMES = Object.keys(TABLES);
  * continua a leggere e scrivere le proprie chiavi: il nucleo non deve toccarle.
  * Ogni modulo migrato aggiunge qui la sua tabella.
  */
-export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2', 'schede_fgas', 'pratiche_raee', 'contratti_manutenzione'];
+export const MIGRATED_TABLES = ['verbali_tecnici', 'rcee_tipo1', 'rcee_tipo2', 'schede_fgas', 'pratiche_raee', 'contratti_manutenzione', 'rapporti_intervento'];
 
 export function migratedTables(names = MIGRATED_TABLES) {
   return Object.fromEntries(names.filter((name) => TABLES[name]).map((name) => [name, TABLES[name]]));
