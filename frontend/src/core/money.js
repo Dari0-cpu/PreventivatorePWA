@@ -82,3 +82,16 @@ export function sum(values) {
 export function vat(base, rate) {
   return round2(toDecimal(base).times(toDecimal(rate)).div(100));
 }
+
+const EURO = new Intl.NumberFormat('it-IT', {
+  style: 'currency',
+  currency: 'EUR',
+  // La locale it non raggruppa i numeri a 4 cifre ("1250,00"): in un documento
+  // si scrive sempre "1.250,00 €".
+  useGrouping: 'always',
+});
+
+/** Importo formattato all'italiana: 1250.5 -> "1.250,50 €". Accetta anche testo ("1.250,5"). */
+export function formatEuro(value) {
+  return EURO.format(toDecimal(value).toNumber());
+}

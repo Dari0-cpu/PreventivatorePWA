@@ -1,0 +1,59 @@
+import React, { useLayoutEffect, useRef } from 'react';
+import { useSpeechToText } from '../../../hooks/useSpeechToText';
+
+export function TextField({ id, field, value, onChange, readOnly }) {
+  return (
+    <input
+      id={id}
+      className="input"
+      type="text"
+      value={value ?? ''}
+      placeholder={field.placeholder || ''}
+      autoComplete={field.autoComplete || 'off'}
+      readOnly={readOnly}
+      maxLength={field.maxLength}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** Testo multiriga con dettatura vocale (dove il browser la supporta). */
+export function TextAreaField({ id, field, value, onChange, readOnly }) {
+  const valueRef = useRef(value);
+  useLayoutEffect(() => {
+    valueRef.current = value;
+  });
+
+  const speech = useSpeechToText({
+    onFinalTranscript: (text) => {
+      const current = valueRef.current ? String(valueRef.current).trimEnd() : '';
+      onChange(current ? `${current} ${text}` : text);
+    },
+  });
+
+  return (
+    <div className="sf-textarea">
+      <textarea
+        id={id}
+        className="textarea"
+        rows={field.rows || 3}
+        value={value ?? ''}
+        placeholder={field.placeholder || ''}
+        readOnly={readOnly}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {speech.isSupported && !readOnly && field.dictation !== false ? (
+        <button
+          type="button"
+          className={`btn btn-ghost btn-sm sf-mic${speech.isListening ? ' is-listening' : ''}`}
+          aria-pressed={speech.isListening}
+          onClick={speech.toggle}
+        >
+          {speech.isListening ? 'Stop dettatura' : 'Detta'}
+        </button>
+      ) : null}
+      {speech.interimTranscript ? <span className="field-hint">{speech.interimTranscript}…</span> : null}
+      {speech.error ? <span className="field-hint sf-error">{speech.error}</span> : null}
+    </div>
+  );
+}

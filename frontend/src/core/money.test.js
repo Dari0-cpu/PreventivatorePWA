@@ -103,3 +103,13 @@ describe('vat', () => {
     expect(vat(100, '22')).toBe(22);
   });
 });
+
+describe('formatEuro', () => {
+  it('raggruppa sempre le migliaia, anche a 4 cifre', async () => {
+    const { formatEuro } = await import('./money');
+    expect(formatEuro(1250)).toMatch(/^1\.250,00\s€$/);
+    expect(formatEuro('1.250,5')).toMatch(/^1\.250,50\s€$/);
+    expect(formatEuro(18.25)).toMatch(/^18,25\s€$/);
+    expect(formatEuro('boh')).toMatch(/^0,00\s€$/);
+  });
+});
