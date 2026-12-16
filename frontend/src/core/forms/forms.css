@@ -1,0 +1,86 @@
+/* Modulo generato da SchemaForm. Usa le variabili del tema esistente. */
+.schema-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-section-title {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.sf-section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 14px;
+}
+
+.sf-cell.is-wide {
+  grid-column: 1 / -1;
+}
+
+.sf-required {
+  color: var(--danger, #b91c1c);
+}
+
+.sf-error {
+  color: var(--danger, #b91c1c);
+}
+
+.sf-field.has-error .input,
+.sf-field.has-error .textarea,
+.sf-field.has-error .select {
+  border-color: var(--danger-border, #fca5a5);
+}
+
+.sf-unit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-unit-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-preview {
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-textarea {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.sf-textarea .textarea {
+  width: 100%;
+}
+
+.sf-mic.is-listening {
+  color: var(--danger, #b91c1c);
+}
+
+.sf-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 14px;
+}
