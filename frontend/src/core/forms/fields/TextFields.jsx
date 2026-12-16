@@ -1,19 +1,32 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { useSpeechToText } from '../../../hooks/useSpeechToText';
 
+/** Testo su una riga. `field.suggestions` (elenco di stringhe) propone voci senza vincolare il valore. */
 export function TextField({ id, field, value, onChange, readOnly }) {
+  const listId = useId();
+  const suggestions = Array.isArray(field.suggestions) ? field.suggestions : null;
   return (
-    <input
-      id={id}
-      className="input"
-      type="text"
-      value={value ?? ''}
-      placeholder={field.placeholder || ''}
-      autoComplete={field.autoComplete || 'off'}
-      readOnly={readOnly}
-      maxLength={field.maxLength}
-      onChange={(event) => onChange(field.uppercase ? event.target.value.toUpperCase() : event.target.value)}
-    />
+    <>
+      <input
+        id={id}
+        className="input"
+        type="text"
+        list={suggestions ? listId : undefined}
+        value={value ?? ''}
+        placeholder={field.placeholder || ''}
+        autoComplete={field.autoComplete || 'off'}
+        readOnly={readOnly}
+        maxLength={field.maxLength}
+        onChange={(event) => onChange(field.uppercase ? event.target.value.toUpperCase() : event.target.value)}
+      />
+      {suggestions ? (
+        <datalist id={listId}>
+          {suggestions.map((item) => (
+            <option key={item} value={item} />
+          ))}
+        </datalist>
+      ) : null}
+    </>
   );
 }
 

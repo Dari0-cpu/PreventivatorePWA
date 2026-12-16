@@ -12,6 +12,8 @@ const norm = (text) => String(text || '').trim().toLowerCase();
  * Se il documento usa altri nomi, `field.map` collega chiave-rubrica -> chiave-documento:
  *   map: { name: 'nome', tax_id: 'p_iva_cf', address: 'indirizzo', city: 'comune' }
  * `field.clientDefaults` (es. { provincia: 'RM' }) riempie le chiavi che la rubrica lascia vuote.
+ * Per regole più particolari `field.fromClient(item, current)` restituisce il nuovo valore
+ * (es. dividere "Mario Rossi" in nome e cognome).
  */
 export function ClienteField({ id, field, value, onChange, readOnly }) {
   const { loadClients } = useFormServices();
@@ -38,7 +40,8 @@ export function ClienteField({ id, field, value, onChange, readOnly }) {
 
   const handleName = (name) => {
     const known = directory.find((item) => norm(item.name) === norm(name));
-    onChange(known ? { ...client, ...fromDirectory(known) } : { ...client, [nameKey]: name });
+    if (!known) return onChange({ ...client, [nameKey]: name });
+    onChange(typeof field.fromClient === 'function' ? field.fromClient(known, client) : { ...client, ...fromDirectory(known) });
   };
 
   return (

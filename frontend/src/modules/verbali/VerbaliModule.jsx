@@ -1,14 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
+import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
 import { formatDate } from '../../lib/format';
 import { TIPI_VERBALE, patchVerbaleFromDico, patchVerbaleFromLibretto, verbaleSearchText } from './model';
 import { verbaliSchema } from './schema';
-
-const TABS = [
-  { id: 'compila', label: '1. Compila Verbale' },
-  { id: 'preview', label: '2. Anteprima & Stampa (1 pag. A4)' },
-];
 
 /** Importa anagrafica e dati impianto da un Libretto o una Di.Co. esistente. */
 function ImportPanel({ libretti, dicos, doc, onChange, onNotice }) {
@@ -84,149 +80,54 @@ function ImportPanel({ libretti, dicos, doc, onChange, onNotice }) {
   );
 }
 
+/** Righe dell'archivio: tipo e numero, committente, data e comune. */
+function describeVerbale(item) {
+  const typeLabel = TIPI_VERBALE.find((t) => t.id === item.tipo)?.short || item.tipo;
+  return {
+    title: `${typeLabel} N° ${item.verbale_number || '—'}`,
+    subtitle: item.committente?.nome || 'Senza committente',
+    meta: `${formatDate(item.date)} · ${item.ubicazione?.comune || item.committente?.comune || '—'}`,
+  };
+}
+
+const LABELS = {
+  archive: 'Archivio Verbali',
+  newDoc: '+ Nuovo Verbale',
+  save: 'Salva Verbale',
+  print: 'Stampa / PDF (1 pag.)',
+  search: 'Cerca verbale per numero, cliente, PDR o indirizzo…',
+  empty: 'Nessun verbale salvato in archivio.',
+  saved: (saved) => `Verbale N° ${saved.verbale_number} salvato`,
+  confirmDelete: 'Eliminare definitivamente questo Verbale?',
+  deleteTitle: 'Elimina verbale',
+  formTab: '1. Compila Verbale',
+  previewTab: '2. Anteprima & Stampa (1 pag. A4)',
+};
+
 /**
  * Modulo Verbali: archivio, compilazione (SchemaForm) e anteprima (SchemaPrint).
  * Il documento aperto e il salvataggio arrivano da `useModuleDocument` (prop `state`).
  */
 export function VerbaliModule({ state, libretti = [], dicos = [], issuer, onPrint, isPrinting = false }) {
-  const { docs, doc, setDoc, save, create, select, remove, dirty, restored, saving } = state;
-  const [activeTab, setActiveTab] = useState('compila');
-  const [showArchive, setShowArchive] = useState(false);
-  const [search, setSearch] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const showNotice = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(''), 3000);
-  };
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? docs.filter((v) => verbaleSearchText(v).includes(q)) : docs;
-  }, [docs, search]);
-
-  const handleSave = async () => {
-    try {
-      const saved = await save();
-      showNotice(`Verbale N° ${saved.verbale_number} salvato`);
-    } catch (err) {
-      showNotice(`Salvataggio non riuscito: ${err?.message || 'errore'}`);
-    }
-  };
-
-  const handleDelete = async (item) => {
-    if (!window.confirm('Eliminare definitivamente questo Verbale?')) return;
-    await remove(item.id);
-  };
-
-  const status = restored && dirty ? 'Bozza ripristinata' : dirty ? 'Modifiche non salvate' : '';
-
   return (
-    <div className="dico-workspace">
-      <div className="panel dico-header-bar">
-        <div className="row-between">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`btn btn-sm ${showArchive ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setShowArchive((v) => !v)}
-            >
-              Archivio Verbali ({docs.length})
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => create(doc.tipo)}>
-              + Nuovo Verbale
-            </button>
-            {notice ? <span className="status-pill">{notice}</span> : status ? <span className="status-pill">{status}</span> : null}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleSave} disabled={saving}>
-              {saving ? 'Salvataggio…' : 'Salva Verbale'}
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onPrint} disabled={isPrinting || saving}>
-              {isPrinting ? 'Preparazione…' : 'Stampa / PDF (1 pag.)'}
-            </button>
-          </div>
-        </div>
-
-        {showArchive ? (
-          <div className="dico-archive-box">
-            <input
-              type="search"
-              className="input"
-              placeholder="Cerca verbale per numero, cliente, PDR o indirizzo…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ marginBottom: 10 }}
-            />
-            {filtered.length === 0 ? (
-              <div className="small muted">Nessun verbale salvato in archivio.</div>
-            ) : (
-              <div className="dico-archive-list">
-                {filtered.map((item) => {
-                  const typeLabel = TIPI_VERBALE.find((t) => t.id === item.tipo)?.short || item.tipo;
-                  return (
-                    <div key={item.id} className={`dico-archive-item ${item.id === doc.id ? 'is-selected' : ''}`}>
-                      <button
-                        type="button"
-                        className="dico-archive-open"
-                        onClick={() => {
-                          select(item);
-                          setShowArchive(false);
-                        }}
-                      >
-                        <strong>
-                          {typeLabel} N° {item.verbale_number || '—'}
-                        </strong>
-                        <span>{item.committente?.nome || 'Senza committente'}</span>
-                        <small className="muted">
-                          {formatDate(item.date)} · {item.ubicazione?.comune || item.committente?.comune || '—'}
-                        </small>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-icon btn-danger"
-                        onClick={() => handleDelete(item)}
-                        title="Elimina verbale"
-                        aria-label={`Elimina verbale ${item.verbale_number || ''}`}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : null}
-
-        <div className="dico-tabs">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={`dico-tab ${activeTab === tab.id ? 'is-active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {activeTab === 'compila' ? (
-        <div className="stack-md">
+    <ModuleWorkspace
+      state={state}
+      labels={LABELS}
+      searchText={verbaleSearchText}
+      describe={describeVerbale}
+      onNew={() => state.create(state.doc.tipo)}
+      onPrint={onPrint}
+      isPrinting={isPrinting}
+      renderForm={({ doc, setDoc, notify }) => (
+        <>
           <p className="panel-sub">
             Ogni campo lasciato vuoto stampa uno spazio <strong>________</strong> da compilare a penna sul posto.
           </p>
-          <ImportPanel libretti={libretti} dicos={dicos} doc={doc} onChange={setDoc} onNotice={showNotice} />
+          <ImportPanel libretti={libretti} dicos={dicos} doc={doc} onChange={setDoc} onNotice={notify} />
           <SchemaForm schema={verbaliSchema} doc={doc} onChange={setDoc} />
-        </div>
-      ) : (
-        <div className="doc-frame">
-          <SchemaPrint schema={verbaliSchema} doc={doc} issuer={issuer} />
-        </div>
+        </>
       )}
-    </div>
+      renderPreview={({ doc }) => <SchemaPrint schema={verbaliSchema} doc={doc} issuer={issuer} />}
+    />
   );
 }

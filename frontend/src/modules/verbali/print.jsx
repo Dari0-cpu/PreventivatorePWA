@@ -12,6 +12,7 @@ import {
   PrintDocument,
   PrintSection,
   SignatureBlock,
+  resolveIssuer,
 } from '../../core/print';
 import { DOCUMENTI_CONSEGNATI_CHECKLIST, PROVE_COLLAUDO_CHECKLIST, getVerbaleLocationString } from './model';
 
@@ -21,14 +22,6 @@ import { DOCUMENTI_CONSEGNATI_CHECKLIST, PROVE_COLLAUDO_CHECKLIST, getVerbaleLoc
  */
 
 const BLANK_DATE = '____/____/________';
-const DEFAULT_ISSUER = {
-  name: 'CRI.MA. IMPIANTI S.R.L.',
-  vat: '17953441007',
-  address: 'Via Gabrio Casati 15, 00012 Guidonia Montecelio (RM)',
-  phone: '+39 348 3352372',
-  email: 'info.crimaimpianti@gmail.com',
-};
-
 const dateOrBlank = (value) => formatDateIt(value) || BLANK_DATE;
 const joinRefs = (parts) => parts.filter(Boolean).join(' · ') || '—';
 const withUnit = (value, unit) => (String(value ?? '').trim() ? `${String(value).trim()} ${unit}` : '');
@@ -461,7 +454,7 @@ const HEADERS = {
 
 /** Layout personalizzato dello schema `verbali` (vedi schema.print.layout). */
 export function VerbaliPrint({ doc: verbale, issuer: issuerProp }) {
-  const issuer = { ...DEFAULT_ISSUER, ...Object.fromEntries(Object.entries(issuerProp || {}).filter(([, v]) => v)) };
+  const issuer = resolveIssuer(issuerProp);
   const tipo = HEADERS[verbale.tipo] ? verbale.tipo : 'prova_gas';
   const head = HEADERS[tipo](verbale);
   const number = tipo === 'allegato_i40' ? verbale.i40?.codice_pratica || verbale.verbale_number : verbale.verbale_number;

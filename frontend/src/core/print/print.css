@@ -444,3 +444,12 @@
 .pk-doc .pk-section > * + * {
   margin-top: var(--pk-gap);
 }
+
+/* ---- Tabelle fitte (moduli con molte righe Sì / No / NC, es. RCEE) ---- */
+.pk-doc.pk-dense .pk-table td {
+  padding: 0.55mm 1.5mm;
+}
+
+.pk-doc.pk-dense .pk-table th {
+  padding: 0.7mm 1.5mm;
+}

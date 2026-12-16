@@ -1,20 +1,21 @@
-// frontend/src/rcee1/rcee1Model.js
-import { supabase } from '../lib/supabase';
-import { makeId } from '../quote/quoteModel';
-import { parseMeasure } from '../core/measure';
-import { QUALIFICHE_RESPONSABILE } from '../libretto/librettoModel';
+// RCEE Tipo 1 (gruppi termici / caldaie): dati e regole del modulo. Campi e stampa stanno in
+// schema.js e print.jsx; l'archivio è il repository condiviso (core/data), non c'è più
+// codice di salvataggio qui.
+import { parseMeasure } from '../../core/measure';
+import { QUALIFICHE_RESPONSABILE } from '../../libretto/librettoModel';
+import { makeId } from '../../quote/quoteModel';
 
-const RCEE1_STORAGE_KEY = 'crima_rcee_tipo1_archive_v1';
+export const RCEE1_TABLE = 'rcee_tipo1';
 
 export { QUALIFICHE_RESPONSABILE };
 
-export const COMBUSTIBILI_T1 = [
-  'Gas naturale (Metano)',
-  'GPL',
-  'Gasolio',
-  'Biomassa / Pellet',
-  'Altro',
+export const TIPI_CONTROLLO_T1 = [
+  { value: 'prima_messa_in_esercizio', label: '1ª messa in esercizio / sostituzione' },
+  { value: 'periodico', label: 'Controllo periodico' },
+  { value: 'straordinario', label: 'Straordinario' },
 ];
+
+export const COMBUSTIBILI_T1 = ['Gas naturale (Metano)', 'GPL', 'Gasolio', 'Biomassa / Pellet', 'Altro'];
 
 export const TIPOLOGIE_GENERATORE_T1 = [
   'A condensazione',
@@ -122,6 +123,25 @@ export const CHECKLIST_T1_SEZ_F = [
   },
 ];
 
+/** Misure e verifiche da rilevare sul posto: vuote = spazio da compilare a penna in stampa. */
+const MISURE_GRUPPO_TERMICO = {
+  temp_fumi_c: '',
+  temp_aria_comb_c: '',
+  o2_pct: '',
+  co2_pct: '',
+  bacharach_1: '',
+  bacharach_2: '',
+  bacharach_3: '',
+  co_ppm: '',
+  portata_combustibile: '',
+  tiraggio_pa: '',
+  rendimento_misurato_pct: '',
+  rendimento_minimo_pct: '',
+  rispetto_bacharach: '', // '' | 'si' | 'no' | 'nc'
+  co_conforme: '', // '' | 'si' | 'no'
+  rendimento_conforme: '', // '' | 'si' | 'no'
+};
+
 export function createEmptyRcee1GruppoTermico(index = 1, overrides = {}) {
   return {
     id: makeId('rcee1_gt'),
@@ -137,32 +157,18 @@ export function createEmptyRcee1GruppoTermico(index = 1, overrides = {}) {
     evacuazione_fumi: 'Forzata', // 'Forzata' | 'Naturale'
     potenza_termica_utile_kw: '',
     potenza_focolare_kw: '',
-
-    // --- Rilievi strumentali sul posto (vuoti = ________ in stampa) ---
-    temp_fumi_c: '',
-    temp_aria_comb_c: '',
-    o2_pct: '',
-    co2_pct: '',
-    bacharach_1: '',
-    bacharach_2: '',
-    bacharach_3: '',
-    co_ppm: '',
-    portata_combustibile: '',
-    tiraggio_pa: '',
-    rendimento_misurato_pct: '',
-    rendimento_minimo_pct: '',
-    rispetto_bacharach: '', // '' | 'si' | 'no' | 'nc'
-    co_conforme: '', // '' | 'si' | 'no'
-    rendimento_conforme: '', // '' | 'si' | 'no'
+    ...MISURE_GRUPPO_TERMICO,
     ...overrides,
   };
 }
 
-export function createEmptyRcee1(rceeNumber = '1') {
-  const now = new Date().toISOString();
+/**
+ * RCEE Tipo 1 nuovo. Non ha id né numero: li assegna il primo salvataggio
+ * (repository + numerazione), così un rapporto aperto e mai salvato non consuma numeri.
+ */
+export function createEmptyRcee1() {
   return {
-    id: makeId('rcee1'),
-    rcee_number: String(rceeNumber || '1'),
+    rcee_number: '',
     source_libretto_id: '',
     source_libretto_number: '',
     codice_catasto: '',
@@ -222,21 +228,7 @@ export function createEmptyRcee1(rceeNumber = '1') {
     },
 
     // Sezione D: Controllo impianto (vuoti = caselle da barrare a penna)
-    controlli_impianto: {
-      locale_idoneo: '',
-      aperture_ventilazione_adeguate: '',
-      aperture_libere: '',
-      canale_fumo_idoneo: '',
-      regolazione_ambiente_ok: '',
-      assenza_perdite_liquido: '',
-      tenuta_impianto_gas: '',
-      dispositivi_comando_ok: '',
-      dispositivi_sicurezza_ok: '',
-      valvola_sicurezza_libera: '',
-      scambiatore_pulito: '',
-      assenza_riflusso_fumi: '',
-      scarico_condensa_ok: '',
-    },
+    controlli_impianto: Object.fromEntries(CONTROLLI_T1_SEZ_D.map((c) => [c.key, ''])),
 
     // Sezione E: Gruppi Termici
     gruppi_termici: [createEmptyRcee1GruppoTermico(1)],
@@ -262,22 +254,17 @@ export function createEmptyRcee1(rceeNumber = '1') {
     codice_bollino: '',
     importo_bollino: '',
     trasmesso_catasto: false,
-
-    created_at: now,
-    updated_at: now,
   };
 }
 
 /** Genera un RCEE Tipo 1 precompilato dal Libretto Impianto (importa Caldaie da Sez. 4.1). */
-export function createRcee1FromLibretto(libretto, nextNumber = '1') {
-  const base = createEmptyRcee1(nextNumber);
+export function createRcee1FromLibretto(libretto) {
+  const base = createEmptyRcee1();
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};
   const caldaie = Array.isArray(libretto?.caldaie) ? libretto.caldaie : [];
 
-  const parseNum = parseMeasure;
-
-  const totKw = caldaie.reduce((s, c) => s + parseNum(c.potenza_termica_utile_kw), 0);
+  const totKw = caldaie.reduce((s, c) => s + parseMeasure(c.potenza_termica_utile_kw), 0);
 
   const gruppiTermici =
     caldaie.length > 0
@@ -297,9 +284,7 @@ export function createRcee1FromLibretto(libretto, nextNumber = '1') {
       : [createEmptyRcee1GruppoTermico(1)];
 
   const respNameFallback =
-    !resp.ragione_sociale && !resp.cognome && !resp.nome
-      ? libretto?.committente_nome || ''
-      : '';
+    !resp.ragione_sociale && !resp.cognome && !resp.nome ? libretto?.committente_nome || '' : '';
 
   return {
     ...base,
@@ -355,198 +340,70 @@ export function createRcee1FromLibretto(libretto, nextNumber = '1') {
 
 /** Svuota tutte le misure di combustione e i controlli sul campo per stampare un modulo a penna. */
 export function clearRcee1FieldMeasurements(rcee1) {
-  const emptyD = {};
-  CONTROLLI_T1_SEZ_D.forEach((c) => {
-    emptyD[c.key] = '';
-  });
-
   return {
     ...rcee1,
     data_controllo: '',
     ora_arrivo: '',
     ora_partenza: '',
-    controlli_impianto: emptyD,
+    controlli_impianto: Object.fromEntries(CONTROLLI_T1_SEZ_D.map((c) => [c.key, ''])),
     impianto_puo_funzionare: '',
-    gruppi_termici: (rcee1.gruppi_termici || []).map((g) => ({
-      ...g,
-      temp_fumi_c: '',
-      temp_aria_comb_c: '',
-      o2_pct: '',
-      co2_pct: '',
-      bacharach_1: '',
-      bacharach_2: '',
-      bacharach_3: '',
-      co_ppm: '',
-      portata_combustibile: '',
-      tiraggio_pa: '',
-      rendimento_misurato_pct: '',
-      rendimento_minimo_pct: '',
-      rispetto_bacharach: '',
-      co_conforme: '',
-      rendimento_conforme: '',
-    })),
+    gruppi_termici: (rcee1.gruppi_termici || []).map((g) => ({ ...g, ...MISURE_GRUPPO_TERMICO })),
   };
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastRcee1SyncError = '';
-
-export function getLastRcee1SyncError() {
-  return lastRcee1SyncError;
+/** Nome del responsabile: la ragione sociale, altrimenti "Cognome Nome". */
+export function rcee1ResponsabileName(rcee1) {
+  const r = rcee1?.responsabile || {};
+  return String(r.ragione_sociale || '').trim() || [r.cognome, r.nome].filter(Boolean).join(' ').trim();
 }
 
-function readLocalRcee1s() {
-  try {
-    const raw = window.localStorage.getItem(RCEE1_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+/** Indirizzo dell'impianto in una riga ("Via Roma 1, Tivoli"). */
+export function rcee1LocationString(rcee1) {
+  const u = rcee1?.ubicazione || {};
+  return [u.indirizzo, u.comune].filter(Boolean).join(', ');
 }
 
-function writeLocalRcee1s(list) {
-  try {
-    window.localStorage.setItem(RCEE1_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextRcee1Number(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.rcee_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedRcee1s() {
-  const localList = readLocalRcee1s();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('rcee_tipo1')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalRcee1s(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastRcee1SyncError = error.message || 'Errore lettura Supabase';
-      }
-    } catch (err) {
-      lastRcee1SyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return localList;
-}
-
-export async function saveRcee1ToArchive(rcee1) {
-  const now = new Date().toISOString();
-  lastRcee1SyncError = '';
-
-  const entry = {
-    ...rcee1,
-    id: rcee1.id || makeId('rcee1'),
-    created_at: rcee1.created_at || now,
-    updated_at: now,
+/** Colonne "denormalizzate" della tabella `rcee_tipo1` (usate dal sync e dalle ricerche del server). */
+export function rcee1ToRow(rcee1) {
+  const text = (v) => String(v ?? '').trim();
+  return {
+    rcee_number: text(rcee1.rcee_number),
+    codice_catasto: text(rcee1.codice_catasto),
+    control_date: text(rcee1.data_controllo),
+    client_name: rcee1ResponsabileName(rcee1),
+    location: rcee1LocationString(rcee1),
   };
+}
 
-  let cloudOk = false;
+/** Testo su cui cerca la ricerca dell'archivio. */
+export function rcee1SearchText(r) {
+  return [
+    r.rcee_number,
+    r.codice_catasto,
+    r.responsabile?.ragione_sociale,
+    r.responsabile?.cognome,
+    r.responsabile?.nome,
+    r.ubicazione?.indirizzo,
+    r.ubicazione?.comune,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  if (supabase) {
-    try {
-      const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune]
-        .filter(Boolean)
-        .join(', ');
-      const clientName =
-        entry.responsabile?.ragione_sociale ||
-        [entry.responsabile?.cognome, entry.responsabile?.nome].filter(Boolean).join(' ') ||
-        '';
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('rcee_tipo1').upsert(
-        {
-          id: cleanEntry.id,
-          rcee_number: String(cleanEntry.rcee_number || '').trim(),
-          codice_catasto: String(cleanEntry.codice_catasto || '').trim(),
-          control_date: String(cleanEntry.data_controllo || ''),
-          client_name: clientName.trim(),
-          location: loc,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastRcee1SyncError = error.message || 'Salvataggio locale (tabella cloud non attiva)';
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastRcee1SyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalRcee1s();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
+/** Un rapporto senza nessun dato inserito dall'utente (non vale la pena di salvarlo come bozza). */
+export function isRcee1Blank(r) {
+  const resp = r?.responsabile || {};
+  const ub = r?.ubicazione || {};
+  const gt = Array.isArray(r?.gruppi_termici) ? r.gruppi_termici : [];
+  return !(
+    resp.ragione_sociale ||
+    resp.cognome ||
+    resp.nome ||
+    ub.indirizzo ||
+    ub.comune ||
+    r?.codice_catasto ||
+    r?.source_libretto_id ||
+    gt.some((g) => g.fabbricante || g.modello || g.matricola)
   );
-  writeLocalRcee1s(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedRcee1s();
-  }
-  return sortedLocal;
-}
-
-export async function deleteRcee1FromArchive(rcee1Id) {
-  lastRcee1SyncError = '';
-  const nextLocal = readLocalRcee1s().filter((item) => item.id !== rcee1Id);
-  writeLocalRcee1s(nextLocal);
-
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('rcee_tipo1').delete().eq('id', rcee1Id);
-      if (!error) return await getSavedRcee1s();
-      lastRcee1SyncError = error.message || 'Errore eliminazione Supabase';
-    } catch (err) {
-      lastRcee1SyncError = err?.message || 'Errore connessione Supabase';
-    }
-  }
-
-  return nextLocal;
 }
