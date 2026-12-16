@@ -12,16 +12,14 @@ import { useAuth } from '../core/auth/authContext';
 import { buildPrintFileName, usePrint } from '../core/print/usePrint';
 import { NotesView } from '../notes/NotesView';
 import { CalendarView } from '../calendar/CalendarView';
-import { DicoView } from '../dico/DicoView';
-import { DicoPrintPreview } from '../dico/DicoPrintPreview';
 import {
-  createEmptyDico,
   createDicoFromLibretto,
-  computeNextDicoNumber,
-  getSavedDicos,
-  saveDicoToArchive,
-  deleteDicoFromArchive,
-} from '../dico/dicoModel';
+  createDicoFromQuote,
+  createEmptyDico,
+  isDicoBlank,
+} from '../modules/dico/model';
+import { getDicoRepository } from '../modules/dico/repository';
+import { dicoSchema } from '../modules/dico/schema';
 
 import {
   saveLastQuoteNumber,
@@ -90,7 +88,7 @@ import {
 } from '../modules/interventi/model';
 import { getInterventiRepository } from '../modules/interventi/repository';
 import { interventoSchema } from '../modules/interventi/schema';
-import { InterventiModule } from '../core/router';
+import { DicoModule, InterventiModule } from '../core/router';
 
 
 import { FgasModule } from '../modules/fgas/FgasModule';
@@ -415,8 +413,15 @@ export default function QuoteBuilder() {
   const [notes, setNotes] = useState([]);
   const [calendarEvents, setCalendarEvents] = useState([]);
 
-  const [dicos, setDicos] = useState([]);
-  const [activeDico, setActiveDico] = useState(() => createEmptyDico('1'));
+  const dicoState = useModuleDocument({
+    moduleId: 'dico_documents',
+    repository: getDicoRepository(),
+    createEmpty: createEmptyDico,
+    isBlank: isDicoBlank,
+    numberField: 'dico_number',
+  });
+  const dicos = dicoState.docs;
+  const activeDico = dicoState.doc;
 
   const [libretti, setLibretti] = useState([]);
   const [activeLibretto, setActiveLibretto] = useState(() => createEmptyLibretto('1'));
@@ -521,15 +526,6 @@ export default function QuoteBuilder() {
     getSavedQuotes().then(setArchivedQuotes);
     getSavedNotes().then(setNotes);
     getCalendarEvents().then(setCalendarEvents);
-
-    getSavedDicos().then((list) => {
-      setDicos(list);
-      setActiveDico((prev) =>
-        prev.client?.name || prev.impianto_descrizione
-          ? prev
-          : createEmptyDico(computeNextDicoNumber(list)),
-      );
-    });
 
     getSavedLibretti().then((list) => {
       setLibretti(list);
@@ -755,59 +751,27 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo DiCo 37/08 --- */
-  const handleSaveDico = async (dicoData) => {
-    const updatedList = await saveDicoToArchive(dicoData);
-    setDicos(updatedList);
-  };
-
-  const handleDeleteDico = async (dicoId) => {
-    if (!window.confirm('Eliminare definitivamente questa Dichiarazione di Conformità?')) return;
-    const updatedList = await deleteDicoFromArchive(dicoId);
-    setDicos(updatedList);
-    if (activeDico.id === dicoId) {
-      setActiveDico(updatedList[0] || createEmptyDico(computeNextDicoNumber(updatedList)));
-    }
-  };
-
-  const handleNewDico = () => {
-    setActiveDico(createEmptyDico(computeNextDicoNumber(dicos)));
-  };
-
-  const handleCreateDicoFromQuote = (sourceQuote) => {
-    const fresh = createEmptyDico(computeNextDicoNumber(dicos));
-    setActiveDico({
-      ...fresh,
-      client: { ...fresh.client, ...(sourceQuote.client || {}) },
-      location: {
-        ...fresh.location,
-        address: sourceQuote.client?.address || '',
-        cap: sourceQuote.client?.cap || '',
-        city: sourceQuote.client?.city || '',
-        province: sourceQuote.client?.province || 'RM',
-      },
-      impianto_descrizione: sourceQuote.object_title || '',
-    });
+  const openDicoDraft = (draft) => {
+    dicoState.create();
+    dicoState.setDoc(draft);
     setActiveView('dico');
     setSidebarOpen(false);
   };
 
-  const handleCreateDicoFromLibretto = (sourceLibretto) => {
-    const nextNum = computeNextDicoNumber(dicos);
-    const newDico = createDicoFromLibretto(sourceLibretto, nextNum);
-    setActiveDico(newDico);
-    setActiveView('dico');
-    setSidebarOpen(false);
-  };
+  const handleCreateDicoFromQuote = (sourceQuote) => openDicoDraft(createDicoFromQuote(sourceQuote));
+
+  const handleCreateDicoFromLibretto = (sourceLibretto) =>
+    openDicoDraft(createDicoFromLibretto(sourceLibretto));
 
   const handlePrintDico = () => {
-    const previousTitle = document.title;
-    const num = (activeDico.dico_number || 'bozza').trim();
-    const client = (activeDico.client?.name || 'Cliente').trim().replace(/\s+/g, '_');
-    document.title = `DiCo_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeDico;
+    return runPrintFlow({
+      save: async () => {
+        printed = await dicoState.save();
+      },
+      fileName: () =>
+        buildPrintFileName('DiCo', printed.dico_number, (printed.client?.name || '').trim() || 'Cliente'),
+    });
   };
 
   /* --- Azioni modulo Libretto Impianto (Regione Lazio) --- */
@@ -1182,7 +1146,7 @@ export default function QuoteBuilder() {
         setActiveView('raee');
         break;
       case 'dico':
-        setActiveDico(item.raw);
+        dicoState.select(item.raw);
         setActiveView('dico');
         break;
       case 'fgas':
@@ -1230,7 +1194,7 @@ export default function QuoteBuilder() {
         setActiveView('libretto');
         break;
       case 'dico':
-        handleNewDico();
+        dicoState.create();
         setActiveView('dico');
         break;
       case 'fgas':
@@ -1917,18 +1881,9 @@ export default function QuoteBuilder() {
             ) : null}
 
             {activeView === 'dico'
-              ? React.createElement(DicoView, {
-                  dicos,
-                  activeDico,
-                  onChangeDico: setActiveDico,
-                  onSelectDico: setActiveDico,
-                  onNewDico: handleNewDico,
-                  onSaveDico: handleSaveDico,
-                  onDeleteDico: handleDeleteDico,
-                  onPrintDico: handlePrintDico,
-                  clients,
-                  issuer: quote.issuer,
-                })
+              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+                <DicoModule state={dicoState} issuer={quote.issuer} onPrint={handlePrintDico} isPrinting={isPrinting} />
+              </Suspense>
               : null}
 
             {activeView === 'libretto'
@@ -2069,10 +2024,7 @@ export default function QuoteBuilder() {
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}
       <div className="print-area">
         {activeView === 'dico'
-          ? React.createElement(DicoPrintPreview, {
-              dico: activeDico,
-              issuer: quote.issuer,
-            })
+          ? React.createElement(SchemaPrint, { schema: dicoSchema, doc: activeDico, issuer: quote.issuer })
           : activeView === 'libretto'
             ? React.createElement(LibrettoPrintPreview, {
                 libretto: activeLibretto,

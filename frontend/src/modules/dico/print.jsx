@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
-import { formatDate } from '../lib/format';
-import { DM37_LETTERS, INTERVENTION_TYPES, BUILDING_USES } from './dicoModel';
+import { formatDate } from '../../lib/format';
+import { DM37_LETTERS, INTERVENTION_TYPES, BUILDING_USES } from './model';
 import { CadSvgRenderer } from './cad/CadEditor';
 import { CAD_SYMBOLS, PIPE_TYPES, renderSymbolGlyph } from './cad/symbols';
-import logoUrl from '../assets/logo.png';
+import { AttachmentImage } from '../../core/forms/AttachmentImage';
+import logoUrl from '../../assets/logo.png';
 
 const Box = ({ checked }) => (
   <span className={`dico-check-box ${checked ? 'is-checked' : ''}`}>
@@ -28,7 +29,8 @@ const LIBRETTO_CONTROLS = {
   ],
 };
 
-export function DicoPrintPreview({ dico, issuer }) {
+/** Layout di stampa del fascicolo (`schema.print.layout`). */
+export function DicoPrint({ doc: dico, issuer }) {
   const rt = dico.rt || {};
   const loc = dico.location || {};
   const att = dico.attachments || {};
@@ -619,7 +621,7 @@ export function DicoPrintPreview({ dico, issuer }) {
           <div className="dico-photos-print-grid">
             {dico.photos.map((photo, idx) => (
               <figure key={photo.id} className="dico-photo-figure">
-                <img src={photo.src} alt={photo.caption || `Foto ${idx + 1}`} />
+                <AttachmentImage value={photo.path ? photo : photo.src} alt={photo.caption || `Foto ${idx + 1}`} />
                 <figcaption>
                   <strong>Foto {idx + 1}:</strong> {photo.caption || 'Stato dei lavori'}
                 </figcaption>

@@ -1,10 +1,9 @@
-import { supabase } from '../lib/supabase';
-import { todayIso } from '../lib/format';
-import { parseMeasure } from '../core/measure';
-import { createEmptyClient, makeId } from '../quote/quoteModel';
+import { todayIso } from '../../lib/format';
+import { parseMeasure } from '../../core/measure';
+import { createEmptyClient, makeId } from '../../quote/quoteModel';
 import { CAD_SYMBOLS, PIPE_TYPES } from './cad/symbols';
 
-const DICO_STORAGE_KEY = 'crima_dico_archive';
+export const DICO_TABLE = 'dico_documents';
 const DICO_RT_KEY = 'crima_dico_rt_defaults_v2';
 
 export const DM37_LETTERS = [
@@ -120,12 +119,13 @@ export function createEmptyMaterialRow(overrides = {}) {
   };
 }
 
-export function createEmptyDico(dicoNumber = '1') {
+export function createEmptyDico(dicoNumber = '') {
   const now = new Date().toISOString();
   const rt = loadSavedRtDefaults();
   return {
-    id: makeId('dico'),
-    dico_number: String(dicoNumber || '1'),
+    // id e numero li assegna l'archivio al primo salvataggio
+    id: '',
+    dico_number: String(dicoNumber || ''),
     date: todayIso(),
     copy_for: 'Privato',
     rt,
@@ -637,118 +637,72 @@ export const DICO_TEMPLATES = [
   },
 ];
 
-function readLocalDicos() {
-  try {
-    const raw = window.localStorage.getItem(DICO_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalDicos(list) {
-  try {
-    window.localStorage.setItem(DICO_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export async function getSavedDicos() {
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('dico_documents')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const list = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-        writeLocalDicos(list);
-        return list;
-      }
-    } catch (err) {
-      console.error('Errore lettura DiCo Supabase:', err);
-    }
-  }
-  return readLocalDicos();
-}
-
-export function computeNextDicoNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.dico_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function saveDicoToArchive(dico) {
-  const now = new Date().toISOString();
-  const entry = {
-    ...dico,
-    id: dico.id || makeId('dico'),
-    created_at: dico.created_at || now,
-    updated_at: now,
+/** Completa le DiCo salvate da versioni precedenti, senza perdere nulla. */
+export function normalizeDico(raw) {
+  const base = createEmptyDico();
+  if (!raw || typeof raw !== 'object') return base;
+  const merge = (key) => ({ ...base[key], ...(raw[key] || {}) });
+  return {
+    ...base,
+    ...raw,
+    rt: merge('rt'),
+    client: merge('client'),
+    location: merge('location'),
+    relazione_schematica: merge('relazione_schematica'),
+    attachments: merge('attachments'),
+    document_options: merge('document_options'),
+    drawing: merge('drawing'),
+    letters: Array.isArray(raw.letters) ? raw.letters : base.letters,
+    materials: Array.isArray(raw.materials) ? raw.materials : [],
+    photos: Array.isArray(raw.photos) ? raw.photos : [],
   };
-
-  if (entry.rt) {
-    saveRtDefaults(entry.rt);
-  }
-
-  const currentLocal = readLocalDicos();
-  const idx = currentLocal.findIndex((item) => item.id === entry.id);
-  if (idx >= 0) currentLocal[idx] = entry;
-  else currentLocal.unshift(entry);
-  writeLocalDicos(currentLocal);
-
-  if (supabase) {
-    const loc = [entry.location?.address, entry.location?.city].filter(Boolean).join(', ');
-    const { error } = await supabase.from('dico_documents').upsert(
-      {
-        id: entry.id,
-        dico_number: String(entry.dico_number || '').trim(),
-        dico_date: String(entry.date || ''),
-        client_name: String(entry.client?.name || '').trim(),
-        location: loc,
-        data: entry,
-        created_at: entry.created_at,
-        updated_at: entry.updated_at,
-      },
-      { onConflict: 'id' },
-    );
-    if (error) {
-      console.error('Errore salvataggio DiCo Supabase:', error);
-    }
-  }
-
-  return await getSavedDicos();
 }
 
-export async function deleteDicoFromArchive(dicoId) {
-  if (supabase) {
-    const { error } = await supabase.from('dico_documents').delete().eq('id', dicoId);
-    if (error) {
-      console.error('Errore eliminazione DiCo Supabase:', error);
-    }
-  }
-  const nextLocal = readLocalDicos().filter((item) => item.id !== dicoId);
-  writeLocalDicos(nextLocal);
-  return await getSavedDicos();
+/** Bozza di DiCo da un preventivo: cliente, indirizzo e oggetto. */
+export function createDicoFromQuote(quote) {
+  const base = createEmptyDico();
+  const client = quote?.client || {};
+  return {
+    ...base,
+    client: { ...base.client, ...client },
+    location: {
+      ...base.location,
+      address: client.address || '',
+      cap: client.cap || '',
+      city: client.city || '',
+      province: client.province || 'RM',
+    },
+    impianto_descrizione: quote?.object_title || '',
+  };
+}
+
+export function isDicoBlank(doc) {
+  const d = doc || {};
+  return (
+    !(d.client?.name || d.impianto_descrizione || d.location?.address) &&
+    !(d.drawing?.elements?.length || d.materials?.length || d.photos?.length)
+  );
+}
+
+export function dicoSearchText(item) {
+  return [item.dico_number, item.client?.name, item.location?.address, item.location?.city, item.impianto_descrizione]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+/** Colonne della tabella Supabase (stesse scritte dal vecchio codice). */
+export function dicoToRow(doc) {
+  return {
+    dico_number: String(doc.dico_number || '').trim(),
+    dico_date: String(doc.date || ''),
+    client_name: String(doc.client?.name || '').trim(),
+    location: [doc.location?.address, doc.location?.city].filter(Boolean).join(', '),
+  };
 }
 
 /** Converte un Libretto di Impianto in una bozza Di.Co. precompilata (anagrafica, norme e materiali). */
-export function createDicoFromLibretto(libretto, nextDicoNumber = '1') {
+export function createDicoFromLibretto(libretto, nextDicoNumber = '') {
   const base = createEmptyDico(nextDicoNumber);
   const ub = libretto?.ubicazione || {};
   const resp = libretto?.responsabile || {};

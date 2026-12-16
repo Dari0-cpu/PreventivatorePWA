@@ -24,7 +24,7 @@
 3. [x] RAEE (`src/raee/`; peso × quantità, `raeeModel.js:461`; manca "crea da Libretto") — fatto: peso × quantità, "crea da Libretto" collegato
 4. [x] Contratti (`computeContrattoAnnualFee`) — fatto: schema, KPI canone corretto per i contratti a tabella, layout di stampa invariato
 5. [x] Interventi (`src/modules/interventi`) — fatto: schema, stampa invariata, foto con fase, modulo in React.lazy
-6. [ ] DiCo (CAD come campo `custom`)
+6. [x] DiCo (`src/modules/dico`, CAD in `modules/dico/cad`) — fatto: CAD come campo custom, stampa invariata, modulo in React.lazy
 7. [ ] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*)
 8. [ ] Preventivo (componente personalizzato su repository/`money`/kit; sconti negativi mostrati)
 9. [ ] Note e Calendario (`prefill.date`, corregge il promemoria F-Gas)

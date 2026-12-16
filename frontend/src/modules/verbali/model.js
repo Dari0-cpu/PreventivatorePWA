@@ -2,7 +2,7 @@
 // l'archivio è il repository condiviso (core/data), non c'è più codice di salvataggio qui.
 import { todayIso } from '../../lib/format';
 import { parseMeasure } from '../../core/measure';
-import { loadSavedRtDefaults } from '../../dico/dicoModel';
+import { loadSavedRtDefaults } from '../dico/model';
 
 export const VERBALI_TABLE = 'verbali_tecnici';
 

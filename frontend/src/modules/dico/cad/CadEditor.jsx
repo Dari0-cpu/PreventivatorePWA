@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState, useEffect, useCallback } from 'react';
-import { makeId } from '../../quote/quoteModel';
-import { computePipeMeters } from '../dicoModel';
+import { makeId } from '../../../quote/quoteModel';
+import { computePipeMeters } from '../model';
 import {
   CAD_SYMBOLS,
   CAD_SYMBOL_CATEGORIES,
