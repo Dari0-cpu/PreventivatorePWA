@@ -1,6 +1,6 @@
 // Pezzi di schema comuni ai due RCEE (Tipo 1 e Tipo 2): costruttori di campo e le sezioni
 // "immobile" e "responsabile" della Sezione A.
-import { QUALIFICHE_RESPONSABILE } from '../../libretto/librettoModel';
+import { QUALIFICHE_RESPONSABILE } from '../libretto/model';
 
 export const text = (id, label, extra = {}) => ({ id, type: 'text', label, ...extra });
 export const number = (id, label, extra = {}) => ({ id, type: 'number', label, ...extra });

@@ -2,7 +2,7 @@
 // schema.js e print.jsx; l'archivio è il repository condiviso (core/data), non c'è più
 // codice di salvataggio qui.
 import { parseMeasure } from '../../core/measure';
-import { QUALIFICHE_RESPONSABILE } from '../../libretto/librettoModel';
+import { QUALIFICHE_RESPONSABILE } from '../libretto/model';
 import { makeId } from '../../quote/quoteModel';
 import { isRceeBlank } from '../rceeShared/model';
 

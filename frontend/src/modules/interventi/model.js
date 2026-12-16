@@ -2,7 +2,7 @@ import { formatCurrency, formatDate, todayIso } from '../../lib/format';
 import { lineTotal, parseAmount, round2, sum as sumMoney, vat } from '../../core/money';
 import { parseMeasure } from '../../core/measure';
 import { makeId } from '../../quote/quoteModel';
-import { GWP_MAP, computeTco2Eq, parseKw } from '../../libretto/librettoModel';
+import { GWP_MAP, computeTco2Eq, parseKw } from '../libretto/model';
 import { OPERAZIONI_INCLUSE_PRESET, normalizeContratto } from '../contratti/model';
 
 export const INTERVENTI_TABLE = 'rapporti_intervento';

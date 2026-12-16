@@ -25,7 +25,7 @@
 4. [x] Contratti (`computeContrattoAnnualFee`) — fatto: schema, KPI canone corretto per i contratti a tabella, layout di stampa invariato
 5. [x] Interventi (`src/modules/interventi`) — fatto: schema, stampa invariata, foto con fase, modulo in React.lazy
 6. [x] DiCo (`src/modules/dico`, CAD in `modules/dico/cad`) — fatto: CAD come campo custom, stampa invariata, modulo in React.lazy
-7. [ ] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*)
+7. [x] Libretto (estrazione AI come `custom`, risultato applicato al documento *corrente*) — `modules/libretto/`; analisi in `useNameplateQueue.js`, scartata se si apre un altro libretto
 8. [ ] Preventivo (componente personalizzato su repository/`money`/kit; sconti negativi mostrati)
 9. [ ] Note e Calendario (`prefill.date`, corregge il promemoria F-Gas)
 10. [ ] Dashboard (legge dai repository)

@@ -1,13 +1,12 @@
-// frontend/src/libretto/LibrettoPrintPreview.jsx
 import React from 'react';
-import { formatDate } from '../lib/format';
+import { formatDate } from '../../lib/format';
 import {
   QUALIFICHE_RESPONSABILE,
   TIPOLOGIE_INTERVENTO_LIBRETTO,
   computeLibrettoTotals,
   computeTco2Eq,
-} from './librettoModel';
-import logoUrl from '../assets/logo.png';
+} from './model';
+import logoUrl from '../../assets/logo.png';
 
 function renderCheckBox(checked) {
   return (
@@ -17,7 +16,8 @@ function renderCheckBox(checked) {
   );
 }
 
-export function LibrettoPrintPreview({ libretto, issuer }) {
+/** Layout di stampa del libretto (`schema.print.layout`). */
+export function LibrettoPrint({ doc: libretto, issuer }) {
   const ub = libretto.ubicazione || {};
   const srv = libretto.servizi || {};
   const resp = libretto.responsabile || {};

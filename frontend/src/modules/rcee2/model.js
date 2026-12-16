@@ -1,7 +1,7 @@
 // RCEE Tipo 2 (gruppi frigo / pompe di calore): dati e regole del modulo. Campi e stampa
 // stanno in schema.js e print.jsx; l'archivio è il repository condiviso (core/data).
 import { parseMeasure } from '../../core/measure';
-import { QUALIFICHE_RESPONSABILE } from '../../libretto/librettoModel';
+import { QUALIFICHE_RESPONSABILE } from '../libretto/model';
 import { makeId } from '../../quote/quoteModel';
 import { isRceeBlank } from '../rceeShared/model';
 

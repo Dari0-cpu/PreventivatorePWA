@@ -1,6 +1,6 @@
 // Scheda Banca Dati F-Gas: dati e regole. Campi e stampa stanno in schema.js e print.jsx;
 // l'archivio è il repository condiviso (core/data).
-import { GWP_MAP, parseKw } from '../../libretto/librettoModel';
+import { GWP_MAP, parseKw } from '../libretto/model';
 import { formatDate, todayIso } from '../../lib/format';
 import { makeId } from '../../quote/quoteModel';
 

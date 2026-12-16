@@ -48,15 +48,9 @@ import { todayIso, formatDate, formatCurrency } from '../lib/format';
 import { computeQuoteTotals } from '../lib/totals';
 
 
-import { LibrettoView } from '../libretto/LibrettoView';
-import { LibrettoPrintPreview } from '../libretto/LibrettoPrintPreview';
-import {
-  createEmptyLibretto,
-  computeNextLibrettoNumber,
-  getSavedLibretti,
-  saveLibrettoToArchive,
-  deleteLibrettoFromArchive,
-} from '../libretto/librettoModel';
+import { createEmptyLibretto, isLibrettoBlank } from '../modules/libretto/model';
+import { getLibrettoRepository } from '../modules/libretto/repository';
+import { librettoSchema } from '../modules/libretto/schema';
 
 import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
 import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
@@ -88,7 +82,7 @@ import {
 } from '../modules/interventi/model';
 import { getInterventiRepository } from '../modules/interventi/repository';
 import { interventoSchema } from '../modules/interventi/schema';
-import { DicoModule, InterventiModule } from '../core/router';
+import { DicoModule, InterventiModule, LibrettoModule } from '../core/router';
 
 
 import { FgasModule } from '../modules/fgas/FgasModule';
@@ -423,8 +417,15 @@ export default function QuoteBuilder() {
   const dicos = dicoState.docs;
   const activeDico = dicoState.doc;
 
-  const [libretti, setLibretti] = useState([]);
-  const [activeLibretto, setActiveLibretto] = useState(() => createEmptyLibretto('1'));
+  const librettoState = useModuleDocument({
+    moduleId: 'libretti_impianto',
+    repository: getLibrettoRepository(),
+    createEmpty: createEmptyLibretto,
+    isBlank: isLibrettoBlank,
+    numberField: 'libretto_number',
+  });
+  const libretti = librettoState.docs;
+  const activeLibretto = librettoState.doc;
 
   // RCEE Tipo 1: archivio, bozza automatica e salvataggio dal nucleo dati (IndexedDB + sync)
   const rcee1State = useModuleDocument({
@@ -526,15 +527,6 @@ export default function QuoteBuilder() {
     getSavedQuotes().then(setArchivedQuotes);
     getSavedNotes().then(setNotes);
     getCalendarEvents().then(setCalendarEvents);
-
-    getSavedLibretti().then((list) => {
-      setLibretti(list);
-      setActiveLibretto((prev) =>
-        prev.committente_nome || (prev.macchine_frigo?.length || 0) > 0
-          ? prev
-          : createEmptyLibretto(computeNextLibrettoNumber(list)),
-      );
-    });
 
 
 
@@ -775,35 +767,19 @@ export default function QuoteBuilder() {
   };
 
   /* --- Azioni modulo Libretto Impianto (Regione Lazio) --- */
-  const handleSaveLibretto = async (libData) => {
-    const updatedList = await saveLibrettoToArchive(libData);
-    setLibretti(updatedList);
-  };
-
-  const handleDeleteLibretto = async (libId) => {
-    if (!window.confirm('Eliminare definitivamente questo Libretto Impianto?')) return;
-    const updatedList = await deleteLibrettoFromArchive(libId);
-    setLibretti(updatedList);
-    if (activeLibretto.id === libId) {
-      setActiveLibretto(
-        updatedList[0] || createEmptyLibretto(computeNextLibrettoNumber(updatedList)),
-      );
-    }
-  };
-
-  const handleNewLibretto = () => {
-    setActiveLibretto(createEmptyLibretto(computeNextLibrettoNumber(libretti)));
-  };
-
   const handlePrintLibretto = () => {
-    const previousTitle = document.title;
-    const num = (activeLibretto.libretto_number || 'bozza').trim();
-    const client = (activeLibretto.committente_nome || 'Impianto').trim().replace(/\s+/g, '_');
-    document.title = `Libretto_Impianto_Lazio_${num}_${client}`;
-    window.setTimeout(() => {
-      window.print();
-      document.title = previousTitle;
-    }, 80);
+    let printed = activeLibretto;
+    return runPrintFlow({
+      save: async () => {
+        printed = await librettoState.save();
+      },
+      fileName: () =>
+        buildPrintFileName(
+          'Libretto_Impianto_Lazio',
+          printed.libretto_number,
+          (printed.committente_nome || '').trim() || 'Impianto',
+        ),
+    });
   };
 
   /* --- Azioni modulo RCEE Tipo 2 --- */
@@ -1137,7 +1113,7 @@ export default function QuoteBuilder() {
         setActiveView('interventi');
         break;
       case 'libretto':
-        setActiveLibretto(item.raw);
+        librettoState.select(item.raw);
         setActiveView('libretto');
         break;
       // in handleOpenFromDashboard:
@@ -1190,7 +1166,7 @@ export default function QuoteBuilder() {
         setActiveView('interventi');
         break;
       case 'libretto':
-        handleNewLibretto();
+        librettoState.create();
         setActiveView('libretto');
         break;
       case 'dico':
@@ -1887,25 +1863,21 @@ export default function QuoteBuilder() {
               : null}
 
             {activeView === 'libretto'
-              ? React.createElement(LibrettoView, {
-                  libretti,
-                  activeLibretto,
-                  onChangeLibretto: setActiveLibretto,
-                  onSelectLibretto: setActiveLibretto,
-                  onNewLibretto: handleNewLibretto,
-                  onSaveLibretto: handleSaveLibretto,
-                  onDeleteLibretto: handleDeleteLibretto,
-                  onPrintLibretto: handlePrintLibretto,
-                  onConvertToDico: handleCreateDicoFromLibretto,
-                  onCreateRcee: handleCreateRceeFromLibretto,
-                  onCreateRcee1: handleCreateRcee1FromLibretto,
-                  onCreateContratto: handleCreateContrattoFromLibretto,
-                  onCreateIntervento: handleCreateInterventoFromLibretto,
-                  onCreateFgas: handleCreateFgasFromLibretto,
-                  onCreateRaee: handleCreateRaeeFromLibretto,
-                  clients,
-                  issuer: quote.issuer,
-                })
+              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+                <LibrettoModule
+                  state={librettoState}
+                  issuer={quote.issuer}
+                  onPrint={handlePrintLibretto}
+                  onConvertToDico={handleCreateDicoFromLibretto}
+                  onCreateRcee={handleCreateRceeFromLibretto}
+                  onCreateRcee1={handleCreateRcee1FromLibretto}
+                  onCreateContratto={handleCreateContrattoFromLibretto}
+                  onCreateIntervento={handleCreateInterventoFromLibretto}
+                  onCreateFgas={handleCreateFgasFromLibretto}
+                  onCreateRaee={handleCreateRaeeFromLibretto}
+                  isPrinting={isPrinting}
+                />
+              </Suspense>
               : null}
 
             {activeView === 'interventi'
@@ -2026,10 +1998,7 @@ export default function QuoteBuilder() {
         {activeView === 'dico'
           ? React.createElement(SchemaPrint, { schema: dicoSchema, doc: activeDico, issuer: quote.issuer })
           : activeView === 'libretto'
-            ? React.createElement(LibrettoPrintPreview, {
-                libretto: activeLibretto,
-                issuer: quote.issuer,
-              })
+            ? React.createElement(SchemaPrint, { schema: librettoSchema, doc: activeLibretto, issuer: quote.issuer })
             : activeView === 'rcee'
               ? React.createElement(SchemaPrint, {
                   schema: rcee2Schema,

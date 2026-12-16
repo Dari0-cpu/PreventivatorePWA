@@ -110,3 +110,4 @@ export function useNavigate() {
 
 export const InterventiModule = lazy(() => import('../modules/interventi/InterventiModule'));
 export const DicoModule = lazy(() => import('../modules/dico/DicoModule'));
+export const LibrettoModule = lazy(() => import('../modules/libretto/LibrettoModule'));

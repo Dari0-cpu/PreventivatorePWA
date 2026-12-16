@@ -1,9 +1,8 @@
-// frontend/src/libretto/librettoModel.js
-import { supabase } from '../lib/supabase';
-import { todayIso } from '../lib/format';
-import { makeId } from '../quote/quoteModel';
+import { supabase } from '../../lib/supabase';
+import { todayIso } from '../../lib/format';
+import { makeId } from '../../quote/quoteModel';
 
-const LIBRETTO_STORAGE_KEY = 'crima_libretti_archive_v1';
+export const LIBRETTO_TABLE = 'libretti_impianto';
 export const PHOTO_BATCH_SIZE = 3;
 
 export function createEmptyResponsabile(qualifica = 'proprietario', overrides = {}) {
@@ -198,11 +197,12 @@ export function createEmptyControllo(overrides = {}) {
   };
 }
 
-export function createEmptyLibretto(librettoNumber = '1') {
+export function createEmptyLibretto(librettoNumber = '') {
   const now = new Date().toISOString();
   return {
-    id: makeId('lib'),
-    libretto_number: String(librettoNumber || '1'),
+    // id e numero li assegna l'archivio al primo salvataggio
+    id: '',
+    libretto_number: String(librettoNumber || ''),
     codice_catasto: '',
     date: todayIso(),
     tipologia_intervento: 'nuova_installazione',
@@ -415,174 +415,99 @@ export function mergeExtractedIntoLibretto(libretto, extracted) {
   };
 }
 
-/* ---------------- Archivio Supabase + fallback localStorage ---------------- */
-let lastSyncError = '';
+/* ---------------- Archivio ---------------- */
 
-export function getLastLibrettoSyncError() {
-  return lastSyncError;
-}
-
-function readLocalLibretti() {
-  try {
-    const raw = window.localStorage.getItem(LIBRETTO_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalLibretti(list) {
-  try {
-    window.localStorage.setItem(LIBRETTO_STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function computeNextLibrettoNumber(list = []) {
-  let max = 0;
-  list.forEach((item) => {
-    const match = String(item?.libretto_number || '').trim().match(/^(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
-      if (n > max) max = n;
-    }
-  });
-  return String(max + 1);
-}
-
-export async function getSavedLibretti() {
-  const localList = readLocalLibretti();
-  const localOnly = localList.filter((item) => item?._localOnly);
-
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('libretti_impianto')
-        .select('data, created_at, updated_at')
-        .order('updated_at', { ascending: false });
-
-      if (!error && Array.isArray(data)) {
-        const remoteList = data
-          .filter((row) => row && row.data)
-          .map((row) => ({
-            ...row.data,
-            _localOnly: false,
-            created_at: row.created_at || row.data.created_at,
-            updated_at: row.updated_at || row.data.updated_at,
-          }));
-
-        const remoteIds = new Set(remoteList.map((item) => item.id));
-        const merged = [
-          ...localOnly.filter((item) => !remoteIds.has(item.id)),
-          ...remoteList,
-        ].sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
-
-        writeLocalLibretti(merged);
-        return merged;
-      }
-
-      if (error) {
-        lastSyncError = error.message || 'Errore lettura Supabase';
-        console.error('Errore lettura libretti Supabase:', error);
-      }
-    } catch (err) {
-      lastSyncError = err?.message || 'Errore connessione Supabase';
-      console.error('Errore lettura libretti Supabase:', err);
-    }
-  }
-
-  return localList;
-}
-
-export async function saveLibrettoToArchive(libretto) {
-  const now = new Date().toISOString();
-  lastSyncError = '';
-
-  const entry = {
-    ...libretto,
-    id: libretto.id || makeId('lib'),
-    created_at: libretto.created_at || now,
-    updated_at: now,
+/** Completa i libretti salvati da versioni precedenti, senza aggiungere righe. */
+export function normalizeLibretto(raw) {
+  const base = createEmptyLibretto();
+  if (!raw || typeof raw !== 'object') return base;
+  const merge = (key) => ({ ...base[key], ...(raw[key] || {}) });
+  const list = (key) => (Array.isArray(raw[key]) ? raw[key] : []);
+  return {
+    ...base,
+    ...raw,
+    ubicazione: merge('ubicazione'),
+    servizi: merge('servizi'),
+    responsabile: merge('responsabile'),
+    sottosistemi: merge('sottosistemi'),
+    cover_options: merge('cover_options'),
+    macchine_frigo: list('macchine_frigo'),
+    unita_interne: list('unita_interne'),
+    caldaie: list('caldaie'),
+    accumuli: list('accumuli'),
+    controlli: list('controlli'),
   };
-
-  let cloudOk = false;
-
-  if (supabase) {
-    try {
-      const loc = [entry.ubicazione?.indirizzo, entry.ubicazione?.comune]
-        .filter(Boolean)
-        .join(', ');
-      const { _localOnly, ...cleanEntry } = entry;
-
-      const { error } = await supabase.from('libretti_impianto').upsert(
-        {
-          id: cleanEntry.id,
-          libretto_number: String(cleanEntry.libretto_number || '').trim(),
-          codice_catasto: String(cleanEntry.codice_catasto || '').trim(),
-          libretto_date: String(cleanEntry.date || ''),
-          client_name: String(
-            cleanEntry.committente_nome || cleanEntry.responsabile?.ragione_sociale || '',
-          ).trim(),
-          location: loc,
-          data: cleanEntry,
-          created_at: cleanEntry.created_at,
-          updated_at: cleanEntry.updated_at,
-        },
-        { onConflict: 'id' },
-      );
-
-      if (error) {
-        lastSyncError = error.message || 'Salvataggio cloud bloccato';
-        console.error('Errore salvataggio libretto Supabase:', error);
-      } else {
-        cloudOk = true;
-      }
-    } catch (err) {
-      lastSyncError = err?.message || 'Errore connessione Supabase';
-      console.error('Errore salvataggio libretto Supabase:', err);
-    }
-  }
-
-  const localEntry = { ...entry, _localOnly: !cloudOk };
-  const currentLocal = readLocalLibretti();
-  const idx = currentLocal.findIndex((item) => item.id === localEntry.id);
-  if (idx >= 0) currentLocal[idx] = localEntry;
-  else currentLocal.unshift(localEntry);
-
-  const sortedLocal = [...currentLocal].sort((a, b) =>
-    String(b.updated_at || '').localeCompare(String(a.updated_at || '')),
-  );
-  writeLocalLibretti(sortedLocal);
-
-  if (cloudOk) {
-    return await getSavedLibretti();
-  }
-
-  return sortedLocal;
 }
 
-export async function deleteLibrettoFromArchive(librettoId) {
-  lastSyncError = '';
-  const nextLocal = readLocalLibretti().filter((item) => item.id !== librettoId);
-  writeLocalLibretti(nextLocal);
+export function isLibrettoBlank(doc) {
+  const d = doc || {};
+  return (
+    !(d.committente_nome || d.codice_catasto || d.ubicazione?.indirizzo || d.responsabile?.cognome || d.responsabile?.ragione_sociale) &&
+    !(d.macchine_frigo?.length || d.unita_interne?.length || d.caldaie?.length || d.accumuli?.length)
+  );
+}
 
-  if (supabase) {
-    try {
-      const { error } = await supabase.from('libretti_impianto').delete().eq('id', librettoId);
-      if (error) {
-        lastSyncError = error.message || 'Errore eliminazione Supabase';
-        console.error('Errore eliminazione libretto Supabase:', error);
-        return nextLocal;
-      }
-      return await getSavedLibretti();
-    } catch (err) {
-      lastSyncError = err?.message || 'Errore connessione Supabase';
-      console.error('Errore eliminazione libretto Supabase:', err);
-      return nextLocal;
-    }
-  }
+export function librettoSearchText(item) {
+  return [
+    item.libretto_number,
+    item.codice_catasto,
+    item.committente_nome,
+    item.responsabile?.cognome,
+    item.ubicazione?.indirizzo,
+    item.ubicazione?.comune,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
 
-  return nextLocal;
+/** Colonne della tabella Supabase (stesse scritte dal vecchio codice). */
+export function librettoToRow(doc) {
+  return {
+    libretto_number: String(doc.libretto_number || '').trim(),
+    codice_catasto: String(doc.codice_catasto || '').trim(),
+    libretto_date: String(doc.date || ''),
+    client_name: String(doc.committente_nome || doc.responsabile?.ragione_sociale || '').trim(),
+    location: [doc.ubicazione?.indirizzo, doc.ubicazione?.comune].filter(Boolean).join(', '),
+  };
+}
+
+const COMPANY_NAME =
+  /\b(s\.?r\.?l\.?s?|s\.?p\.?a\.?|s\.?n\.?c\.?|s\.?a\.?s\.?|s\.?s\.?|immobiliare|condominio|soc\.|cooperativa|studio|impresa|ditta)\b/i;
+
+/** Cliente della rubrica -> committente, ubicazione e responsabile (il Terzo Responsabile resta). */
+export function applyClientToLibretto(doc, client) {
+  const rawName = String(client.name || '').trim();
+  const isCompany = Boolean(client.vat || client.p_iva) || COMPANY_NAME.test(rawName);
+  const parts = rawName.split(/\s+/).filter(Boolean);
+  const current = doc.responsabile || {};
+  const ub = doc.ubicazione || {};
+
+  return {
+    ...doc,
+    committente_nome: rawName,
+    ubicazione: {
+      ...ub,
+      indirizzo: client.address || ub.indirizzo || '',
+      cap: client.cap || ub.cap || '',
+      comune: client.city || ub.comune || '',
+      provincia: client.province || ub.provincia || 'RM',
+    },
+    responsabile:
+      current.qualifica === 'terzo_responsabile'
+        ? current
+        : createEmptyResponsabile(current.qualifica || 'proprietario', {
+            ragione_sociale: isCompany ? rawName : '',
+            nome: !isCompany && parts.length >= 2 ? parts[0] : '',
+            cognome: isCompany ? '' : parts.length >= 2 ? parts.slice(1).join(' ') : rawName,
+            codice_fiscale: client.cf || client.codice_fiscale || '',
+            p_iva: client.vat || client.p_iva || '',
+            indirizzo: client.address || '',
+            cap: client.cap || '',
+            comune: client.city || '',
+            provincia: client.province || 'RM',
+            telefono: client.phone || client.telefono || '',
+            email: client.email || '',
+          }),
+  };
 }

@@ -5,7 +5,7 @@ import {
   QUALIFICHE_RESPONSABILE,
   computeTco2Eq,
   parseKw,
-} from '../../libretto/librettoModel';
+} from '../libretto/model';
 
 export const CONTRATTI_TABLE = 'contratti_manutenzione';
 
