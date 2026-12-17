@@ -1,74 +1,382 @@
-/* Stile proprio del preventivo, sopra il kit di stampa (`pk-`). */
-.pk-doc .pq-addressee {
-  margin-left: auto;
-  width: 85mm;
-  margin-bottom: var(--pk-gap-lg);
+/* Stile proprio del preventivo, sopra il kit di stampa (`pk-`): lettera commerciale. */
+
+/* ---- Testata: azienda a sinistra, numero + destinatario a destra, poi la riga ---- */
+.pk-doc .pq-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8mm;
+  padding-bottom: 4mm;
+  margin-bottom: 5mm;
+  border-bottom: 0.8mm solid var(--pk-brand);
+  break-inside: avoid;
 }
 
-.pk-doc .pq-addressee strong {
+.pk-doc .pq-issuer {
+  display: flex;
+  align-items: flex-start;
+  gap: 4mm;
+  min-width: 0;
+}
+
+.pk-doc .pq-logo {
+  width: 20mm;
+  height: auto;
+  flex-shrink: 0;
+}
+
+.pk-doc .pq-issuer-name {
+  margin-bottom: 1mm;
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  color: var(--pk-brand);
+}
+
+.pk-doc .pq-issuer-line {
+  font-size: var(--pk-fs-sm);
+  color: var(--pk-ink-2);
+  line-height: 1.45;
+}
+
+.pk-doc .pq-meta {
+  flex-shrink: 0;
+  max-width: 82mm;
+  text-align: right;
+}
+
+.pk-doc .pq-doc-number {
+  margin: 0;
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--pk-brand);
+  white-space: nowrap;
+}
+
+.pk-doc .pq-doc-date {
+  margin-top: 0.5mm;
+  font-size: var(--pk-fs-sm);
+  font-weight: 600;
+  color: var(--pk-muted);
+}
+
+.pk-doc .pq-addressee {
+  margin-top: 4mm;
+  font-size: var(--pk-fs-base);
+  color: var(--pk-ink-2);
+  line-height: 1.45;
+}
+
+.pk-doc .pq-addressee-name {
+  font-size: var(--pk-fs-md);
+  font-weight: 700;
+  color: var(--pk-ink);
+}
+
+.pk-doc .pq-salutation {
+  font-weight: 700;
+  color: var(--pk-brand);
+}
+
+/* ---- Oggetto, titolo, introduzione ---- */
+.pk-doc .pq-object {
+  display: flex;
+  gap: 2mm;
+  align-items: baseline;
+  padding: 2.5mm 3.5mm;
+  margin-bottom: 4mm;
+  border-left: 1.2mm solid var(--pk-brand);
+  border-radius: 0 1mm 1mm 0;
+  background: var(--pk-brand-soft);
   font-size: var(--pk-fs-md);
 }
 
-.pk-doc .pq-object {
-  padding: 2mm 3mm;
-  margin-bottom: var(--pk-gap);
-  border-left: 1mm solid var(--pk-brand);
-  background: var(--pk-brand-soft);
+.pk-doc .pq-object-label {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--pk-brand);
+  letter-spacing: 0.03em;
+}
+
+.pk-doc .pq-object-value {
   font-weight: 700;
   white-space: pre-line;
 }
 
 .pk-doc .pq-title {
-  margin-bottom: var(--pk-gap);
-  text-align: center;
+  margin: 1mm 0 2mm;
   font-size: var(--pk-fs-lg);
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .pk-doc .pq-intro {
-  margin-bottom: var(--pk-gap);
-  text-align: center;
+  margin-bottom: 5mm;
+  color: var(--pk-ink-2);
   white-space: pre-line;
 }
 
-.pk-doc .pq-price {
-  text-align: right;
-  break-inside: avoid;
+/* ---- Sezioni ---- */
+.pk-doc.pq-doc .pk-section {
+  margin-bottom: 6mm;
 }
 
-.pk-doc .pq-price strong {
+.pk-doc.pq-doc .pk-section-title {
+  padding: 1.5mm 2.5mm;
   font-size: var(--pk-fs-md);
 }
 
-.pk-doc .pq-note {
-  color: var(--pk-muted);
-  font-style: italic;
-  white-space: pre-line;
+.pk-doc .pq-optional {
+  margin-left: 1.5mm;
+  padding: 0.3mm 1.5mm;
+  border: 0.25mm solid currentColor;
+  border-radius: 1mm;
+  font-size: var(--pk-fs-xs);
+  letter-spacing: 0.04em;
+  vertical-align: 0.3mm;
 }
 
-.pk-doc .pq-total {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--pk-gap);
-  padding: 2mm 0;
-  break-inside: avoid;
+/* Le opzioni alternative si distinguono: titolo grigio-blu, non entrano nel totale. */
+.pk-doc .pq-is-optional .pk-section-title {
+  color: #475569;
+  background: #f1f5f9;
+  border-left-color: #94a3b8;
 }
 
-.pk-doc .pq-total.is-grand {
-  border-top: 0.5mm solid var(--pk-brand);
-  font-size: var(--pk-fs-md);
-  font-weight: 700;
+/* testo descrittivo: niente riquadro, come una lettera */
+.pk-doc .pq-body .pk-notes-body {
+  min-height: 0;
+  padding: 0 1mm;
+  border: none;
+  font-size: var(--pk-fs-base);
+  line-height: 1.5;
 }
 
-/* Tailwind toglie i pallini agli elenchi: qui servono. */
+.pk-doc .pq-body .pk-notes-body p {
+  margin: 0 0 1.5mm;
+}
+
 .pk-doc .pk-notes-body ul {
   list-style: disc;
+  margin: 0 0 1.5mm;
   padding-left: 5mm;
 }
 
 .pk-doc .pk-notes-body ol {
   list-style: decimal;
+  margin: 0 0 1.5mm;
   padding-left: 5mm;
+}
+
+.pk-doc .pk-notes-body li {
+  margin-bottom: 0.5mm;
+}
+
+.pk-doc .pk-notes-body li::marker {
+  color: var(--pk-brand);
+}
+
+/* ---- Elenco voci con prezzo singolo ---- */
+.pk-doc .pq-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-doc .pq-list-item {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  padding: 1.6mm 1mm;
+  border-bottom: 0.2mm dashed var(--pk-line);
+  break-inside: avoid;
+}
+
+.pk-doc .pq-list-num {
+  flex-shrink: 0;
+  min-width: 5mm;
+  font-weight: 700;
+  color: var(--pk-brand);
+}
+
+.pk-doc .pq-list-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pk-doc .pq-list-price {
+  flex-shrink: 0;
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pk-doc .pq-list-price small,
+.pk-doc .pq-price-value small {
+  font-size: var(--pk-fs-xs);
+  font-weight: 600;
+  color: var(--pk-brand);
+}
+
+.pk-doc .pq-list-price.is-negative {
+  color: #b91c1c;
+}
+
+/* ---- Tabella computo ---- */
+.pk-doc.pq-doc .pk-table {
+  font-size: var(--pk-fs-base);
+}
+
+.pk-doc.pq-doc .pk-table th {
+  padding: 1.5mm 2mm;
+  font-size: var(--pk-fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pk-doc.pq-doc .pk-table td {
+  padding: 1.5mm 2mm;
+}
+
+/* ---- Prezzo della sezione ---- */
+.pk-doc .pq-price {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4mm;
+  margin-top: 3mm;
+  padding: 2.5mm 3.5mm;
+  border-left: 1.2mm solid var(--pk-brand);
+  border-radius: 0 1mm 1mm 0;
+  background: var(--pk-brand-soft);
+  color: var(--pk-ink-2);
+  break-inside: avoid;
+}
+
+.pk-doc .pq-price-value {
+  font-size: 11pt;
+  font-weight: 700;
+  color: var(--pk-ink);
+  white-space: nowrap;
+}
+
+.pk-doc .pq-is-optional .pq-price {
+  border-left-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.pk-doc .pq-note {
+  margin-top: 2mm;
+  color: var(--pk-muted);
+  font-style: italic;
+  white-space: pre-line;
+}
+
+/* ---- Totale ---- */
+.pk-doc .pq-totals {
+  width: 100mm;
+  margin: 2mm 0 7mm auto;
+}
+
+.pk-doc .pq-total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding: 1.5mm 4mm;
+  font-size: var(--pk-fs-sm);
+  color: var(--pk-muted);
+}
+
+.pk-doc .pq-grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4mm;
+  padding: 3.5mm 4mm;
+  border-radius: 1.2mm;
+  background: var(--pk-brand);
+  color: #ffffff;
+  font-size: 10pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pk-doc .pq-grand-total span:last-child {
+  font-size: 14pt;
+  letter-spacing: 0;
+}
+
+/* Prezzi unitari (al metro, cadauno…): ambra, fuori dal totale. */
+.pk-doc .pq-is-unit .pk-section-title {
+  color: #92400e;
+  background: #fffbeb;
+  border-left-color: #d97706;
+}
+
+.pk-doc .pq-is-unit .pq-price {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+
+.pk-doc .pq-total-note {
+  margin-top: 1.5mm;
+  font-size: var(--pk-fs-xs);
+  font-style: italic;
+  color: var(--pk-muted);
+  text-align: right;
+}
+
+/* ---- Pagamento ed esclusioni ---- */
+.pk-doc .pq-terms {
+  display: grid;
+  gap: 4mm;
+  margin-bottom: 8mm;
+}
+
+.pk-doc .pq-terms.is-double {
+  grid-template-columns: 1fr 1fr;
+}
+
+.pk-doc .pq-term {
+  padding: 3mm 3.5mm;
+  border: 0.25mm solid var(--pk-line);
+  border-top: 0.8mm solid var(--pk-brand);
+  border-radius: 1mm;
+  font-size: var(--pk-fs-sm);
+  line-height: 1.5;
+  color: var(--pk-ink-2);
+}
+
+.pk-doc .pq-term-title {
+  margin-bottom: 1.5mm;
+  font-size: var(--pk-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pk-brand);
+}
+
+/* ---- Firme ---- */
+.pk-doc .pq-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14mm;
+  margin-top: 4mm;
+}
+
+.pk-doc .pq-sign-label {
+  font-size: var(--pk-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--pk-muted);
+}
+
+.pk-doc .pq-sign-line {
+  height: 16mm;
+  border-bottom: 0.3mm solid var(--pk-ink-2);
 }
 
 /* Anteprima affiancata all'editor: il foglio A4 in scala. */

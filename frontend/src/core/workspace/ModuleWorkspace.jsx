@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useConfirm } from '../feedback';
+import { FitPage } from './FitPage';
 
 /**
  * Cornice comune dei moduli documento: archivio con ricerca, "Nuovo", "Salva", "Stampa / PDF",
@@ -34,6 +36,7 @@ export function ModuleWorkspace({
   defaultShowArchive = false,
 }) {
   const { docs, doc, setDoc, save, create, select, remove, dirty, restored, saving } = state;
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('compila');
   const [showArchive, setShowArchive] = useState(defaultShowArchive);
   const [search, setSearch] = useState('');
@@ -63,7 +66,7 @@ export function ModuleWorkspace({
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(labels.confirmDelete)) return;
+    if (!(await confirm({ title: labels.deleteTitle, message: labels.confirmDelete, confirmLabel: 'Elimina', danger: true }))) return;
     await remove(item.id);
   };
 
@@ -170,7 +173,16 @@ export function ModuleWorkspace({
       {activeTab === 'compila' ? (
         <div className="stack-md">{renderForm({ doc, setDoc, notify })}</div>
       ) : (
-        <div className="doc-frame">{renderPreview({ doc })}</div>
+        <>
+          <div className="doc-frame">
+            <FitPage>{renderPreview({ doc })}</FitPage>
+          </div>
+          <div className="preview-print-bar no-print">
+            <button type="button" className="btn btn-primary" onClick={onPrint} disabled={isPrinting || saving}>
+              {isPrinting ? 'Preparazione…' : 'Stampa'}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

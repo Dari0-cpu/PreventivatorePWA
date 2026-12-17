@@ -117,6 +117,22 @@ export const ContrattiModule = lazy(() =>
   import('../modules/contratti/ContrattiModule').then((m) => ({ default: m.ContrattiModule })),
 );
 
+export const FgasModule = lazy(() =>
+  import('../modules/fgas/FgasModule').then((m) => ({ default: m.FgasModule })),
+);
+export const RaeeModule = lazy(() =>
+  import('../modules/raee/RaeeModule').then((m) => ({ default: m.RaeeModule })),
+);
+export const Rcee1Module = lazy(() =>
+  import('../modules/rcee1/Rcee1Module').then((m) => ({ default: m.Rcee1Module })),
+);
+export const Rcee2Module = lazy(() =>
+  import('../modules/rcee2/Rcee2Module').then((m) => ({ default: m.Rcee2Module })),
+);
+export const VerbaliModule = lazy(() =>
+  import('../modules/verbali/VerbaliModule').then((m) => ({ default: m.VerbaliModule })),
+);
+
 /** Stampa di un modulo caricato a parte: schema e layout restano nel suo chunk. */
 const lazyPrint = (load, name) =>
   lazy(async () => {

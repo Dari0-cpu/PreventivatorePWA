@@ -29,6 +29,25 @@ export const AMOUNT_NOTE_PRESETS = [
   'prezzo a corpo',
 ];
 
+/**
+ * Prezzo unitario di una sezione (al metro, cadauno…): vale per unità, quindi resta fuori dal totale.
+ * key '' = prezzo a corpo, entra nel totale.
+ */
+export const PRICE_BASIS = {
+  ml: { label: 'Prezzo al metro lineare', short: 'al metro lineare', suffix: '/ml' },
+  mq: { label: 'Prezzo al metro quadro', short: 'al metro quadro', suffix: '/mq' },
+  cad: { label: 'Prezzo cadauno', short: 'cadauno', suffix: ' cad.' },
+  ora: { label: 'Prezzo orario', short: "all'ora", suffix: '/ora' },
+};
+
+/** Come conta la sezione: 'total' (nel totale), 'optional' (alternativa) o 'unit' (prezzo unitario). */
+export function sectionPricing(section = {}) {
+  const basis = PRICE_BASIS[section.price_basis];
+  if (basis) return { kind: 'unit', key: section.price_basis, ...basis };
+  if (section.is_optional) return { kind: 'optional', label: 'Opzione alternativa', suffix: '' };
+  return { kind: 'total', label: '', suffix: '' };
+}
+
 export const UNIT_PRESETS = ['a corpo', 'pz', 'cad.', 'ml', 'mq', 'mc', 'kg', 'h'];
 
 export const INTRO_PRESETS = [
@@ -103,6 +122,7 @@ export function createEmptySection(title = '', type = 'textual') {
     boq_mode: 'metric', // 'metric' (computo metrico) | 'unit_prices' (elenco prezzi)
     title: title || (type === 'boq' ? 'COMPUTO METRICO ESTIMATIVO' : ''),
     is_optional: false,
+    price_basis: '', // '' | 'ml' | 'mq' | 'cad' | 'ora' (fuori dal totale)
     body: '',
     section_notes: '',
     notes_position: 'above',
@@ -123,6 +143,7 @@ export function createEmptyQuote() {
     payment_terms: '',
     notes: '',
     show_total: false,
+    show_signatures: true,
     issuer: loadIssuer(),
     client: createEmptyClient(),
     sections: [createEmptySection('Preventivo di spesa')],
@@ -160,6 +181,7 @@ export function hydrateQuote(raw) {
     ...base,
     ...draft,
     doc_title: draft.doc_title ?? '',
+    show_signatures: draft.show_signatures ?? true, // i preventivi vecchi avevano già le firme
     intro_text: draft.intro_text ?? '',
     issuer: draft.issuer || base.issuer,
     client: { ...base.client, ...(draft.client || {}) },
@@ -216,12 +238,15 @@ export function computeQuoteTotals(sections = []) {
   const bySection = {};
   const totalParts = [];
   const optionParts = [];
+  let unitPriced = 0;
   (sections || []).forEach((section) => {
     const amount = computeSectionAmount(section);
     bySection[section.id] = { amount };
-    (section.is_optional ? optionParts : totalParts).push(amount);
+    const kind = sectionPricing(section).kind;
+    if (kind === 'unit') unitPriced += 1;
+    else (kind === 'optional' ? optionParts : totalParts).push(amount);
   });
-  return { total: sum(totalParts), optionsTotal: sum(optionParts), bySection };
+  return { total: sum(totalParts), optionsTotal: sum(optionParts), unitPriced, bySection };
 }
 
 /** Righe che meritano di essere stampate. */
@@ -243,8 +268,11 @@ export const addSection = (doc, type) => ({
   sections: [...doc.sections, createEmptySection('', type === 'boq' ? 'boq' : 'textual')],
 });
 
+/** key: nome del campo, oppure un oggetto con più campi da cambiare insieme. */
 export const updateSection = (doc, sectionId, key, value) =>
-  mapSection(doc, sectionId, (section) => ({ ...section, [key]: value }));
+  mapSection(doc, sectionId, (section) =>
+    typeof key === 'object' ? { ...section, ...key } : { ...section, [key]: value },
+  );
 
 export const removeSection = (doc, sectionId) =>
   doc.sections.length <= 1 ? doc : { ...doc, sections: doc.sections.filter((s) => s.id !== sectionId) };

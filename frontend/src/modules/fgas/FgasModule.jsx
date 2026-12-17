@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToast } from '../../core/feedback';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
@@ -36,6 +37,7 @@ const BANNER = { done: '#14532d', pending: '#92400e', urgent: '#991b1b', overdue
 
 /** Scadenza dei 30 giorni e azioni rapide verso il portale. */
 function DeadlineBanner({ doc, notify, onSchedule }) {
+  const toast = useToast();
   const deadline = computeFgasDeadlineInfo(doc.data_intervento, doc.trasmessa);
 
   const copy = async () => {
@@ -44,7 +46,7 @@ function DeadlineBanner({ doc, notify, onSchedule }) {
       await navigator.clipboard.writeText(txt);
       notify('Dati copiati! Pronti da incollare su bancadati.fgas.it');
     } catch {
-      window.prompt('Copia i dati per il portale F-Gas:', txt);
+      toast.error('Copia non riuscita: consenti l\'accesso agli appunti del browser.');
     }
   };
 

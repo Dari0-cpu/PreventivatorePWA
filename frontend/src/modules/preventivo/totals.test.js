@@ -36,6 +36,6 @@ describe('importi del preventivo', () => {
   });
 
   it('gestisce lista vuota', () => {
-    expect(computeQuoteTotals([])).toEqual({ total: 0, optionsTotal: 0, bySection: {} });
+    expect(computeQuoteTotals([])).toEqual({ total: 0, optionsTotal: 0, unitPriced: 0, bySection: {} });
   });
 });

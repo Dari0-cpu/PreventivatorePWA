@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useToast } from '../../core/feedback';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
@@ -179,6 +180,7 @@ export default function InterventiModule({
   onCreateRaee,
   isPrinting = false,
 }) {
+  const toast = useToast();
   const [formTab, setFormTab] = useState(null);
 
   const toolbar = ({ doc, notify }) => {
@@ -188,7 +190,7 @@ export default function InterventiModule({
         await navigator.clipboard.writeText(summary);
         notify('Riepilogo WhatsApp copiato!');
       } catch {
-        window.prompt('Copia questo riepilogo per WhatsApp:', summary);
+        toast.error('Copia non riuscita: consenti l\'accesso agli appunti del browser.');
       }
     };
     // Le schede collegate partono dal rapporto salvato, così hanno id e numero

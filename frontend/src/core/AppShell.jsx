@@ -12,7 +12,6 @@ import { createEmptyContratto, createContrattoFromLibretto, getContrattoClientDi
 import { getContrattiRepository } from '../modules/contratti/repository';
 import { createDicoFromLibretto, createDicoFromQuote, createEmptyDico, isDicoBlank } from '../modules/dico/model';
 import { getDicoRepository } from '../modules/dico/repository';
-import { FgasModule } from '../modules/fgas/FgasModule';
 import {
   computeFgasDeadlineInfo,
   createEmptyFgas,
@@ -24,7 +23,6 @@ import {
   isFgasBlank,
 } from '../modules/fgas/model';
 import { getFgasRepository } from '../modules/fgas/repository';
-import { fgasSchema } from '../modules/fgas/schema';
 import {
   createEmptyIntervento,
   createInterventoFromContratto,
@@ -54,41 +52,45 @@ import {
   isRaeeBlank,
 } from '../modules/raee/model';
 import { RaeeLedgerPrint } from '../modules/raee/print';
-import { RaeeModule } from '../modules/raee/RaeeModule';
 import { getRaeeRepository } from '../modules/raee/repository';
-import { raeeSchema } from '../modules/raee/schema';
 import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modules/rcee1/model';
-import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
 import { getRcee1Repository } from '../modules/rcee1/repository';
-import { rcee1Schema } from '../modules/rcee1/schema';
 import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
-import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
 import { getRcee2Repository } from '../modules/rcee2/repository';
-import { rcee2Schema } from '../modules/rcee2/schema';
 import { deleteNoteFromArchive, getSavedNotes, saveNoteToArchive } from '../notes/noteModel';
 import { NotesView } from '../notes/NotesView';
 import { ToolboxView } from '../toolbox/ToolboxView';
 import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
 import { getVerbaliRepository } from '../modules/verbali/repository';
-import { verbaliSchema } from '../modules/verbali/schema';
-import { VerbaliModule } from '../modules/verbali/VerbaliModule';
 import { useAuth } from './auth/authContext';
+import { MODULES } from '../modules';
+import { NAV_GROUPS, NAV_ITEMS } from './navigation';
+import { BottomNav } from './BottomNav';
 import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
 import { useModuleDocument } from './data/useModuleDocument';
 import { SchemaPrint } from './print';
+import { LoadingPlaceholder, useConfirm } from './feedback';
+import SyncIndicator from './SyncIndicator';
 import { buildPrintFileName, usePrint } from './print/usePrint';
 import {
+  FgasModule,
+  RaeeModule,
+  Rcee1Module,
+  Rcee2Module,
+  VerbaliModule,
   ContrattiModule,
-  ContrattoPrint,
   DicoModule,
-  DicoPrint,
   InterventiModule,
-  InterventoPrint,
   LibrettoModule,
-  LibrettoPrint,
   PreventivoModule,
-  PreventivoPrint,
 } from './router';
+
+/** Modulo caricato a parte: mostra il segnaposto mentre il chunk arriva. */
+const withSuspense = (Component) => (props) => (
+  <Suspense fallback={<LoadingPlaceholder />}>
+    <Component {...props} />
+  </Suspense>
+);
 
 /* Icone SVG minimali */
 const IconFile = () => (
@@ -291,7 +293,32 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
   );
 };
 
+const LazyFgas = withSuspense(FgasModule);
+const LazyRaee = withSuspense(RaeeModule);
+const LazyRcee1 = withSuspense(Rcee1Module);
+const LazyRcee2 = withSuspense(Rcee2Module);
+const LazyVerbali = withSuspense(VerbaliModule);
+
+const NAV_ICONS = {
+  dashboard: IconDashboard,
+  calendar: IconCalendar,
+  notes: IconNotes,
+  file: IconFile,
+  archive: IconArchive,
+  contract: IconContract,
+  wrench: IconWrench,
+  fileCheck: IconFileCheck,
+  calculator: IconCalculator,
+  book: IconBook,
+  flame: IconFlame,
+  clipboard: IconClipboard,
+  shield: IconShield,
+  snowflake: IconSnowflake,
+  recycle: IconRecycle,
+};
+
 export default function AppShell() {
+  const confirm = useConfirm();
   const { session, signOut } = useAuth();
   const quoteState = useModuleDocument({
     moduleId: 'quotes',
@@ -325,6 +352,7 @@ export default function AppShell() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#14532d');
     try {
       window.localStorage.setItem('crima_theme', theme);
     } catch {
@@ -471,7 +499,8 @@ export default function AppShell() {
 
   /* --- Azioni modulo Preventivo --- */
   // Prima di sostituire il documento aperto: conferma se ci sono modifiche non salvate
-  const canReplaceQuote = (question) => !quoteState.dirty || isQuoteBlank(quote) || window.confirm(question);
+  const canReplaceQuote = async (question) =>
+    !quoteState.dirty || isQuoteBlank(quote) || confirm({ message: question, confirmLabel: 'Continua', danger: true });
 
   const openQuoteDraft = (draft) => {
     quoteState.create();
@@ -480,8 +509,8 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const handleNewQuote = () => {
-    if (!canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.')) return;
+  const handleNewQuote = async () => {
+    if (!(await canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.'))) return;
     quoteState.create();
     setActiveView('editor');
     setSidebarOpen(false);
@@ -511,8 +540,8 @@ export default function AppShell() {
   };
 
   /* --- Collegamento Nota -> Preventivo --- */
-  const handleCreateQuoteFromNote = (note) => {
-    if (!canReplaceQuote('Creare un nuovo preventivo da questa nota? Le modifiche non salvate andranno perse.')) return;
+  const handleCreateQuoteFromNote = async (note) => {
+    if (!(await canReplaceQuote('Creare un nuovo preventivo da questa nota? Le modifiche non salvate andranno perse.'))) return;
     openQuoteDraft(createQuoteFromNote(note));
   };
 
@@ -719,8 +748,8 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const handleCreateQuoteFromIntervento = (item) => {
-    if (!canReplaceQuote('Creare un nuovo preventivo da questo Rapporto? Le modifiche non salvate andranno perse.')) {
+  const handleCreateQuoteFromIntervento = async (item) => {
+    if (!(await canReplaceQuote('Creare un nuovo preventivo da questo Rapporto? Le modifiche non salvate andranno perse.'))) {
       return;
     }
     openQuoteDraft(createQuoteFromIntervento(item));
@@ -969,15 +998,25 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const topbarMeta = {
+  const moduleDocs = {
+    editor: quote,
+    dico: activeDico,
+    libretto: activeLibretto,
+    rcee1: activeRcee1,
+    rcee: activeRcee,
+    contratti: activeContratto,
+    interventi: activeIntervento,
+    fgas: activeFgas,
+    verbali: activeVerbale,
+    raee: activeRaee,
+  };
+  const moduleEntry = MODULES[activeView];
+  const topbarMeta = moduleEntry
+    ? { title: moduleEntry.title(moduleDocs[activeView]), sub: moduleEntry.sub(moduleDocs[activeView]) }
+    : {
     dashboard: {
       title: 'Dashboard',
       sub: `${issuer.name || 'CRI.MA. IMPIANTI S.R.L.'} · Panoramica operativa ed economica`,
-    },
-
-    editor: {
-      title: quote.quote_number ? `Preventivo N° ${quote.quote_number}` : 'Preventivo nuovo',
-      sub: quote.client?.name?.trim() || 'Compila i campi per generare il documento',
     },
     archive: {
       title: 'Archivio preventivi',
@@ -994,124 +1033,40 @@ export default function AppShell() {
           ? `${todayEventsCount} ${todayEventsCount === 1 ? 'impegno' : 'impegni'} in programma oggi`
           : 'Nessun impegno pendente per oggi',
     },
-    dico: {
-      title: activeDico.dico_number
-        ? `DiCo 37/08 N° ${activeDico.dico_number}`
-        : 'Dichiarazione di Conformità',
-      sub: activeDico.client?.name?.trim() || 'Allegato I, Disegno CAD, Materiali e Foto',
-    },
-    libretto: {
-      title: activeLibretto.libretto_number
-        ? `Libretto Impianto N° ${activeLibretto.libretto_number}`
-        : 'Libretto Impianto (Lazio)',
-      sub:
-        activeLibretto.committente_nome?.trim() ||
-        'Regione Lazio R.R. 30/2020 · Compilazione AI da targhette',
-    },
-
-    rcee1: {
-      title: activeRcee1.rcee_number
-        ? `RCEE Tipo 1 N° ${activeRcee1.rcee_number}`
-        : 'Rapporto RCEE Tipo 1',
-      sub:
-        activeRcee1.responsabile?.ragione_sociale ||
-        activeRcee1.ubicazione?.indirizzo ||
-        'Allegato II (Caldaie / Gruppi Termici) · Compilabile in loco',
-    },
-
-    rcee: {
-      title: activeRcee.rcee_number
-        ? `RCEE Tipo 2 N° ${activeRcee.rcee_number}`
-        : 'Rapporto RCEE Tipo 2',
-      sub:
-        activeRcee.responsabile?.ragione_sociale ||
-        activeRcee.ubicazione?.indirizzo ||
-        'Allegato III (Gruppi Frigo / PdC) · Compilabile in loco',
-    },
-
-    contratti: {
-      title: activeContratto.contratto_number
-        ? `Contratto Manutenzione N° ${activeContratto.contratto_number}`
-        : 'Contratto di Manutenzione',
-      sub:
-        activeContratto.committente?.ragione_sociale ||
-        activeContratto.ubicazione?.indirizzo ||
-        'Piano di manutenzione programmata D.P.R. 74/2013 & R.R. Lazio 30/2020',
-    },
-
-    interventi: {
-      title: activeIntervento.rapporto_number
-        ? `Rapporto Intervento N° ${activeIntervento.rapporto_number}`
-        : 'Rapporto di Intervento',
-      sub:
-        activeIntervento.committente?.nome?.trim() ||
-        'Foglio di lavoro da cantiere con firma su schermo · R.R. Lazio 30/2020',
-    },
-
-    fgas: {
-      title: activeFgas.scheda_number
-        ? `Scheda F-Gas N° ${activeFgas.scheda_number}`
-        : 'Scheda Banca Dati F-Gas',
-      sub:
-        getFgasOperatorDisplay(activeFgas.operatore) ||
-        'D.P.R. 146/2018 · Trasmissione bancadati.fgas.it entro 30 gg',
-    },
-
-    verbali: {
-      title: activeVerbale.verbale_number
-        ? `Verbale Rapido N° ${activeVerbale.verbale_number}`
-        : 'Verbali Tecnici Rapidi',
-      sub:
-        activeVerbale.committente?.nome?.trim() ||
-        'Prova Tenuta Gas · Allegato I/40 ARERA · Collaudo e Fine Lavori',
-    },
-
-    raee: {
-      title: activeRaee.ddt_number
-        ? `RAEE & RENTRI — DDT N° ${activeRaee.ddt_number}`
-        : 'RAEE 1 contro 1 & RENTRI',
-      sub:
-        activeRaee.cliente?.nome?.trim() ||
-        'D.Lgs. 49/2014 (L. 166/2024) · DDT CdC RAEE D6, Schedario e xFIR RENTRI',
-    },
-
     toolbox: {
       title: 'Toolbox da Cantiere',
       sub: 'BTU/kW · Stima Split · Vaso Espansione · Calcolatore F-Gas (Offline)',
     },
-  }[activeView];
+      }[activeView];
+
+  const navCounts = {
+    today: todayEventsCount,
+    notes: notes.length,
+    quotes: quotes.length,
+    contratti: contratti.length,
+    interventi: interventi.length,
+    verbali: verbali.length,
+    libretti: libretti.length,
+    rcee1: rcee1s.length,
+    rcee: rcees.length,
+    dico: dicos.length,
+    fgas: fgasList.length,
+    raee: raees.length,
+    pendingFgas: pendingFgasCount,
+    openRaee: openRaeeCount,
+  };
 
   // Si stampa solo il documento della schermata aperta
   const renderPrint = () => {
-    switch (activeView) {
-      case 'editor':
-      case 'archive':
-        return <PreventivoPrint doc={quote} issuer={issuer} />;
-      case 'dico':
-        return <DicoPrint doc={activeDico} issuer={issuer} />;
-      case 'libretto':
-        return <LibrettoPrint doc={activeLibretto} issuer={issuer} />;
-      case 'interventi':
-        return <InterventoPrint doc={activeIntervento} issuer={issuer} />;
-      case 'rcee':
-        return <SchemaPrint schema={rcee2Schema} doc={activeRcee} issuer={issuer} />;
-      case 'rcee1':
-        return <SchemaPrint schema={rcee1Schema} doc={activeRcee1} issuer={issuer} />;
-      case 'contratti':
-        return <ContrattoPrint doc={activeContratto} issuer={issuer} />;
-      case 'fgas':
-        return <SchemaPrint schema={fgasSchema} doc={activeFgas} issuer={issuer} />;
-      case 'verbali':
-        return <SchemaPrint schema={verbaliSchema} doc={activeVerbale} issuer={issuer} />;
-      case 'raee':
-        return raeePrintMode === 'schedario' ? (
-          <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />
-        ) : (
-          <SchemaPrint schema={raeeSchema} doc={activeRaee} issuer={issuer} />
-        );
-      default:
-        return null;
+    if (activeView === 'raee' && raeePrintMode === 'schedario') {
+      return <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />;
     }
+    const key = activeView === 'archive' ? 'editor' : activeView; // l'archivio stampa il preventivo aperto
+    const entry = MODULES[key];
+    if (!entry) return null;
+    const doc = moduleDocs[key];
+    if (entry.PrintComponent) return <entry.PrintComponent doc={doc} issuer={issuer} />;
+    return <SchemaPrint schema={entry.printSchema} doc={doc} issuer={issuer} />;
   };
 
   return (
@@ -1144,160 +1099,31 @@ export default function AppShell() {
           </div>
 
           <nav className="sidebar-nav">
-            <div className="sidebar-section-label">Menu</div>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'dashboard' ? 'is-active' : ''}`}
-              onClick={() => switchView('dashboard')}
-            >
-              <IconDashboard />
-              <span>Dashboard</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'editor' ? 'is-active' : ''}`}
-              onClick={() => switchView('editor')}
-            >
-              <IconFile />
-              <span>Preventivo nuovo</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'archive' ? 'is-active' : ''}`}
-              onClick={() => switchView('archive')}
-            >
-              <IconArchive />
-              <span>Archivio</span>
-              <span className="nav-badge">{quotes.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'notes' ? 'is-active' : ''}`}
-              onClick={() => switchView('notes')}
-            >
-              <IconNotes />
-              <span>Note</span>
-              <span className="nav-badge">{notes.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'calendar' ? 'is-active' : ''}`}
-              onClick={() => switchView('calendar')}
-            >
-              <IconCalendar />
-              <span>Calendario</span>
-              {todayEventsCount > 0 ? (
-                <span className="nav-badge nav-badge-accent">{todayEventsCount}</span>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'fgas' ? 'is-active' : ''}`}
-              onClick={() => switchView('fgas')}
-            >
-              <IconSnowflake />
-              <span>Banca Dati F-Gas</span>
-              <span className={`nav-badge ${pendingFgasCount > 0 ? 'nav-badge-accent' : ''}`}>
-                {fgasList.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'raee' ? 'is-active' : ''}`}
-              onClick={() => switchView('raee')}
-            >
-              <IconRecycle />
-              <span>RAEE &amp; RENTRI</span>
-              <span className={`nav-badge ${openRaeeCount > 0 ? 'nav-badge-accent' : ''}`}>
-                {raees.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'verbali' ? 'is-active' : ''}`}
-              onClick={() => switchView('verbali')}
-            >
-              <IconFileCheck />
-              <span>Verbali Rapidi</span>
-              <span className="nav-badge">{verbali.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'toolbox' ? 'is-active' : ''}`}
-              onClick={() => switchView('toolbox')}
-            >
-              <IconCalculator />
-              <span>Toolbox Calcoli</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'interventi' ? 'is-active' : ''}`}
-              onClick={() => switchView('interventi')}
-            >
-              <IconWrench />
-              <span>Rapporti Interv.</span>
-              <span className="nav-badge">{interventi.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'dico' ? 'is-active' : ''}`}
-              onClick={() => switchView('dico')}
-            >
-              <IconShield />
-              <span>DiCo 37/08</span>
-              <span className="nav-badge">{dicos.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'libretto' ? 'is-active' : ''}`}
-              onClick={() => switchView('libretto')}
-            >
-              <IconBook/>
-              <span>Libretto Impianto</span>
-              <span className="nav-badge">{libretti.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'rcee1' ? 'is-active' : ''}`}
-              onClick={() => switchView('rcee1')}
-            >
-              <IconFlame />
-              <span>RCEE Tipo 1</span>
-              <span className="nav-badge">{rcee1s.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'rcee' ? 'is-active' : ''}`}
-              onClick={() => switchView('rcee')}
-            >
-              <IconClipboard />
-              <span>RCEE Tipo 2</span>
-              <span className="nav-badge">{rcees.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'contratti' ? 'is-active' : ''}`}
-              onClick={() => switchView('contratti')}
-            >
-              <IconContract />
-              <span>Contratti Manut.</span>
-              <span className="nav-badge">{contratti.length}</span>
-            </button>
+            {NAV_GROUPS.map((group) => (
+              <div key={group.id} role="group" aria-label={group.label}>
+                <div className="sidebar-section-label">{group.label}</div>
+                {NAV_ITEMS.filter((item) => item.group === group.id).map((item) => {
+                  const Icon = NAV_ICONS[item.icon];
+                  const count = item.badge ? navCounts[item.badge] : null;
+                  const accent = item.accent ? navCounts[item.accent] > 0 : item.badge === 'today' && count > 0;
+                  if (item.badge === 'today' && !count) {
+                    return (
+                      <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
+                        <Icon />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
+                      <Icon />
+                      <span>{item.label}</span>
+                      {item.badge ? <span className={`nav-badge ${accent ? 'nav-badge-accent' : ''}`}>{count}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="sidebar-footer">
@@ -1335,6 +1161,7 @@ export default function AppShell() {
             </div>
 
             <div className="topbar-actions">
+              <SyncIndicator />
               {activeView === 'notes' ? (
                 <button
                   type="button"
@@ -1382,7 +1209,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'editor' || activeView === 'archive' ? (
-              <Suspense fallback={<div role="status">Caricamento…</div>}>
+              <Suspense fallback={<LoadingPlaceholder />}>
                 <PreventivoModule
                   key={activeView}
                   state={quoteState}
@@ -1423,13 +1250,13 @@ export default function AppShell() {
             ) : null}
 
             {activeView === 'dico'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <DicoModule state={dicoState} issuer={issuer} onPrint={handlePrintDico} isPrinting={isPrinting} />
               </Suspense>
               : null}
 
             {activeView === 'libretto'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <LibrettoModule
                   state={librettoState}
                   issuer={issuer}
@@ -1447,7 +1274,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'interventi'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <InterventiModule
                   state={interventiState}
                   contratti={contratti}
@@ -1463,7 +1290,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'fgas'
-              ? React.createElement(FgasModule, {
+              ? React.createElement(LazyFgas, {
                   state: fgasState,
                   issuer,
                   onPrint: handlePrintFgas,
@@ -1473,7 +1300,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'raee'
-              ? React.createElement(RaeeModule, {
+              ? React.createElement(LazyRaee, {
                   state: raeeState,
                   issuer,
                   printMode: raeePrintMode,
@@ -1486,7 +1313,7 @@ export default function AppShell() {
               : null}
 
               {activeView === 'verbali'
-              ? React.createElement(VerbaliModule, {
+              ? React.createElement(LazyVerbali, {
                   state: verbaliState,
                   libretti,
                   dicos,
@@ -1500,7 +1327,7 @@ export default function AppShell() {
 
 
             {activeView === 'rcee1'
-              ? React.createElement(Rcee1Module, {
+              ? React.createElement(LazyRcee1, {
                   state: rcee1State,
                   issuer,
                   onPrint: handlePrintRcee1,
@@ -1509,7 +1336,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'contratti'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 {React.createElement(ContrattiModule, {
                   state: contrattiState,
                   issuer,
@@ -1522,7 +1349,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'rcee'
-              ? React.createElement(Rcee2Module, {
+              ? React.createElement(LazyRcee2, {
                   state: rcee2State,
                   issuer,
                   onPrint: handlePrintRcee,
@@ -1532,6 +1359,14 @@ export default function AppShell() {
           </main>
 
         </div>
+
+        <BottomNav
+          activeView={activeView}
+          icons={NAV_ICONS}
+          onSwitch={switchView}
+          onMore={() => setSidebarOpen((open) => !open)}
+          moreOpen={sidebarOpen}
+        />
       </div>
 
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}

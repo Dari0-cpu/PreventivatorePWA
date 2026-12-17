@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nextLocalNumber } from '../../core/numbering';
 import {
   computeQuoteTotals,
+  updateSection,
   createEmptyQuote,
   createQuoteFromIntervento,
   createQuoteFromNote,
@@ -103,5 +104,25 @@ describe('totali e file', () => {
     expect(parseQuoteFile(JSON.stringify(preventivoVecchio())).client.name).toBe('Rossi Mario');
     expect(() => parseQuoteFile('{"a":1}')).toThrow();
     expect(() => parseQuoteFile('non json')).toThrow();
+  });
+});
+
+describe('prezzi unitari (al metro, cadauno)', () => {
+  it('restano fuori dal totale e dalle opzioni', () => {
+    const totals = computeQuoteTotals([
+      { id: 'a', type: 'textual', pricing_mode: 'total', amount: '1000' },
+      { id: 'b', type: 'textual', pricing_mode: 'total', amount: '45', price_basis: 'ml' },
+      { id: 'c', type: 'textual', pricing_mode: 'total', amount: '300', is_optional: true },
+    ]);
+    expect(totals.total).toBe(1000);
+    expect(totals.optionsTotal).toBe(300);
+    expect(totals.unitPriced).toBe(1);
+    expect(totals.bySection.b.amount).toBe(45);
+  });
+
+  it('updateSection cambia più campi insieme', () => {
+    const doc = { sections: [{ id: 's', is_optional: true, price_basis: '' }] };
+    const next = updateSection(doc, 's', { is_optional: false, price_basis: 'cad' });
+    expect(next.sections[0]).toMatchObject({ is_optional: false, price_basis: 'cad' });
   });
 });

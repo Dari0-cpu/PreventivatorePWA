@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
+import { useToast } from '../../core/feedback';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
+import { FitPage } from '../../core/workspace/FitPage';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
 import {
   computeQuoteTotals,
@@ -32,6 +34,7 @@ const Preview = ({ doc }) => <SchemaPrint schema={preventivoSchema} doc={doc} is
 
 /** Pulsanti propri del preventivo: copia, file .json, DiCo, rubrica. */
 function Toolbar({ state, doc, notify, onCreateDico, onRememberClient }) {
+  const toast = useToast();
   const fileRef = useRef(null);
 
   const duplicate = () => {
@@ -50,7 +53,7 @@ function Toolbar({ state, doc, notify, onCreateDico, onRememberClient }) {
       await state.select(saved);
       notify(`Preventivo N° ${saved.quote_number} importato`);
     } catch {
-      window.alert('Impossibile leggere il file selezionato.');
+      toast.error('Impossibile leggere il file selezionato.');
     }
   };
 
@@ -155,12 +158,19 @@ export function PreventivoModule({
         <div className="preview-mobile-open no-print">
           <div className="preview-mobile-bar">
             <span className="eyebrow">Anteprima documento</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMobilePreview(false)}>
-              Chiudi
-            </button>
+            <div className="preview-mobile-actions">
+              <button type="button" className="btn btn-primary btn-sm" onClick={print} disabled={isPrinting}>
+                Stampa / PDF
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMobilePreview(false)}>
+                Chiudi
+              </button>
+            </div>
           </div>
           <div className="doc-frame">
-            <Preview doc={state.doc} />
+            <FitPage>
+              <Preview doc={state.doc} />
+            </FitPage>
           </div>
         </div>
       ) : null}

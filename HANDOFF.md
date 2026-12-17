@@ -21,8 +21,8 @@
 ## 3. Da fare (secondo PLAN.md)
 **Residuo Fase 3:**
 - [ ] 9. Note e Calendario su repository: usano ancora `noteModel.js` / `calendarModel.js` (Supabase + localStorage, tabelle non in `MIGRATED_TABLES`). Fatto solo `prefill.date` (promemoria F-Gas nel giorno giusto).
-- [ ] 10. Dashboard: i documenti arrivano dai repository; note ed eventi ancora dal vecchio codice (dipende dal punto 9).
-- [ ] 11. Registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`): `AppShell.jsx` ha ancora menu, titoli e azioni scritti a mano. Da fare insieme al menu raggruppato della Fase 4.
+- [x] 10. Dashboard: i documenti arrivano dai repository (fatto). Note ed eventi restano sul vecchio codice: dipendono dal punto 9, saltato su richiesta.
+- [x] 11. Registro: `core/navigation.js` (gruppi e voci del menu) + `modules/index.js` (titoli barra in alto e stampa per modulo). `AppShell.jsx` non ha più menu, titoli e switch di stampa scritti a mano. Restano a mano nell'AppShell le azioni "crea X da Y" (handleCreate*) e la barra in basso su telefono (Fase 4).
 
 **Fase 4:** menu raggruppato (Oggi/Commerciale/Cantiere/Impianti/Adempimenti) + barra in basso su telefono; tap ≥44px, input 16px; variabili di stile, via Tailwind; tema scuro prima del mount; indicatore sync; `aria-live` e conferma propria al posto di `alert`/`confirm`; segnaposto di caricamento; anteprima A4 ridotta con Stampa su mobile; service worker con precache (`vite-plugin-pwa`); icone maskable e scorciatoie; `logo.png` 1,37 MB → <100 KB; `prefers-reduced-motion`, `dvh`, safe-area.
 
@@ -43,12 +43,10 @@
 - Confronto PDF vecchio/nuovo: harness temporaneo (cartella `cmp/` + copia del vecchio file con `git show HEAD:...`, Vite su porta libera, Edge headless `--print-to-pdf`). Rimuovere sempre l'harness e fermare il server a fine prova.
 - Il tool Bash perde i backslash e i backtick in `node -e`/`sed`: per modifiche con backslash usare Edit o heredoc con script `.mjs`. I file hanno terminatori CRLF.
 
-## 5. Prossimo blocco alla ripartenza
-**Fase 4 (interfaccia mobile e stile)**, su un branch nuovo dopo push/PR di `feat/fase-3-verbali`:
-1. registro `modules/index.js` e menu raggruppato + barra in basso (chiude il punto 11);
-2. misure touch, variabili di stile, tema scuro, via Tailwind;
-3. `logo.png` ottimizzato (aiuta anche il limite del bundle) e service worker con precache.
+## 5. Fase 4 (fatta nel branch `feat/fase-4-mobile-registro`, mai provata su dispositivo reale)
+- Fatto: barra in basso (`core/BottomNav.jsx`), tap 44px e input 16px, variabili di stile, Tailwind rimosso, tema scuro prima del mount, anteprima A4 adattata (`workspace/FitPage.jsx`), toast/conferma/segnaposto (`core/feedback/`), indicatore sync, service worker con precache (`vite-plugin-pwa`), icone maskable, `logo.png` 61 KB, moduli F-Gas/RAEE/RCEE/Verbali in lazy.
+- Bundle iniziale ≈ 283 KB gzip (limite 300).
+- Da fare: provare su telefono vero (layout, offline, installazione PWA); shortcut del manifest puntano tutti a `/` (non ci sono deep link, il router a hash non è collegato); Google Fonts esterni non in precache; i 247 colori fissi di `index.css` non sono migrati alle variabili; tema scuro non verificato a fondo; test usano `asyncUtilTimeout` 5 s (`src/test-setup.js`) per il lazy.
+- Resta: punto 9 (Note/Calendario su repository, saltato), `SPEC.md`, `.cursorrules.txt`, `.github/workflows/ci.yml`.
 
-In coda, se serve prima: Note e Calendario su repository (punti 9 e 10).
-
-Regole di lavoro: sessione principale, niente sub-agenti, risposte in italiano "caveman" (brevi), trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`, niente push/PR senza richiesta.
+Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
