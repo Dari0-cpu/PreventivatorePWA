@@ -27,6 +27,17 @@ describe('stampa del preventivo', () => {
     expect(text).toContain(formatEuro(1330));
   });
 
+  it('destinatario a destra nella testata, sotto numero e data e sopra la riga', () => {
+    const container = print(hydrateQuote(preventivoVecchio()));
+    const meta = container.querySelector('.pq-header .pq-meta');
+    expect(meta.textContent).toMatch(/PREVENTIVO N° 20.*Data: 02\/03\/2025.*SPETT\.LE Rossi Mario.*Via Roma 1.*00012 Guidonia \(RM\)/);
+  });
+
+  it('firma per accettazione in fondo', () => {
+    const text = print(hydrateQuote(preventivoVecchio())).textContent;
+    expect(text).toContain('Per accettazione (data, timbro e firma)');
+  });
+
   it('mostra gli sconti negativi (riga e sezione)', () => {
     const doc = hydrateQuote(preventivoVecchio());
     doc.sections[1].lines.push({ id: 'l2', description: 'Sconto fedeltà', unit_price: '-100' });
