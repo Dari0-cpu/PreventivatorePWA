@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useConfirm } from '../core/feedback';
 import {
   EVENT_TITLE_PRESETS,
   createEmptyEvent,
@@ -92,6 +93,7 @@ export function CalendarView({
   onClearPrefill,
   jumpTodayTrigger,
 }) {
+  const confirm = useConfirm();
   const today = todayIso();
   const initialParts = parseIsoParts(today);
 
@@ -228,7 +230,7 @@ export function CalendarView({
   };
 
   const handleDelete = async (eventId) => {
-    if (!window.confirm('Eliminare questo impegno dal calendario?')) return;
+    if (!(await confirm({ message: 'Eliminare questo impegno dal calendario?', confirmLabel: 'Elimina', danger: true }))) return;
     await onDeleteEvent(eventId);
     if (editingId === eventId) {
       handleCancelEdit();

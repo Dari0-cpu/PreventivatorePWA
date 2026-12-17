@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useConfirm } from '../core/feedback';
 import { TextField } from '../components/Field';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 import { appendTranscript } from './transcriptCleaner';
@@ -55,6 +56,7 @@ export function NotesView({
   onScheduleFromNote,
   newNoteTrigger,
 }) {
+  const confirm = useConfirm();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeNote, setActiveNote] = useState(() => notes[0] || createEmptyNote());
   const [mobileScreen, setMobileScreen] = useState('list'); // 'list' | 'editor'
@@ -179,7 +181,7 @@ export function NotesView({
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Eliminare definitivamente questa nota?')) return;
+    if (!(await confirm({ message: 'Eliminare definitivamente questa nota?', confirmLabel: 'Elimina', danger: true }))) return;
     speech.stop();
     await onDeleteNote(activeNote.id);
     const remaining = notes.filter((n) => n.id !== activeNote.id);

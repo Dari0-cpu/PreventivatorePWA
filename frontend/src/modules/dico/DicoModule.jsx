@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useConfirm } from '../../core/feedback';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
@@ -16,10 +17,11 @@ export function applyTemplate(doc, template) {
 }
 
 function Templates({ doc, onChange, onNotice }) {
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
-  const load = (template) => {
+  const load = async (template) => {
     const hasDrawing = (doc.drawing?.elements?.length || 0) > 0;
-    if (hasDrawing && !window.confirm(`Caricare il modello "${template.name}"? Sostituirà lo schema CAD e i materiali attuali.`)) {
+    if (hasDrawing && !(await confirm({ message: `Caricare il modello "${template.name}"? Sostituirà lo schema CAD e i materiali attuali.`, confirmLabel: 'Carica modello' }))) {
       return;
     }
     onChange(applyTemplate(doc, template));

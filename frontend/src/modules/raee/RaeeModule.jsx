@@ -1,4 +1,5 @@
 import React from 'react';
+import { useToast } from '../../core/feedback';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
@@ -41,6 +42,7 @@ const LABELS = {
 
 /** Stato della pratica, giacenza in D6 e azioni rapide. */
 function StatusBanner({ doc, docs, save, notify, onSchedule, onCreateFgas }) {
+  const toast = useToast();
   const status = computeDepositStatus(doc);
   const summary = computeArchiveDepositSummary(docs);
 
@@ -50,7 +52,7 @@ function StatusBanner({ doc, docs, save, notify, onSchedule, onCreateFgas }) {
       await navigator.clipboard.writeText(txt);
       notify('Dati copiati! Pronti per CdC RAEE / RENTRI');
     } catch {
-      window.prompt('Copia i dati RAEE:', txt);
+      toast.error('Copia non riuscita: consenti l\'accesso agli appunti del browser.');
     }
   };
 
