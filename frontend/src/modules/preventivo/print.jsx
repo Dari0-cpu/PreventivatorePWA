@@ -225,6 +225,7 @@ export function QuotePrint({ doc }) {
         </div>
       ) : null}
 
+      {doc.show_signatures === false ? null : (
       <div className="pq-sign pk-avoid-break">
         <div className="pq-sign-box">
           <div className="pq-sign-label">{name}</div>
@@ -235,6 +236,7 @@ export function QuotePrint({ doc }) {
           <div className="pq-sign-line" />
         </div>
       </div>
+      )}
     </PrintDocument>
   );
 }

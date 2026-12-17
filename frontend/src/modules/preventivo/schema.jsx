@@ -79,6 +79,7 @@ export const preventivoSchema = defineSchema({
       title: 'Pagamento ed esclusioni',
       fields: [
         { id: 'show_total', type: 'checkbox', label: 'Mostra il TOTALE complessivo nel preventivo PDF' },
+        { id: 'show_signatures', type: 'checkbox', label: 'Mostra il blocco firme per accettazione nel PDF' },
         { id: 'payment_terms', type: 'textarea', label: 'Modalità di pagamento', rows: 3 },
         presets('payment_presets', 'payment_terms', PAYMENT_PRESETS),
         { id: 'notes', type: 'textarea', label: 'Esclusioni', rows: 4 },

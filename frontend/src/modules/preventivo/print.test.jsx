@@ -86,3 +86,13 @@ describe('stampa: voci cadauno', () => {
     expect(text).not.toContain(formatEuro(83));
   });
 });
+
+describe('stampa: blocco firme', () => {
+  it('c\'è di default (anche nei preventivi vecchi) e si può togliere', () => {
+    const doc = hydrateQuote(preventivoVecchio());
+    expect(doc.show_signatures).toBe(true);
+    expect(print(doc).textContent).toContain('Per accettazione');
+    cleanup();
+    expect(print({ ...doc, show_signatures: false }).textContent).not.toContain('Per accettazione');
+  });
+});

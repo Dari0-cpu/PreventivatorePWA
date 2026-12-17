@@ -143,6 +143,7 @@ export function createEmptyQuote() {
     payment_terms: '',
     notes: '',
     show_total: false,
+    show_signatures: true,
     issuer: loadIssuer(),
     client: createEmptyClient(),
     sections: [createEmptySection('Preventivo di spesa')],
@@ -180,6 +181,7 @@ export function hydrateQuote(raw) {
     ...base,
     ...draft,
     doc_title: draft.doc_title ?? '',
+    show_signatures: draft.show_signatures ?? true, // i preventivi vecchi avevano già le firme
     intro_text: draft.intro_text ?? '',
     issuer: draft.issuer || base.issuer,
     client: { ...base.client, ...(draft.client || {}) },
