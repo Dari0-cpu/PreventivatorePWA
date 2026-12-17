@@ -73,6 +73,7 @@ import { getVerbaliRepository } from '../modules/verbali/repository';
 import { verbaliSchema } from '../modules/verbali/schema';
 import { VerbaliModule } from '../modules/verbali/VerbaliModule';
 import { useAuth } from './auth/authContext';
+import { NAV_GROUPS, NAV_ITEMS } from './navigation';
 import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
 import { useModuleDocument } from './data/useModuleDocument';
 import { SchemaPrint } from './print';
@@ -289,6 +290,24 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
       </span>
     </button>
   );
+};
+
+const NAV_ICONS = {
+  dashboard: IconDashboard,
+  calendar: IconCalendar,
+  notes: IconNotes,
+  file: IconFile,
+  archive: IconArchive,
+  contract: IconContract,
+  wrench: IconWrench,
+  fileCheck: IconFileCheck,
+  calculator: IconCalculator,
+  book: IconBook,
+  flame: IconFlame,
+  clipboard: IconClipboard,
+  shield: IconShield,
+  snowflake: IconSnowflake,
+  recycle: IconRecycle,
 };
 
 export default function AppShell() {
@@ -1081,6 +1100,23 @@ export default function AppShell() {
     },
   }[activeView];
 
+  const navCounts = {
+    today: todayEventsCount,
+    notes: notes.length,
+    quotes: quotes.length,
+    contratti: contratti.length,
+    interventi: interventi.length,
+    verbali: verbali.length,
+    libretti: libretti.length,
+    rcee1: rcee1s.length,
+    rcee: rcees.length,
+    dico: dicos.length,
+    fgas: fgasList.length,
+    raee: raees.length,
+    pendingFgas: pendingFgasCount,
+    openRaee: openRaeeCount,
+  };
+
   // Si stampa solo il documento della schermata aperta
   const renderPrint = () => {
     switch (activeView) {
@@ -1144,160 +1180,31 @@ export default function AppShell() {
           </div>
 
           <nav className="sidebar-nav">
-            <div className="sidebar-section-label">Menu</div>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'dashboard' ? 'is-active' : ''}`}
-              onClick={() => switchView('dashboard')}
-            >
-              <IconDashboard />
-              <span>Dashboard</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'editor' ? 'is-active' : ''}`}
-              onClick={() => switchView('editor')}
-            >
-              <IconFile />
-              <span>Preventivo nuovo</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'archive' ? 'is-active' : ''}`}
-              onClick={() => switchView('archive')}
-            >
-              <IconArchive />
-              <span>Archivio</span>
-              <span className="nav-badge">{quotes.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'notes' ? 'is-active' : ''}`}
-              onClick={() => switchView('notes')}
-            >
-              <IconNotes />
-              <span>Note</span>
-              <span className="nav-badge">{notes.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'calendar' ? 'is-active' : ''}`}
-              onClick={() => switchView('calendar')}
-            >
-              <IconCalendar />
-              <span>Calendario</span>
-              {todayEventsCount > 0 ? (
-                <span className="nav-badge nav-badge-accent">{todayEventsCount}</span>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'fgas' ? 'is-active' : ''}`}
-              onClick={() => switchView('fgas')}
-            >
-              <IconSnowflake />
-              <span>Banca Dati F-Gas</span>
-              <span className={`nav-badge ${pendingFgasCount > 0 ? 'nav-badge-accent' : ''}`}>
-                {fgasList.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'raee' ? 'is-active' : ''}`}
-              onClick={() => switchView('raee')}
-            >
-              <IconRecycle />
-              <span>RAEE &amp; RENTRI</span>
-              <span className={`nav-badge ${openRaeeCount > 0 ? 'nav-badge-accent' : ''}`}>
-                {raees.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'verbali' ? 'is-active' : ''}`}
-              onClick={() => switchView('verbali')}
-            >
-              <IconFileCheck />
-              <span>Verbali Rapidi</span>
-              <span className="nav-badge">{verbali.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'toolbox' ? 'is-active' : ''}`}
-              onClick={() => switchView('toolbox')}
-            >
-              <IconCalculator />
-              <span>Toolbox Calcoli</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'interventi' ? 'is-active' : ''}`}
-              onClick={() => switchView('interventi')}
-            >
-              <IconWrench />
-              <span>Rapporti Interv.</span>
-              <span className="nav-badge">{interventi.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'dico' ? 'is-active' : ''}`}
-              onClick={() => switchView('dico')}
-            >
-              <IconShield />
-              <span>DiCo 37/08</span>
-              <span className="nav-badge">{dicos.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'libretto' ? 'is-active' : ''}`}
-              onClick={() => switchView('libretto')}
-            >
-              <IconBook/>
-              <span>Libretto Impianto</span>
-              <span className="nav-badge">{libretti.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'rcee1' ? 'is-active' : ''}`}
-              onClick={() => switchView('rcee1')}
-            >
-              <IconFlame />
-              <span>RCEE Tipo 1</span>
-              <span className="nav-badge">{rcee1s.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'rcee' ? 'is-active' : ''}`}
-              onClick={() => switchView('rcee')}
-            >
-              <IconClipboard />
-              <span>RCEE Tipo 2</span>
-              <span className="nav-badge">{rcees.length}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`nav-item ${activeView === 'contratti' ? 'is-active' : ''}`}
-              onClick={() => switchView('contratti')}
-            >
-              <IconContract />
-              <span>Contratti Manut.</span>
-              <span className="nav-badge">{contratti.length}</span>
-            </button>
+            {NAV_GROUPS.map((group) => (
+              <div key={group.id} role="group" aria-label={group.label}>
+                <div className="sidebar-section-label">{group.label}</div>
+                {NAV_ITEMS.filter((item) => item.group === group.id).map((item) => {
+                  const Icon = NAV_ICONS[item.icon];
+                  const count = item.badge ? navCounts[item.badge] : null;
+                  const accent = item.accent ? navCounts[item.accent] > 0 : item.badge === 'today' && count > 0;
+                  if (item.badge === 'today' && !count) {
+                    return (
+                      <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
+                        <Icon />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
+                      <Icon />
+                      <span>{item.label}</span>
+                      {item.badge ? <span className={`nav-badge ${accent ? 'nav-badge-accent' : ''}`}>{count}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="sidebar-footer">
