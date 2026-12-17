@@ -65,3 +65,24 @@ describe('stampa del preventivo', () => {
     expect(text).not.toContain('TOTALE COMPLESSIVO');
   });
 });
+
+describe('stampa: sezione a prezzo unitario', () => {
+  it('dice "al metro lineare", mostra €/ml e avvisa sotto il totale', () => {
+    const doc = hydrateQuote(preventivoVecchio());
+    doc.sections.push({ id: 's3', title: 'CANALINE', type: 'textual', pricing_mode: 'total', body: '<p>Canalina</p>', amount: '45', amount_note: '+ IVA', price_basis: 'ml' });
+    const text = print(doc).textContent;
+    expect(text).toContain('Prezzo al metro lineare');
+    expect(text).toContain(`${formatEuro(45)}/ml`);
+    expect(text).toContain(formatEuro(1330)); // il totale non cambia
+    expect(text).toContain('non sono compresi nel totale');
+  });
+});
+
+describe('stampa: voci cadauno', () => {
+  it('niente somma delle voci, il prezzo resta su ogni riga', () => {
+    const doc = hydrateQuote({ sections: [{ id: 's', title: 'STAFFE', pricing_mode: 'single', amount_note: '+ IVA', price_basis: 'cad', lines: [{ id: 'a', description: 'Staffa A', unit_price: '35' }, { id: 'b', description: 'Staffa B', unit_price: '48' }] }] });
+    const text = print(doc).textContent;
+    expect(text).toContain(`${formatEuro(35)} cad.`);
+    expect(text).not.toContain(formatEuro(83));
+  });
+});

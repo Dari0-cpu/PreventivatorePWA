@@ -308,6 +308,26 @@
   letter-spacing: 0;
 }
 
+/* Prezzi unitari (al metro, cadauno…): ambra, fuori dal totale. */
+.pk-doc .pq-is-unit .pk-section-title {
+  color: #92400e;
+  background: #fffbeb;
+  border-left-color: #d97706;
+}
+
+.pk-doc .pq-is-unit .pq-price {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+
+.pk-doc .pq-total-note {
+  margin-top: 1.5mm;
+  font-size: var(--pk-fs-xs);
+  font-style: italic;
+  color: var(--pk-muted);
+  text-align: right;
+}
+
 /* ---- Pagamento ed esclusioni ---- */
 .pk-doc .pq-terms {
   display: grid;

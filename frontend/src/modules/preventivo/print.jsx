@@ -3,7 +3,7 @@ import logoUrl from '../../assets/logo.png';
 import { formatEuro, parseAmount } from '../../core/money';
 import { DataTable, NotesBlock, PrintDocument, PrintSection } from '../../core/print';
 import { formatDateIt } from '../../core/forms/datetime';
-import { computeLineAmount, computeQuoteTotals, filledLines } from './model';
+import { computeLineAmount, computeQuoteTotals, filledLines, sectionPricing } from './model';
 import './print.css';
 
 const money = (value) => (parseAmount(value) !== 0 ? formatEuro(value) : '—');
@@ -55,7 +55,7 @@ function QuoteHeader({ doc, issuer, name }) {
 }
 
 /** Voci con prezzo singolo: elenco numerato, prezzo allineato a destra. */
-function SingleList({ section, lines }) {
+function SingleList({ section, lines, suffix = '' }) {
   return (
     <ol className="pq-list">
       {lines.map((line, i) => {
@@ -66,6 +66,7 @@ function SingleList({ section, lines }) {
             <span className="pq-list-text">{pre(line.description)}</span>
             <span className={`pq-list-price${value < 0 ? ' is-negative' : ''}`}>
               {money(line.unit_price)}
+              {value !== 0 ? suffix : ''}
               {value !== 0 && section.amount_note ? <small> {section.amount_note}</small> : null}
             </span>
           </li>
@@ -100,15 +101,17 @@ function QuoteSection({ section, index, amount }) {
   const lines = list ? filledLines(section) : [];
   const note = section.section_notes?.trim() ? <div className="pq-note">{section.section_notes}</div> : null;
   const below = section.notes_position === 'below';
+  const pricing = sectionPricing(section);
   const title = (
     <>
       {section.title || `Sezione ${index + 1}`}
-      {section.is_optional ? <span className="pq-optional"> Opzione alternativa</span> : null}
+      {pricing.kind !== 'total' ? <span className="pq-optional"> {pricing.label}</span> : null}
     </>
   );
+  const kindClass = { optional: 'pq-is-optional', unit: 'pq-is-unit', total: '' }[pricing.kind];
 
   return (
-    <PrintSection title={title} keepTogether={!list} className={section.is_optional ? 'pq-is-optional' : ''}>
+    <PrintSection title={title} keepTogether={!list} className={kindClass}>
       {below ? null : note}
       {!list && section.body ? (
         <div className="pq-body">
@@ -117,15 +120,23 @@ function QuoteSection({ section, index, amount }) {
       ) : null}
       {!list && !section.body ? <div className="pq-note">Descrizione da compilare…</div> : null}
       {list && lines.length > 0 ? (
-        boq ? <BoqTable section={section} lines={lines} /> : <SingleList section={section} lines={lines} />
+        boq ? <BoqTable section={section} lines={lines} /> : <SingleList section={section} lines={lines} suffix={pricing.suffix} />
       ) : null}
       {list && lines.length === 0 ? <div className="pq-note">Nessuna voce inserita…</div> : null}
       {below ? note : null}
-      {amount !== 0 ? (
+      {/* con un prezzo unitario la somma delle voci non ha senso: il prezzo è su ogni riga */}
+      {amount !== 0 && !(list && pricing.kind === 'unit') ? (
         <div className="pq-price">
-          <span>{boq ? 'Totale computo sezione' : 'Il prezzo di quanto sopra descritto è'}</span>
+          <span>
+            {pricing.kind === 'unit'
+              ? pricing.label
+              : boq
+                ? 'Totale computo sezione'
+                : 'Il prezzo di quanto sopra descritto è'}
+          </span>
           <span className="pq-price-value">
             {formatEuro(amount)}
+            {pricing.suffix}
             {section.amount_note ? <small> {section.amount_note}</small> : null}
           </span>
         </div>
@@ -189,6 +200,11 @@ export function QuotePrint({ doc }) {
             <span>TOTALE COMPLESSIVO</span>
             <span>{formatEuro(totals.total)}</span>
           </div>
+          {totals.unitPriced > 0 ? (
+            <div className="pq-total-note">
+              I prezzi unitari (al metro, cadauno, orari) non sono compresi nel totale: si applicano alle quantità effettive.
+            </div>
+          ) : null}
         </div>
       ) : null}
 

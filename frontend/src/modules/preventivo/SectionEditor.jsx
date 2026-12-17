@@ -2,7 +2,14 @@ import React, { useRef, useEffect } from 'react';
 import { InlineTitle } from '../../components/Field';
 import { formatEuro } from '../../core/money';
 import { sanitizeHtml } from '../../core/sanitize';
-import { AMOUNT_NOTE_PRESETS, computeLineAmount, SECTION_TITLE_PRESETS, UNIT_PRESETS } from './model';
+import {
+  AMOUNT_NOTE_PRESETS,
+  computeLineAmount,
+  PRICE_BASIS,
+  SECTION_TITLE_PRESETS,
+  sectionPricing,
+  UNIT_PRESETS,
+} from './model';
 
 export function SectionEditor({
   section,
@@ -23,6 +30,13 @@ export function SectionEditor({
   const boqMode = section.boq_mode === 'unit_prices' ? 'unit_prices' : 'metric';
   const notesPosition = section.notes_position || 'above';
   const lines = Array.isArray(section.lines) ? section.lines : [];
+  const pricing = sectionPricing(section);
+  const countMode = pricing.kind === 'unit' ? pricing.key : pricing.kind;
+  const setCountMode = (mode) =>
+    onUpdateSection({
+      is_optional: mode === 'optional',
+      price_basis: PRICE_BASIS[mode] ? mode : '',
+    });
 
   useEffect(() => {
     if (
@@ -467,9 +481,10 @@ export function SectionEditor({
           <div className="amount-preview">
             <span className="field-label">Anteprima riga prezzo</span>
             <span className="amount-preview-value">
-              Il prezzo di quanto sopra descritto è:{' '}
+              {pricing.kind === 'unit' ? `${pricing.label}:` : 'Il prezzo di quanto sopra descritto è:'}{' '}
               <strong>
                 {formatEuro(sectionAmount)}
+                {pricing.suffix}
                 {section.amount_note ? ` ${section.amount_note}` : ''}
               </strong>
             </span>
@@ -485,13 +500,22 @@ export function SectionEditor({
 
       {/* 5. AZIONI SEZIONE */}
       <div className="row-between" style={{ marginTop: 14 }}>
-        <label className="check" title="La sezione resta fuori dal totale generale">
-          <input
-            type="checkbox"
-            checked={section.is_optional}
-            onChange={(event) => onUpdateSection('is_optional', event.target.checked)}
-          />
-          Opzione alternativa (esclusa dal totale)
+        <label className="field" style={{ margin: 0 }} title="Le opzioni e i prezzi unitari restano fuori dal totale generale">
+          <span className="field-label">Come conta nel totale</span>
+          <select
+            className="input"
+            aria-label="Come conta nel totale"
+            value={countMode}
+            onChange={(event) => setCountMode(event.target.value)}
+          >
+            <option value="total">Prezzo a corpo (nel totale)</option>
+            <option value="optional">Opzione alternativa (esclusa dal totale)</option>
+            {Object.entries(PRICE_BASIS).map(([key, basis]) => (
+              <option key={key} value={key}>
+                {basis.label} (escluso dal totale)
+              </option>
+            ))}
+          </select>
         </label>
 
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

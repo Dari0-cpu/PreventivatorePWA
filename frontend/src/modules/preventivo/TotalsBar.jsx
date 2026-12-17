@@ -13,6 +13,13 @@ export function TotalsBar({ totals, onPrint, onOpenPreview, isPrinting }) {
           </div>
         ) : null}
 
+        {totals.unitPriced > 0 ? (
+          <div className="totals-metric totals-hide-sm">
+            <span className="eyebrow">Prezzi unitari esclusi</span>
+            <span className="amount">{totals.unitPriced}</span>
+          </div>
+        ) : null}
+
         <div className="totals-grand">
           <span className="eyebrow">Totale preventivo</span>
           <span className="amount">{formatEuro(totals.total)}</span>
