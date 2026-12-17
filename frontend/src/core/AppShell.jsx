@@ -12,7 +12,6 @@ import { createEmptyContratto, createContrattoFromLibretto, getContrattoClientDi
 import { getContrattiRepository } from '../modules/contratti/repository';
 import { createDicoFromLibretto, createDicoFromQuote, createEmptyDico, isDicoBlank } from '../modules/dico/model';
 import { getDicoRepository } from '../modules/dico/repository';
-import { FgasModule } from '../modules/fgas/FgasModule';
 import {
   computeFgasDeadlineInfo,
   createEmptyFgas,
@@ -53,34 +52,45 @@ import {
   isRaeeBlank,
 } from '../modules/raee/model';
 import { RaeeLedgerPrint } from '../modules/raee/print';
-import { RaeeModule } from '../modules/raee/RaeeModule';
 import { getRaeeRepository } from '../modules/raee/repository';
 import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modules/rcee1/model';
-import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
 import { getRcee1Repository } from '../modules/rcee1/repository';
 import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
-import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
 import { getRcee2Repository } from '../modules/rcee2/repository';
 import { deleteNoteFromArchive, getSavedNotes, saveNoteToArchive } from '../notes/noteModel';
 import { NotesView } from '../notes/NotesView';
 import { ToolboxView } from '../toolbox/ToolboxView';
 import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
 import { getVerbaliRepository } from '../modules/verbali/repository';
-import { VerbaliModule } from '../modules/verbali/VerbaliModule';
 import { useAuth } from './auth/authContext';
 import { MODULES } from '../modules';
 import { NAV_GROUPS, NAV_ITEMS } from './navigation';
+import { BottomNav } from './BottomNav';
 import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
 import { useModuleDocument } from './data/useModuleDocument';
 import { SchemaPrint } from './print';
+import { LoadingPlaceholder, useConfirm } from './feedback';
+import SyncIndicator from './SyncIndicator';
 import { buildPrintFileName, usePrint } from './print/usePrint';
 import {
+  FgasModule,
+  RaeeModule,
+  Rcee1Module,
+  Rcee2Module,
+  VerbaliModule,
   ContrattiModule,
   DicoModule,
   InterventiModule,
   LibrettoModule,
   PreventivoModule,
 } from './router';
+
+/** Modulo caricato a parte: mostra il segnaposto mentre il chunk arriva. */
+const withSuspense = (Component) => (props) => (
+  <Suspense fallback={<LoadingPlaceholder />}>
+    <Component {...props} />
+  </Suspense>
+);
 
 /* Icone SVG minimali */
 const IconFile = () => (
@@ -283,6 +293,12 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
   );
 };
 
+const LazyFgas = withSuspense(FgasModule);
+const LazyRaee = withSuspense(RaeeModule);
+const LazyRcee1 = withSuspense(Rcee1Module);
+const LazyRcee2 = withSuspense(Rcee2Module);
+const LazyVerbali = withSuspense(VerbaliModule);
+
 const NAV_ICONS = {
   dashboard: IconDashboard,
   calendar: IconCalendar,
@@ -302,6 +318,7 @@ const NAV_ICONS = {
 };
 
 export default function AppShell() {
+  const confirm = useConfirm();
   const { session, signOut } = useAuth();
   const quoteState = useModuleDocument({
     moduleId: 'quotes',
@@ -335,6 +352,7 @@ export default function AppShell() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#14532d');
     try {
       window.localStorage.setItem('crima_theme', theme);
     } catch {
@@ -481,7 +499,8 @@ export default function AppShell() {
 
   /* --- Azioni modulo Preventivo --- */
   // Prima di sostituire il documento aperto: conferma se ci sono modifiche non salvate
-  const canReplaceQuote = (question) => !quoteState.dirty || isQuoteBlank(quote) || window.confirm(question);
+  const canReplaceQuote = async (question) =>
+    !quoteState.dirty || isQuoteBlank(quote) || confirm({ message: question, confirmLabel: 'Continua', danger: true });
 
   const openQuoteDraft = (draft) => {
     quoteState.create();
@@ -490,8 +509,8 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const handleNewQuote = () => {
-    if (!canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.')) return;
+  const handleNewQuote = async () => {
+    if (!(await canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.'))) return;
     quoteState.create();
     setActiveView('editor');
     setSidebarOpen(false);
@@ -521,8 +540,8 @@ export default function AppShell() {
   };
 
   /* --- Collegamento Nota -> Preventivo --- */
-  const handleCreateQuoteFromNote = (note) => {
-    if (!canReplaceQuote('Creare un nuovo preventivo da questa nota? Le modifiche non salvate andranno perse.')) return;
+  const handleCreateQuoteFromNote = async (note) => {
+    if (!(await canReplaceQuote('Creare un nuovo preventivo da questa nota? Le modifiche non salvate andranno perse.'))) return;
     openQuoteDraft(createQuoteFromNote(note));
   };
 
@@ -729,8 +748,8 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const handleCreateQuoteFromIntervento = (item) => {
-    if (!canReplaceQuote('Creare un nuovo preventivo da questo Rapporto? Le modifiche non salvate andranno perse.')) {
+  const handleCreateQuoteFromIntervento = async (item) => {
+    if (!(await canReplaceQuote('Creare un nuovo preventivo da questo Rapporto? Le modifiche non salvate andranno perse.'))) {
       return;
     }
     openQuoteDraft(createQuoteFromIntervento(item));
@@ -1142,6 +1161,7 @@ export default function AppShell() {
             </div>
 
             <div className="topbar-actions">
+              <SyncIndicator />
               {activeView === 'notes' ? (
                 <button
                   type="button"
@@ -1189,7 +1209,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'editor' || activeView === 'archive' ? (
-              <Suspense fallback={<div role="status">Caricamento…</div>}>
+              <Suspense fallback={<LoadingPlaceholder />}>
                 <PreventivoModule
                   key={activeView}
                   state={quoteState}
@@ -1230,13 +1250,13 @@ export default function AppShell() {
             ) : null}
 
             {activeView === 'dico'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <DicoModule state={dicoState} issuer={issuer} onPrint={handlePrintDico} isPrinting={isPrinting} />
               </Suspense>
               : null}
 
             {activeView === 'libretto'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <LibrettoModule
                   state={librettoState}
                   issuer={issuer}
@@ -1254,7 +1274,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'interventi'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 <InterventiModule
                   state={interventiState}
                   contratti={contratti}
@@ -1270,7 +1290,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'fgas'
-              ? React.createElement(FgasModule, {
+              ? React.createElement(LazyFgas, {
                   state: fgasState,
                   issuer,
                   onPrint: handlePrintFgas,
@@ -1280,7 +1300,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'raee'
-              ? React.createElement(RaeeModule, {
+              ? React.createElement(LazyRaee, {
                   state: raeeState,
                   issuer,
                   printMode: raeePrintMode,
@@ -1293,7 +1313,7 @@ export default function AppShell() {
               : null}
 
               {activeView === 'verbali'
-              ? React.createElement(VerbaliModule, {
+              ? React.createElement(LazyVerbali, {
                   state: verbaliState,
                   libretti,
                   dicos,
@@ -1307,7 +1327,7 @@ export default function AppShell() {
 
 
             {activeView === 'rcee1'
-              ? React.createElement(Rcee1Module, {
+              ? React.createElement(LazyRcee1, {
                   state: rcee1State,
                   issuer,
                   onPrint: handlePrintRcee1,
@@ -1316,7 +1336,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'contratti'
-              ? <Suspense fallback={<div role="status">Caricamento…</div>}>
+              ? <Suspense fallback={<LoadingPlaceholder />}>
                 {React.createElement(ContrattiModule, {
                   state: contrattiState,
                   issuer,
@@ -1329,7 +1349,7 @@ export default function AppShell() {
               : null}
 
             {activeView === 'rcee'
-              ? React.createElement(Rcee2Module, {
+              ? React.createElement(LazyRcee2, {
                   state: rcee2State,
                   issuer,
                   onPrint: handlePrintRcee,
@@ -1339,6 +1359,14 @@ export default function AppShell() {
           </main>
 
         </div>
+
+        <BottomNav
+          activeView={activeView}
+          icons={NAV_ICONS}
+          onSwitch={switchView}
+          onMore={() => setSidebarOpen((open) => !open)}
+          moreOpen={sidebarOpen}
+        />
       </div>
 
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}

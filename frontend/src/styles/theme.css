@@ -30,6 +30,40 @@
   --sh: 0 8px 24px rgba(15, 23, 42, 0.08);
 
   --sidebar-w: 248px;
+  --bottomnav-h: 60px;
+
+  /* Scala spaziature */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* Scala tipografica */
+  --fs-xs: 11.5px;
+  --fs-sm: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 26px;
+
+  /* Colori di stato: ok / attenzione / errore / info */
+  --ok: #15803d;
+  --ok-soft: #f0fdf4;
+  --ok-border: #bbf7d0;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --warn-border: #fde68a;
+  --error: var(--danger);
+  --error-soft: var(--danger-soft);
+  --error-border: var(--danger-border);
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-border: #bfdbfe;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
@@ -48,6 +82,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -74,12 +109,14 @@ a {
 
 .tp-shell {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* ---------------- Shell con Sidebar a sinistra ---------------- */
 .app-shell {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
 }
 
@@ -230,11 +267,13 @@ a {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-topbar {
   position: sticky;
   top: 0;
+  padding-top: max(10px, var(--safe-top));
   z-index: 20;
   display: flex;
   align-items: center;
@@ -930,6 +969,7 @@ a {
 
 .doc-scroll {
   max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
   overflow-y: auto;
   border-radius: var(--r-sm);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
@@ -1122,6 +1162,7 @@ a {
   display: flex;
   flex-direction: column;
   max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
 }
 
 .notes-list-toolbar {
@@ -2320,6 +2361,16 @@ a {
     --danger-soft: rgba(239, 68, 68, 0.14);
     --danger-border: rgba(248, 113, 113, 0.35);
 
+    --ok: #4ade80;
+    --ok-soft: rgba(34, 197, 94, 0.14);
+    --ok-border: rgba(74, 222, 128, 0.35);
+    --warn: #fbbf24;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(251, 191, 36, 0.35);
+    --info: #93c5fd;
+    --info-soft: rgba(59, 130, 246, 0.14);
+    --info-border: rgba(96, 165, 250, 0.35);
+
     /* Alias usati dai componenti inline (Dashboard, F-Gas, ecc.) */
     --surface: #131c2e;
     --surface-2: #182338;
@@ -2821,5 +2872,169 @@ a {
 }
 .auth-error {
   font-size: 13px;
-  color: #b91c1c;
+  color: var(--error);
+}
+
+/* ============================================================
+   MOBILE / TOUCH — barra inferiore, target 44px, anteprima in scala
+   ============================================================ */
+.bottom-nav {
+  display: none;
+}
+
+.fit-page {
+  overflow: hidden;
+}
+
+.fit-page-inner {
+  width: 100%;
+}
+
+.preview-print-bar,
+.preview-mobile-actions {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 28;
+    display: flex;
+    background: var(--surf);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    padding: 0 var(--sp-1) var(--safe-bottom);
+  }
+
+  .bottom-nav-item {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--bottomnav-h);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--mute);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .bottom-nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bottom-nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bottom-nav-item.is-active {
+    color: var(--acc);
+  }
+
+  .bottom-nav-item.is-active svg {
+    stroke-width: 2.4;
+  }
+
+  .tp-container {
+    padding-bottom: calc(110px + var(--bottomnav-h) + var(--safe-bottom));
+  }
+
+  .tp-totals {
+    bottom: calc(var(--bottomnav-h) + var(--safe-bottom));
+  }
+
+  .app-sidebar {
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .preview-print-bar {
+    display: block;
+    position: sticky;
+    bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + var(--sp-2));
+    z-index: 20;
+    margin-top: var(--sp-3);
+  }
+
+  .preview-print-bar .btn {
+    width: 100%;
+  }
+
+  .preview-mobile-actions {
+    display: flex;
+    gap: var(--sp-2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .bottom-nav {
+    display: none !important;
+  }
+}
+
+/* Touch: target >= 44px e 16px nei campi (evita lo zoom automatico di iOS) */
+@media (max-width: 1023px) and (pointer: coarse), (max-width: 768px) {
+  .btn,
+  .btn-sm,
+  .btn-icon,
+  .nav-item,
+  .dico-tab,
+  .input,
+  .input-inline,
+  select,
+  button.cnt-profile-card {
+    min-height: 44px;
+  }
+
+  .btn-icon {
+    min-width: 44px;
+  }
+
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .check {
+    min-height: 44px;
+  }
+
+  .check input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Movimento ridotto */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Stampa: niente barra inferiore */
+@media print {
+  .bottom-nav,
+  .preview-print-bar {
+    display: none !important;
+  }
 }
