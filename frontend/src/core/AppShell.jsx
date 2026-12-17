@@ -24,7 +24,6 @@ import {
   isFgasBlank,
 } from '../modules/fgas/model';
 import { getFgasRepository } from '../modules/fgas/repository';
-import { fgasSchema } from '../modules/fgas/schema';
 import {
   createEmptyIntervento,
   createInterventoFromContratto,
@@ -56,23 +55,20 @@ import {
 import { RaeeLedgerPrint } from '../modules/raee/print';
 import { RaeeModule } from '../modules/raee/RaeeModule';
 import { getRaeeRepository } from '../modules/raee/repository';
-import { raeeSchema } from '../modules/raee/schema';
 import { createEmptyRcee1, createRcee1FromLibretto, isRcee1Blank } from '../modules/rcee1/model';
 import { Rcee1Module } from '../modules/rcee1/Rcee1Module';
 import { getRcee1Repository } from '../modules/rcee1/repository';
-import { rcee1Schema } from '../modules/rcee1/schema';
 import { createEmptyRcee2, createRcee2FromLibretto, isRcee2Blank } from '../modules/rcee2/model';
 import { Rcee2Module } from '../modules/rcee2/Rcee2Module';
 import { getRcee2Repository } from '../modules/rcee2/repository';
-import { rcee2Schema } from '../modules/rcee2/schema';
 import { deleteNoteFromArchive, getSavedNotes, saveNoteToArchive } from '../notes/noteModel';
 import { NotesView } from '../notes/NotesView';
 import { ToolboxView } from '../toolbox/ToolboxView';
 import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
 import { getVerbaliRepository } from '../modules/verbali/repository';
-import { verbaliSchema } from '../modules/verbali/schema';
 import { VerbaliModule } from '../modules/verbali/VerbaliModule';
 import { useAuth } from './auth/authContext';
+import { MODULES } from '../modules';
 import { NAV_GROUPS, NAV_ITEMS } from './navigation';
 import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
 import { useModuleDocument } from './data/useModuleDocument';
@@ -80,15 +76,10 @@ import { SchemaPrint } from './print';
 import { buildPrintFileName, usePrint } from './print/usePrint';
 import {
   ContrattiModule,
-  ContrattoPrint,
   DicoModule,
-  DicoPrint,
   InterventiModule,
-  InterventoPrint,
   LibrettoModule,
-  LibrettoPrint,
   PreventivoModule,
-  PreventivoPrint,
 } from './router';
 
 /* Icone SVG minimali */
@@ -988,15 +979,25 @@ export default function AppShell() {
     setSidebarOpen(false);
   };
 
-  const topbarMeta = {
+  const moduleDocs = {
+    editor: quote,
+    dico: activeDico,
+    libretto: activeLibretto,
+    rcee1: activeRcee1,
+    rcee: activeRcee,
+    contratti: activeContratto,
+    interventi: activeIntervento,
+    fgas: activeFgas,
+    verbali: activeVerbale,
+    raee: activeRaee,
+  };
+  const moduleEntry = MODULES[activeView];
+  const topbarMeta = moduleEntry
+    ? { title: moduleEntry.title(moduleDocs[activeView]), sub: moduleEntry.sub(moduleDocs[activeView]) }
+    : {
     dashboard: {
       title: 'Dashboard',
       sub: `${issuer.name || 'CRI.MA. IMPIANTI S.R.L.'} · Panoramica operativa ed economica`,
-    },
-
-    editor: {
-      title: quote.quote_number ? `Preventivo N° ${quote.quote_number}` : 'Preventivo nuovo',
-      sub: quote.client?.name?.trim() || 'Compila i campi per generare il documento',
     },
     archive: {
       title: 'Archivio preventivi',
@@ -1013,92 +1014,11 @@ export default function AppShell() {
           ? `${todayEventsCount} ${todayEventsCount === 1 ? 'impegno' : 'impegni'} in programma oggi`
           : 'Nessun impegno pendente per oggi',
     },
-    dico: {
-      title: activeDico.dico_number
-        ? `DiCo 37/08 N° ${activeDico.dico_number}`
-        : 'Dichiarazione di Conformità',
-      sub: activeDico.client?.name?.trim() || 'Allegato I, Disegno CAD, Materiali e Foto',
-    },
-    libretto: {
-      title: activeLibretto.libretto_number
-        ? `Libretto Impianto N° ${activeLibretto.libretto_number}`
-        : 'Libretto Impianto (Lazio)',
-      sub:
-        activeLibretto.committente_nome?.trim() ||
-        'Regione Lazio R.R. 30/2020 · Compilazione AI da targhette',
-    },
-
-    rcee1: {
-      title: activeRcee1.rcee_number
-        ? `RCEE Tipo 1 N° ${activeRcee1.rcee_number}`
-        : 'Rapporto RCEE Tipo 1',
-      sub:
-        activeRcee1.responsabile?.ragione_sociale ||
-        activeRcee1.ubicazione?.indirizzo ||
-        'Allegato II (Caldaie / Gruppi Termici) · Compilabile in loco',
-    },
-
-    rcee: {
-      title: activeRcee.rcee_number
-        ? `RCEE Tipo 2 N° ${activeRcee.rcee_number}`
-        : 'Rapporto RCEE Tipo 2',
-      sub:
-        activeRcee.responsabile?.ragione_sociale ||
-        activeRcee.ubicazione?.indirizzo ||
-        'Allegato III (Gruppi Frigo / PdC) · Compilabile in loco',
-    },
-
-    contratti: {
-      title: activeContratto.contratto_number
-        ? `Contratto Manutenzione N° ${activeContratto.contratto_number}`
-        : 'Contratto di Manutenzione',
-      sub:
-        activeContratto.committente?.ragione_sociale ||
-        activeContratto.ubicazione?.indirizzo ||
-        'Piano di manutenzione programmata D.P.R. 74/2013 & R.R. Lazio 30/2020',
-    },
-
-    interventi: {
-      title: activeIntervento.rapporto_number
-        ? `Rapporto Intervento N° ${activeIntervento.rapporto_number}`
-        : 'Rapporto di Intervento',
-      sub:
-        activeIntervento.committente?.nome?.trim() ||
-        'Foglio di lavoro da cantiere con firma su schermo · R.R. Lazio 30/2020',
-    },
-
-    fgas: {
-      title: activeFgas.scheda_number
-        ? `Scheda F-Gas N° ${activeFgas.scheda_number}`
-        : 'Scheda Banca Dati F-Gas',
-      sub:
-        getFgasOperatorDisplay(activeFgas.operatore) ||
-        'D.P.R. 146/2018 · Trasmissione bancadati.fgas.it entro 30 gg',
-    },
-
-    verbali: {
-      title: activeVerbale.verbale_number
-        ? `Verbale Rapido N° ${activeVerbale.verbale_number}`
-        : 'Verbali Tecnici Rapidi',
-      sub:
-        activeVerbale.committente?.nome?.trim() ||
-        'Prova Tenuta Gas · Allegato I/40 ARERA · Collaudo e Fine Lavori',
-    },
-
-    raee: {
-      title: activeRaee.ddt_number
-        ? `RAEE & RENTRI — DDT N° ${activeRaee.ddt_number}`
-        : 'RAEE 1 contro 1 & RENTRI',
-      sub:
-        activeRaee.cliente?.nome?.trim() ||
-        'D.Lgs. 49/2014 (L. 166/2024) · DDT CdC RAEE D6, Schedario e xFIR RENTRI',
-    },
-
     toolbox: {
       title: 'Toolbox da Cantiere',
       sub: 'BTU/kW · Stima Split · Vaso Espansione · Calcolatore F-Gas (Offline)',
     },
-  }[activeView];
+      }[activeView];
 
   const navCounts = {
     today: todayEventsCount,
@@ -1119,35 +1039,15 @@ export default function AppShell() {
 
   // Si stampa solo il documento della schermata aperta
   const renderPrint = () => {
-    switch (activeView) {
-      case 'editor':
-      case 'archive':
-        return <PreventivoPrint doc={quote} issuer={issuer} />;
-      case 'dico':
-        return <DicoPrint doc={activeDico} issuer={issuer} />;
-      case 'libretto':
-        return <LibrettoPrint doc={activeLibretto} issuer={issuer} />;
-      case 'interventi':
-        return <InterventoPrint doc={activeIntervento} issuer={issuer} />;
-      case 'rcee':
-        return <SchemaPrint schema={rcee2Schema} doc={activeRcee} issuer={issuer} />;
-      case 'rcee1':
-        return <SchemaPrint schema={rcee1Schema} doc={activeRcee1} issuer={issuer} />;
-      case 'contratti':
-        return <ContrattoPrint doc={activeContratto} issuer={issuer} />;
-      case 'fgas':
-        return <SchemaPrint schema={fgasSchema} doc={activeFgas} issuer={issuer} />;
-      case 'verbali':
-        return <SchemaPrint schema={verbaliSchema} doc={activeVerbale} issuer={issuer} />;
-      case 'raee':
-        return raeePrintMode === 'schedario' ? (
-          <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />
-        ) : (
-          <SchemaPrint schema={raeeSchema} doc={activeRaee} issuer={issuer} />
-        );
-      default:
-        return null;
+    if (activeView === 'raee' && raeePrintMode === 'schedario') {
+      return <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />;
     }
+    const key = activeView === 'archive' ? 'editor' : activeView; // l'archivio stampa il preventivo aperto
+    const entry = MODULES[key];
+    if (!entry) return null;
+    const doc = moduleDocs[key];
+    if (entry.PrintComponent) return <entry.PrintComponent doc={doc} issuer={issuer} />;
+    return <SchemaPrint schema={entry.printSchema} doc={doc} issuer={issuer} />;
   };
 
   return (

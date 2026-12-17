@@ -21,8 +21,8 @@
 ## 3. Da fare (secondo PLAN.md)
 **Residuo Fase 3:**
 - [ ] 9. Note e Calendario su repository: usano ancora `noteModel.js` / `calendarModel.js` (Supabase + localStorage, tabelle non in `MIGRATED_TABLES`). Fatto solo `prefill.date` (promemoria F-Gas nel giorno giusto).
-- [ ] 10. Dashboard: i documenti arrivano dai repository; note ed eventi ancora dal vecchio codice (dipende dal punto 9).
-- [ ] 11. Registro `modules/index.js` (`{id, label, icon, group, route, schema, repository, load, badge, createFrom}`): `AppShell.jsx` ha ancora menu, titoli e azioni scritti a mano. Da fare insieme al menu raggruppato della Fase 4.
+- [x] 10. Dashboard: i documenti arrivano dai repository (fatto). Note ed eventi restano sul vecchio codice: dipendono dal punto 9, saltato su richiesta.
+- [x] 11. Registro: `core/navigation.js` (gruppi e voci del menu) + `modules/index.js` (titoli barra in alto e stampa per modulo). `AppShell.jsx` non ha più menu, titoli e switch di stampa scritti a mano. Restano a mano nell'AppShell le azioni "crea X da Y" (handleCreate*) e la barra in basso su telefono (Fase 4).
 
 **Fase 4:** menu raggruppato (Oggi/Commerciale/Cantiere/Impianti/Adempimenti) + barra in basso su telefono; tap ≥44px, input 16px; variabili di stile, via Tailwind; tema scuro prima del mount; indicatore sync; `aria-live` e conferma propria al posto di `alert`/`confirm`; segnaposto di caricamento; anteprima A4 ridotta con Stampa su mobile; service worker con precache (`vite-plugin-pwa`); icone maskable e scorciatoie; `logo.png` 1,37 MB → <100 KB; `prefers-reduced-motion`, `dvh`, safe-area.
 
