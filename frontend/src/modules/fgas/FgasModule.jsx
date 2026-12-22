@@ -33,7 +33,7 @@ const LABELS = {
   previewTab: '3. Anteprima & Stampa',
 };
 
-const BANNER = { done: '#14532d', pending: '#92400e', urgent: '#991b1b', overdue: '#991b1b', neutral: '#475569' };
+const BANNER = { done: 'var(--acc-text)', pending: 'var(--warn)', urgent: 'var(--danger)', overdue: 'var(--danger)', neutral: 'var(--mute)' };
 
 /** Scadenza dei 30 giorni e azioni rapide verso il portale. */
 function DeadlineBanner({ doc, notify, onSchedule }) {

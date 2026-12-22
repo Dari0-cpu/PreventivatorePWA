@@ -8,6 +8,7 @@ import {
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
 } from '../modules/fgas/model';
+import { daysBetween, needsFollowUp, quoteStatus, waitingDays } from '../modules/preventivo/status';
 import { TIPI_VERBALE, getVerbaleLocationString } from '../modules/verbali/model';
 
 /** Estrae l'importo totale di un preventivo in modo resiliente. */
@@ -471,6 +472,13 @@ export function buildDashboardData({
   const monthQuotesTotal = monthQuoteItems.reduce((sum, i) => sum + i.amount, 0);
   const allQuotesTotal = quoteItems.reduce((sum, i) => sum + i.amount, 0);
 
+  // --- Preventivi in attesa di risposta e accettati nel mese ---
+  const waitingQuotes = quoteItems.filter((i) => quoteStatus(i.raw).id === 'inviato');
+  const acceptedQuotes = quoteItems.filter(
+    (i) => quoteStatus(i.raw).id === 'accettato' && isSameMonth(i.raw.outcome_at, today),
+  );
+  const sumAmounts = (list) => list.reduce((sum, i) => sum + i.amount, 0);
+
   // --- KPI 2: Canoni contratti attivi ---
   const activeContratti = (contratti || []).filter(
     (c) => !c.data_scadenza || String(c.data_scadenza) >= today,
@@ -557,6 +565,10 @@ export function buildDashboardData({
     allItems: sortedItems,
     resumeItem: sortedItems[0] || null,
     kpis: {
+      waitingCount: waitingQuotes.length,
+      waitingTotal: sumAmounts(waitingQuotes),
+      acceptedCount: acceptedQuotes.length,
+      acceptedTotal: sumAmounts(acceptedQuotes),
       monthQuotesTotal,
       monthQuotesCount: monthQuoteItems.length,
       allQuotesTotal,
@@ -572,5 +584,97 @@ export function buildDashboardData({
     breakdown,
     breakdownTotal,
     economicRows,
+  };
+}
+
+const CONTRACT_NOTICE_DAYS = 30;
+// Oltre, è quasi sempre un documento non aggiornato: non deve restare in lista per sempre
+const OVERDUE_LIMIT_DAYS = 60;
+
+/** "oggi", "tra 3 giorni", "da 2 giorni" (days negativi = già passato). */
+export function dueLabel(days) {
+  if (days === 0) return 'oggi';
+  if (days === 1) return 'domani';
+  if (days === -1) return 'da ieri';
+  return days > 0 ? `tra ${days} giorni` : `da ${-days} giorni`;
+}
+
+/**
+ * Cosa c'è da fare: impegni di oggi (e quelli passati rimasti aperti) e le scadenze ricavate
+ * dai documenti, dalla più urgente. `item` ha la forma accettata da onOpenItem.
+ */
+export function buildAgenda({ quotes = [], events = [], contratti = [], fgasList = [] } = {}, today = todayIso()) {
+  const open = events.filter((event) => !event.done && event.date);
+  const byTime = (a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`);
+  const tasks = [];
+
+  open
+    .filter((event) => String(event.date) < today && daysBetween(event.date, today) <= OVERDUE_LIMIT_DAYS)
+    .forEach((event) => {
+      const days = daysBetween(today, event.date);
+      tasks.push({
+        id: `event:${event.id}`,
+        title: event.title || 'Impegno',
+        sub: [event.client_name, `Non completato ${dueLabel(days)}`].filter(Boolean).join(' · '),
+        days,
+        tone: 'warn',
+        view: 'calendar',
+      });
+    });
+
+  fgasList
+    .filter((doc) => !doc.trasmessa)
+    .forEach((doc) => {
+      const { daysLeft } = computeFgasDeadlineInfo(doc.data_intervento, false);
+      if (daysLeft === null) return;
+      tasks.push({
+        id: `fgas:${doc.id}`,
+        title: 'Trasmetti scheda F-Gas',
+        sub: [getFgasOperatorDisplay(doc.operatore), `${daysLeft < 0 ? 'Scaduta' : 'Scade'} ${dueLabel(daysLeft)}`]
+          .filter(Boolean)
+          .join(' · '),
+        days: daysLeft,
+        tone: daysLeft <= 7 ? 'danger' : 'info',
+        item: { module: 'fgas', raw: doc },
+      });
+    });
+
+  contratti.forEach((doc) => {
+    // Rinnovo e prossimo controllo: conta la prima delle due date
+    const next = [
+      { label: 'Contratto in scadenza', date: doc.data_scadenza },
+      { label: 'Controllo programmato', date: doc.prossimo_controllo },
+    ]
+      .map((entry) => ({ ...entry, days: daysBetween(today, entry.date) }))
+      .filter((entry) => entry.days !== null && entry.days <= CONTRACT_NOTICE_DAYS && entry.days >= -OVERDUE_LIMIT_DAYS)
+      .sort((a, b) => a.days - b.days)[0];
+    if (!next) return;
+    tasks.push({
+      id: `contratti:${doc.id}`,
+      title: next.label,
+      sub: [getRespName(doc.committente), dueLabel(next.days)].filter(Boolean).join(' · '),
+      days: next.days,
+      tone: next.days <= 7 ? 'warn' : 'info',
+      item: { module: 'contratti', raw: doc },
+    });
+  });
+
+  quotes
+    .filter((doc) => needsFollowUp(doc, today))
+    .forEach((doc) => {
+      const days = waitingDays(doc, today);
+      tasks.push({
+        id: `quote:${doc.id}`,
+        title: `Sollecita preventivo N° ${doc.quote_number || '—'}`,
+        sub: [doc.client?.name, `Nessuna risposta da ${days} giorni`].filter(Boolean).join(' · '),
+        days: 0,
+        tone: 'warn',
+        item: { module: 'quote', raw: doc },
+      });
+    });
+
+  return {
+    todayEvents: open.filter((event) => event.date === today).sort(byTime),
+    tasks: tasks.sort((a, b) => a.days - b.days),
   };
 }

@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useConfirm } from '../feedback';
+import { StatusBadge } from '../ui/StatusBadge';
+import { useMediaQuery } from '../ui/useMediaQuery';
+import { useStored } from '../ui/useStored';
 import { FitPage } from './FitPage';
 
 /**
@@ -13,14 +16,17 @@ import { FitPage } from './FitPage';
  * @param {object} p.labels         { archive, archiveSuffix?, newDoc, save, print, printing?, search, empty, saved(doc), confirmDelete,
  *                                    deleteTitle?, formTab, previewTab }
  * @param {Function} p.searchText   (doc) => testo minuscolo su cui cerca l'archivio
- * @param {Function} p.describe     (doc) => { title, subtitle, meta } per la riga d'archivio
+ * @param {Function} p.describe     (doc) => { title, subtitle, meta, amount?, badge?: { label, tone } } per la riga d'archivio
  * @param {Function} p.renderForm   ({ doc, setDoc, notify }) => nodo
  * @param {Function} p.renderPreview ({ doc }) => nodo
  * @param {Function} [p.onNew]      di serie state.create()
  * @param {Function} p.onPrint
  * @param {boolean} [p.isPrinting]
  * @param {Function} [p.renderToolbar] ({ doc, setDoc, notify }) => pulsanti in più accanto a "Salva"
- * @param {boolean} [p.defaultShowArchive] apre il modulo con l'archivio già visibile
+ * @param {boolean} [p.defaultShowArchive] schermata archivio: elenco a tutta pagina finché non si apre un documento
+ * @param {object[]} [p.filters]    [{ id, label, match(doc) }] filtri rapidi dell'archivio
+ * @param {Function} [p.renderItemActions] (doc) => pulsanti in più sulla riga d'archivio
+ * @param {boolean} [p.sidePreview] anteprima accanto al modulo su schermi larghi (di serie sì)
  */
 export function ModuleWorkspace({
   state,
@@ -34,12 +40,21 @@ export function ModuleWorkspace({
   isPrinting = false,
   renderToolbar = null,
   defaultShowArchive = false,
+  filters = null,
+  renderItemActions = null,
+  sidePreview = true,
 }) {
   const { docs, doc, setDoc, save, create, select, remove, dirty, restored, saving } = state;
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState('compila');
   const [showArchive, setShowArchive] = useState(defaultShowArchive);
   const [search, setSearch] = useState('');
+  const [filterId, setFilterId] = useState('all');
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const [sideOpen, setSideOpen] = useStored('crima_side_preview', true);
+  const canSide = sidePreview && wide;
+  // L'anteprima affiancata può restare un attimo indietro: scrivere resta fluido
+  const deferredDoc = useDeferredValue(doc);
   // { text, n }: n cambia a ogni avviso, così lo stesso messaggio ripetuto riavvia il timer
   const [notice, setNotice] = useState({ text: '', n: 0 });
 
@@ -53,8 +68,9 @@ export function ModuleWorkspace({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? docs.filter((item) => searchText(item).includes(q)) : docs;
-  }, [docs, search, searchText]);
+    const filter = filters?.find((item) => item.id === filterId);
+    return docs.filter((item) => (!filter || filter.match(item)) && (!q || searchText(item).includes(q)));
+  }, [docs, search, searchText, filters, filterId]);
 
   const handleSave = async () => {
     try {
@@ -65,11 +81,28 @@ export function ModuleWorkspace({
     }
   };
 
+  const handleOpen = async (item) => {
+    const loses = dirty && item.id !== doc.id;
+    if (
+      loses &&
+      !(await confirm({
+        message: 'Aprire questo documento? Le modifiche non salvate di quello attuale andranno perse.',
+        confirmLabel: 'Apri',
+        danger: true,
+      }))
+    )
+      return;
+    // Già aperto: si torna a quello, senza ricaricarlo sopra le modifiche in corso
+    if (item.id !== doc.id) select(item);
+    setShowArchive(false);
+  };
+
   const handleDelete = async (item) => {
     if (!(await confirm({ title: labels.deleteTitle, message: labels.confirmDelete, confirmLabel: 'Elimina', danger: true }))) return;
     await remove(item.id);
   };
 
+  const archiveOnly = defaultShowArchive && showArchive;
   const status = restored && dirty ? 'Bozza ripristinata' : dirty ? 'Modifiche non salvate' : '';
   const tabs = [
     { id: 'compila', label: labels.formTab },
@@ -94,11 +127,14 @@ export function ModuleWorkspace({
             {notice.text ? (
               <span className="status-pill">{notice.text}</span>
             ) : status ? (
-              <span className="status-pill">{status}</span>
+              <>
+                <span className="status-pill">{status}</span>
+                <span className="small muted">Bozza conservata sul dispositivo</span>
+              </>
             ) : null}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: archiveOnly ? 'none' : 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {renderToolbar ? renderToolbar({ doc, setDoc, notify }) : null}
             <button type="button" className="btn btn-ghost btn-sm" onClick={handleSave} disabled={saving}>
               {saving ? 'Salvataggio…' : labels.save}
@@ -110,7 +146,7 @@ export function ModuleWorkspace({
         </div>
 
         {showArchive ? (
-          <div className="dico-archive-box">
+          <div className={`dico-archive-box ${archiveOnly ? 'is-full' : ''}`}>
             <input
               type="search"
               className="input"
@@ -119,26 +155,45 @@ export function ModuleWorkspace({
               onChange={(e) => setSearch(e.target.value)}
               style={{ marginBottom: 10 }}
             />
+            {filters ? (
+              <div className="chip-row archive-filters" role="group" aria-label="Filtra archivio">
+                {[{ id: 'all', label: 'Tutti', match: () => true }, ...filters].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`chip ${filterId === item.id ? 'is-chip-selected' : ''}`}
+                    aria-pressed={filterId === item.id}
+                    onClick={() => setFilterId(item.id)}
+                  >
+                    {item.label} {docs.filter(item.match).length}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {filtered.length === 0 ? (
               <div className="small muted">{labels.empty}</div>
             ) : (
               <div className="dico-archive-list">
                 {filtered.map((item) => {
-                  const { title, subtitle, meta } = describe(item);
+                  const { title, subtitle, meta, amount, badge } = describe(item);
                   return (
                     <div key={item.id} className={`dico-archive-item ${item.id === doc.id ? 'is-selected' : ''}`}>
                       <button
                         type="button"
                         className="dico-archive-open"
-                        onClick={() => {
-                          select(item);
-                          setShowArchive(false);
-                        }}
+                        onClick={() => handleOpen(item)}
                       >
-                        <strong>{title}</strong>
-                        <span>{subtitle}</span>
-                        <small className="muted">{meta}</small>
+                        <span className="archive-main">
+                          <strong>{title}</strong>
+                          <span>{subtitle}</span>
+                          <span className="archive-meta">
+                            <small className="muted">{meta}</small>
+                            {badge ? <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge> : null}
+                          </span>
+                        </span>
+                        {amount ? <span className="archive-amount">{amount}</span> : null}
                       </button>
+                      {renderItemActions ? renderItemActions(item) : null}
                       <button
                         type="button"
                         className="btn btn-icon btn-danger"
@@ -156,7 +211,7 @@ export function ModuleWorkspace({
           </div>
         ) : null}
 
-        <div className="dico-tabs">
+        {archiveOnly ? null : <div className="dico-tabs">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -167,11 +222,35 @@ export function ModuleWorkspace({
               {tab.label}
             </button>
           ))}
-        </div>
+          {canSide && activeTab === 'compila' ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm side-preview-toggle"
+              aria-pressed={sideOpen}
+              onClick={() => setSideOpen(!sideOpen)}
+            >
+              {sideOpen ? 'Nascondi anteprima' : 'Affianca anteprima'}
+            </button>
+          ) : null}
+        </div>}
       </div>
 
-      {activeTab === 'compila' ? (
-        <div className="stack-md">{renderForm({ doc, setDoc, notify })}</div>
+      {archiveOnly ? null : activeTab === 'compila' ? (
+        canSide && sideOpen ? (
+          <div className="tp-layout">
+            <div className="stack-md">{renderForm({ doc, setDoc, notify })}</div>
+            <div className="preview-dock">
+              <span className="eyebrow">Anteprima documento</span>
+              <div className="doc-frame">
+                <div className="doc-scroll">
+                  <FitPage>{renderPreview({ doc: deferredDoc })}</FitPage>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="stack-md">{renderForm({ doc, setDoc, notify })}</div>
+        )
       ) : (
         <>
           <div className="doc-frame">

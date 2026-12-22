@@ -13,6 +13,7 @@ export const NAV_ITEMS = [
   { id: 'notes', label: 'Note', group: 'oggi', icon: 'notes', badge: 'notes' },
   { id: 'editor', label: 'Preventivo nuovo', group: 'commerciale', icon: 'file' },
   { id: 'archive', label: 'Archivio', group: 'commerciale', icon: 'archive', badge: 'quotes' },
+  { id: 'clienti', label: 'Clienti', group: 'commerciale', icon: 'users', badge: 'clienti' },
   { id: 'contratti', label: 'Contratti Manut.', group: 'commerciale', icon: 'contract', badge: 'contratti' },
   { id: 'interventi', label: 'Rapporti Interv.', group: 'cantiere', icon: 'wrench', badge: 'interventi' },
   { id: 'verbali', label: 'Verbali Rapidi', group: 'cantiere', icon: 'fileCheck', badge: 'verbali' },

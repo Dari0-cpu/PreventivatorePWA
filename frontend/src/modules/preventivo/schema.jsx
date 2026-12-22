@@ -29,7 +29,6 @@ export const preventivoSchema = defineSchema({
       summary: (doc) => `${doc.issuer?.name || ''} · ${doc.issuer?.vat || 'P.IVA da compilare'}`,
       fields: [
         text('issuer_name', 'issuer.name', 'Ragione sociale'),
-        text('issuer_logo', 'issuer.logo_text', 'Sigla logo', { hint: 'Due lettere usate come marchio testuale.' }),
         text('issuer_address', 'issuer.address', 'Sede'),
         text('issuer_vat', 'issuer.vat', 'P.IVA azienda'),
         text('issuer_email', 'issuer.email', 'Email azienda'),

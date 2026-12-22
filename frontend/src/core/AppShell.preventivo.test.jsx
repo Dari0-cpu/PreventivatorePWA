@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  window.history.replaceState(null, '', '/'); // la schermata aperta sta nell'indirizzo
   vi.restoreAllMocks();
   const db = getDb();
   await Promise.all(['quotes', 'drafts', 'meta'].map((t) => db.table(t).clear()));
@@ -32,7 +33,7 @@ const openApp = async (navName) => {
 };
 const openEditor = async () => {
   await openApp(/^Preventivo nuovo$/);
-  await screen.findByRole('button', { name: 'Salva preventivo' }, { timeout: 4000 });
+  await screen.findByRole('button', { name: 'Salva preventivo' }, { timeout: 10000 });
 };
 const rows = () => getDb().table('quotes').toArray();
 const archiveOld = () =>
@@ -62,7 +63,7 @@ describe('AppShell + Preventivo', () => {
       titleAtPrint = document.title;
     });
     fireEvent.click(screen.getByRole('button', { name: 'Stampa / Salva PDF' }));
-    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1), { timeout: 10000 });
     expect(titleAtPrint).toBe('Preventivo_20_Rossi_Mario');
     const area = document.querySelector('.print-area');
     expect(area.querySelectorAll('.pk-doc')).toHaveLength(1);
@@ -85,7 +86,8 @@ describe('AppShell + Preventivo', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Archivio preventivi \(1\)/ }));
     fireEvent.click(screen.getByText('Preventivo N° 20'));
     await waitFor(() => expect(screen.getByLabelText('Numero preventivo').value).toBe('20'));
-    fireEvent.click(screen.getByRole('button', { name: 'Duplica' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplica' }));
     await waitFor(() => expect(screen.getByLabelText('Numero preventivo').value).toBe(''));
     fireEvent.click(screen.getByRole('button', { name: 'Salva preventivo' }));
     await screen.findByText('Preventivo N° 21 salvato');

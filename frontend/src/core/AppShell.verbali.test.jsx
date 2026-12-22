@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  window.history.replaceState(null, '', '/'); // la schermata aperta sta nell'indirizzo
   vi.restoreAllMocks();
   const db = getDb();
   await Promise.all(['verbali_tecnici', 'drafts', 'meta'].map((t) => db.table(t).clear()));

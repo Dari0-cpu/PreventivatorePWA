@@ -1,4 +1,5 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import logoMark from '../assets/logo-mark.png';
 import { CalendarView } from '../calendar/CalendarView';
 import {
   deleteCalendarEvent,
@@ -6,7 +7,10 @@ import {
   saveCalendarEvent,
   toggleCalendarEventDone,
 } from '../calendar/calendarModel';
+import { ClientsView } from '../clients/ClientsView';
+import { buildClientDirectory, clientToCommittente } from '../clients/clientsModel';
 import { DashboardView } from '../dashboard/DashboardView';
+import { buildAgenda, buildDashboardData } from '../dashboard/dashboardModel';
 import { formatDate, todayIso } from '../lib/format';
 import { createEmptyContratto, createContrattoFromLibretto, getContrattoClientDisplay, isContrattoBlank } from '../modules/contratti/model';
 import { getContrattiRepository } from '../modules/contratti/repository';
@@ -64,7 +68,11 @@ import { createEmptyVerbale, isVerbaleBlank } from '../modules/verbali/model';
 import { getVerbaliRepository } from '../modules/verbali/repository';
 import { useAuth } from './auth/authContext';
 import { MODULES } from '../modules';
-import { NAV_GROUPS, NAV_ITEMS } from './navigation';
+import { CommandPalette } from './CommandPalette';
+import { FormServicesContext } from './forms/services';
+import { NAV_ITEMS } from './navigation';
+import { SidebarNav } from './SidebarNav';
+import { useView } from './useView';
 import { BottomNav } from './BottomNav';
 import { formatClientAddress, loadClients, saveClientToDirectory } from './clients';
 import { useModuleDocument } from './data/useModuleDocument';
@@ -226,6 +234,22 @@ const IconFileCheck = () => (
   </svg>
 );
 
+const IconUsers = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </svg>
+);
+
+const IconSearch = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </svg>
+);
+
 const IconCalculator = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <rect x="4" y="2" width="16" height="20" rx="2" />
@@ -315,7 +339,11 @@ const NAV_ICONS = {
   shield: IconShield,
   snowflake: IconSnowflake,
   recycle: IconRecycle,
+  users: IconUsers,
 };
+
+const isView = (id) => NAV_ITEMS.some((item) => item.id === id);
+const getQuoteTotal = (q) => computeQuoteTotals(q?.sections || []).total;
 
 export default function AppShell() {
   const confirm = useConfirm();
@@ -336,11 +364,24 @@ export default function AppShell() {
     saveIssuer(issuer);
   }, [issuer]);
 
-  const [clients, setClients] = useState(loadClients);
-  const saveClient = (client) => setClients(saveClientToDirectory(client));
+  const [savedClients, setSavedClients] = useState(loadClients);
+  const saveClient = (client) => setSavedClients(saveClientToDirectory(client));
+  const [selectedClient, setSelectedClient] = useState(null);
 
-  // Di base apre sempre su Preventivo nuovo ('editor')
-  const [activeView, setActiveView] = useState('dashboard');
+  // Apre sulla dashboard, o sulla schermata indicata nell'indirizzo (scorciatoie dell'app installata)
+  const [activeView, setActiveView] = useView('dashboard', isView);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -352,7 +393,7 @@ export default function AppShell() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#14532d');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1b1b1b' : '#14532d');
     try {
       window.localStorage.setItem('crima_theme', theme);
     } catch {
@@ -497,6 +538,43 @@ export default function AppShell() {
     [raees],
   );
 
+  /* --- Elenco unico di documenti e clienti (dashboard, ricerca, rubrica) --- */
+  const dashboardData = useMemo(
+    () =>
+      buildDashboardData({
+        quotes,
+        notes,
+        events: calendarEvents,
+        dicos,
+        libretti,
+        rcees,
+        rcee1s,
+        contratti,
+        interventi,
+        fgasList,
+        verbali,
+        raees,
+        getQuoteTotal,
+      }),
+    [quotes, notes, calendarEvents, dicos, libretti, rcees, rcee1s, contratti, interventi, fgasList, verbali, raees],
+  );
+  const directory = useMemo(
+    () => buildClientDirectory(dashboardData.allItems, savedClients),
+    [dashboardData.allItems, savedClients],
+  );
+  const clients = useMemo(() => directory.map((entry) => entry.client), [directory]);
+  const formServices = useMemo(() => ({ loadClients: () => clients, quotes }), [clients, quotes]);
+
+  // Prima di sostituire il documento aperto di un modulo: conferma se ci sono modifiche non salvate
+  const canReplace = async (state, nextId) =>
+    !state.dirty ||
+    state.doc.id === nextId ||
+    confirm({
+      message: 'C’è un documento con modifiche non salvate. Continuare? Le modifiche andranno perse.',
+      confirmLabel: 'Continua',
+      danger: true,
+    });
+
   /* --- Azioni modulo Preventivo --- */
   // Prima di sostituire il documento aperto: conferma se ci sono modifiche non salvate
   const canReplaceQuote = async (question) =>
@@ -525,6 +603,47 @@ export default function AppShell() {
       fileName: () =>
         buildPrintFileName('Preventivo', printed.quote_number, (printed.client?.name || '').trim() || 'Cliente'),
     });
+  };
+
+  const handleScheduleFromQuote = (item) => {
+    setCalendarPrefill({
+      client_name: item.client?.name || '',
+      address: formatClientAddress(item.client) || '',
+      phone: item.client?.phone || '',
+      title: 'Inizio lavori',
+      notes: [item.quote_number ? `Preventivo N° ${item.quote_number}` : '', item.object_title].filter(Boolean).join(' · '),
+    });
+    setActiveView('calendar');
+    setSidebarOpen(false);
+  };
+
+  /* --- Azioni dalla scheda cliente --- */
+  const handleNewQuoteForClient = async (client) => {
+    if (!(await canReplaceQuote('Iniziare un nuovo preventivo? Le modifiche non salvate andranno perse.'))) return;
+    const base = createEmptyQuote();
+    openQuoteDraft({ ...base, client: { ...base.client, ...client } });
+  };
+
+  const handleNewInterventoForClient = async (client) => {
+    if (!(await canReplace(interventiState))) return;
+    const base = createEmptyIntervento();
+    openInterventoDraft({ ...base, committente: { ...base.committente, ...clientToCommittente(client) } });
+  };
+
+  const handleScheduleForClient = (client) => {
+    setCalendarPrefill({
+      client_name: client.name,
+      address: formatClientAddress(client) || '',
+      phone: client.phone || '',
+      title: 'Sopralluogo',
+      notes: '',
+    });
+    setActiveView('calendar');
+  };
+
+  const openClient = (key) => {
+    setSelectedClient(key);
+    switchView('clienti');
   };
 
   /* --- Azioni modulo Note --- */
@@ -889,60 +1008,35 @@ export default function AppShell() {
   };
 
   /* --- Navigazione e apertura documenti dalla Dashboard --- */
-  const handleOpenFromDashboard = (item) => {
-    if (!item) return;
-    switch (item.module) {
-      case 'quote':
-        quoteState.select(item.raw);
-        setActiveView('editor');
-        break;
-      case 'interventi':
-        interventiState.select(item.raw);
-        setActiveView('interventi');
-        break;
-      case 'libretto':
-        librettoState.select(item.raw);
-        setActiveView('libretto');
-        break;
-      // in handleOpenFromDashboard:
-      case 'raee':
-        raeeState.select(item.raw);
-        setActiveView('raee');
-        break;
-      case 'dico':
-        dicoState.select(item.raw);
-        setActiveView('dico');
-        break;
-      case 'fgas':
-        fgasState.select(item.raw);
-        setActiveView('fgas');
-        break;
-      case 'rcee1':
-        rcee1State.select(item.raw);
-        setActiveView('rcee1');
-        break;
-      case 'rcee':
-        rcee2State.select(item.raw);
-        setActiveView('rcee');
-        break;
-      case 'contratti':
-        contrattiState.select(item.raw);
-        setActiveView('contratti');
-        break;
-      case 'verbali':
-        verbaliState.select(item.raw);
-        setActiveView('verbali');
-        break;
-      case 'notes':
-        setActiveView('notes');
-        break;
-      default:
-        setActiveView('dashboard');
-    }
-    setSidebarOpen(false);
+  // Archivio di ogni schermata documento, per aprire e creare dalla dashboard e dalla ricerca
+  const documentStates = {
+    editor: quoteState,
+    interventi: interventiState,
+    libretto: librettoState,
+    raee: raeeState,
+    dico: dicoState,
+    fgas: fgasState,
+    rcee1: rcee1State,
+    rcee: rcee2State,
+    contratti: contrattiState,
+    verbali: verbaliState,
   };
 
-  const handleCreateFromDashboard = (target) => {
+  const handleOpenFromDashboard = async (item) => {
+    if (!item) return;
+    const view = item.module === 'quote' ? 'editor' : item.module;
+    const state = documentStates[view];
+    if (state) {
+      if (!(await canReplace(state, item.raw.id))) return;
+      // Già aperto: si torna a quello, senza ricaricarlo sopra le modifiche in corso
+      if (state.doc.id !== item.raw.id || !state.dirty) state.select(item.raw);
+    }
+    switchView(state || view === 'notes' ? view : 'dashboard');
+  };
+
+  const handleCreateFromDashboard = async (target) => {
+    // Il preventivo chiede conferma da sé
+    if (target !== 'editor' && documentStates[target] && !(await canReplace(documentStates[target]))) return;
     switch (target) {
       case 'editor':
         handleNewQuote();
@@ -1022,6 +1116,10 @@ export default function AppShell() {
       title: 'Archivio preventivi',
       sub: `${quotes.length} ${quotes.length === 1 ? 'preventivo salvato' : 'preventivi salvati'}`,
     },
+    clienti: {
+      title: 'Clienti',
+      sub: `${clients.length} ${clients.length === 1 ? 'cliente' : 'clienti'} · Dai documenti e dalla rubrica`,
+    },
     notes: {
       title: 'Note di lavoro',
       sub: `${notes.length} ${notes.length === 1 ? 'nota salvata' : 'note salvate'} · Sopralluoghi e dettatura vocale`,
@@ -1043,6 +1141,7 @@ export default function AppShell() {
     today: todayEventsCount,
     notes: notes.length,
     quotes: quotes.length,
+    clienti: clients.length,
     contratti: contratti.length,
     interventi: interventi.length,
     verbali: verbali.length,
@@ -1069,8 +1168,21 @@ export default function AppShell() {
     return <SchemaPrint schema={entry.printSchema} doc={doc} issuer={issuer} />;
   };
 
+  const createCommands = [
+    ['editor', 'Nuovo preventivo'],
+    ['interventi', 'Nuovo rapporto di intervento'],
+    ['dico', 'Nuova DiCo'],
+    ['libretto', 'Nuovo libretto impianto'],
+  ].map(([id, label]) => ({ id: `new:${id}`, group: 'Crea', label, run: () => handleCreateFromDashboard(id) }));
+  const viewCommands = NAV_ITEMS.map((item) => ({
+    id: `view:${item.id}`,
+    group: 'Vai a',
+    label: item.label,
+    run: () => switchView(item.id),
+  }));
+
   return (
-    <>
+    <FormServicesContext.Provider value={formServices}>
       <div className="app-shell no-print">
         {sidebarOpen ? (
           <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
@@ -1079,7 +1191,7 @@ export default function AppShell() {
         {/* MENU A SINISTRA */}
         <aside className={`app-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Navigazione principale">
           <div className="sidebar-brand">
-            <span className="sidebar-logo">{issuer.logo_text || 'CM'}</span>
+            <span className="sidebar-logo"><img src={logoMark} alt="" /></span>
             <div style={{ minWidth: 0 }}>
               <div className="sidebar-brand-name">{issuer.name || 'Preventivatore'}</div>
               <div className="sidebar-brand-sub">Gestione preventivi</div>
@@ -1098,33 +1210,7 @@ export default function AppShell() {
             </button>
           </div>
 
-          <nav className="sidebar-nav">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.id} role="group" aria-label={group.label}>
-                <div className="sidebar-section-label">{group.label}</div>
-                {NAV_ITEMS.filter((item) => item.group === group.id).map((item) => {
-                  const Icon = NAV_ICONS[item.icon];
-                  const count = item.badge ? navCounts[item.badge] : null;
-                  const accent = item.accent ? navCounts[item.accent] > 0 : item.badge === 'today' && count > 0;
-                  if (item.badge === 'today' && !count) {
-                    return (
-                      <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
-                        <Icon />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <button key={item.id} type="button" className={`nav-item ${activeView === item.id ? 'is-active' : ''}`} onClick={() => switchView(item.id)}>
-                      <Icon />
-                      <span>{item.label}</span>
-                      {item.badge ? <span className={`nav-badge ${accent ? 'nav-badge-accent' : ''}`}>{count}</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
+          <SidebarNav activeView={activeView} icons={NAV_ICONS} counts={navCounts} onSwitch={switchView} />
 
           <div className="sidebar-footer">
             <span>{issuer.vat ? `P.IVA ${issuer.vat}` : 'Dati azienda configurabili'}</span>
@@ -1161,6 +1247,17 @@ export default function AppShell() {
             </div>
 
             <div className="topbar-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm palette-trigger"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Cerca ovunque"
+                title="Cerca ovunque (Ctrl+K)"
+              >
+                <IconSearch />
+                <span className="palette-trigger-text">Cerca</span>
+                <kbd>Ctrl K</kbd>
+              </button>
               <SyncIndicator />
               {activeView === 'notes' ? (
                 <button
@@ -1189,22 +1286,12 @@ export default function AppShell() {
           <main className="tp-container">
             {activeView === 'dashboard'
               ? React.createElement(DashboardView, {
-                  quotes,
-                  notes,
-                  events: calendarEvents,
-                  dicos,
-                  libretti,
-                  rcees,
-                  rcee1s,
-                  contratti,
-                  interventi,
-                  fgasList,
-                  verbali,
-                  raees,
-                  getQuoteTotal: (q) => computeQuoteTotals(q?.sections || []).total,
+                  data: dashboardData,
+                  agenda: buildAgenda({ quotes, events: calendarEvents, contratti, fgasList }),
                   onOpenItem: handleOpenFromDashboard,
                   onCreateNew: handleCreateFromDashboard,
                   onNavigateView: switchView,
+                  onSearch: () => setPaletteOpen(true),
                 })
               : null}
 
@@ -1216,11 +1303,25 @@ export default function AppShell() {
                   onPrint={handlePrintQuote}
                   onNew={handleNewQuote}
                   onCreateDico={handleCreateDicoFromQuote}
+                  onSchedule={handleScheduleFromQuote}
                   onRememberClient={saveClient}
                   isPrinting={isPrinting}
                   defaultShowArchive={activeView === 'archive'}
                 />
               </Suspense>
+            ) : null}
+
+            {activeView === 'clienti' ? (
+              <ClientsView
+                directory={directory}
+                events={calendarEvents}
+                selectedKey={selectedClient}
+                onSelect={setSelectedClient}
+                onOpenItem={handleOpenFromDashboard}
+                onNewQuote={handleNewQuoteForClient}
+                onNewIntervento={handleNewInterventoForClient}
+                onSchedule={handleScheduleForClient}
+              />
             ) : null}
 
             {activeView === 'notes' ? (
@@ -1369,10 +1470,21 @@ export default function AppShell() {
         />
       </div>
 
+      {paletteOpen ? (
+        <CommandPalette
+          commands={[...createCommands, ...viewCommands]}
+          documents={dashboardData.allItems}
+          clients={directory}
+          onOpenDocument={handleOpenFromDashboard}
+          onOpenClient={openClient}
+          onClose={closePalette}
+        />
+      ) : null}
+
       {/* AREA DEDICATA ALLA STAMPA DI SISTEMA */}
       <div className="print-area">
         <Suspense fallback={null}>{renderPrint()}</Suspense>
       </div>
-    </>
+    </FormServicesContext.Provider>
   );
 }

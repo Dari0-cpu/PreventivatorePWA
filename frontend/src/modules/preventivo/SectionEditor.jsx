@@ -20,6 +20,7 @@ export function SectionEditor({
   onRemoveSection,
   onMoveSection,
   onAddLine,
+  onPickLine,
   onUpdateLine,
   onDuplicateLine,
   onRemoveLine,
@@ -266,14 +267,14 @@ export function SectionEditor({
             ))}
           </div>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ alignSelf: 'flex-start', marginTop: 8 }}
-            onClick={onAddLine}
-          >
-            + Aggiungi operazione
-          </button>
+          <div className="chip-row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onAddLine}>
+              + Aggiungi operazione
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onPickLine}>
+              Voci già usate…
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -391,14 +392,14 @@ export function SectionEditor({
             ))}
           </datalist>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            style={{ alignSelf: 'flex-start', marginTop: 8 }}
-            onClick={onAddLine}
-          >
-            + Aggiungi voce
-          </button>
+          <div className="chip-row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onAddLine}>
+              + Aggiungi voce
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onPickLine}>
+              Voci già usate…
+            </button>
+          </div>
         </div>
       ) : null}
 

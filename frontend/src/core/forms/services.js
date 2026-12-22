@@ -14,6 +14,7 @@ const defaults = {
   getAttachments,
   loadClients,
   compressImage,
+  quotes: [], // preventivi in archivio, da cui si ricavano le voci già usate
 };
 
 export function useFormServices() {

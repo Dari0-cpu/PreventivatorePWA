@@ -49,4 +49,17 @@
 - Da fare: provare su telefono vero (layout, offline, installazione PWA); shortcut del manifest puntano tutti a `/` (non ci sono deep link, il router a hash non è collegato); Google Fonts esterni non in precache; i 247 colori fissi di `index.css` non sono migrati alle variabili; tema scuro non verificato a fondo; test usano `asyncUtilTimeout` 5 s (`src/test-setup.js`) per il lazy.
 - Resta: punto 9 (Note/Calendario su repository, saltato), `SPEC.md`, `.cursorrules.txt`, `.github/workflows/ci.yml`.
 
+## 6. Ciclo del preventivo e interfaccia (branch `feat/ciclo-preventivo-ui`, 22/12/2026, non committato)
+- **Stati**: `modules/preventivo/status.js` (Bozza/Inviato/Accettato/Rifiutato, sollecito dopo 7 giorni). Campi `status, sent_at, reminded_at, outcome_at` dentro il documento: nessuna migrazione SQL. Lo stato si cambia con `state.patch(id, campi)` (`useModuleDocument`), che non salva le altre modifiche in corso.
+- **Invio**: `SendDialog.jsx` + `core/share.js`. I link WhatsApp/email non possono allegare file: il PDF si salva dalla stampa e si allega a mano.
+- **Voci già usate**: `priceHistory.js`, ricavate dai preventivi in archivio (nessuna tabella listino).
+- **Clienti**: `src/clients/`, ricavati da tutti i documenti più la rubrica del dispositivo. Chi è solo in rubrica, senza documenti, resta sul singolo dispositivo.
+- **Navigazione**: `core/useView.js` (schermata nell'hash, tasto Indietro), `core/CommandPalette.jsx` (Ctrl+K), `core/SidebarNav.jsx` (preferiti, gruppi richiudibili). Le scorciatoie della PWA aprono la schermata giusta.
+- **Dashboard**: `buildAgenda` (agenda di oggi, scadenze). Stili in `dashboard/dashboard.css`, solo variabili; va importato dopo `index.css`.
+- **Moduli**: anteprima affiancata da 1280px (`sidePreview` in `ModuleWorkspace`; esclusa la DiCo per il CAD).
+- Google Fonts rimossi: JetBrains Mono è nel pacchetto (`@fontsource`), quindi funziona offline.
+- I colori fissi di `index.css` sono quelli dei documenti stampati: NON vanno migrati alle variabili.
+- Provato in Edge headless con dati finti (desktop, tablet, telefono, tema scuro). Mai provato con Supabase vero né su telefono vero.
+- Su Windows, se vitest dice "failed to find the current suite", il terminale è in `c:\` minuscolo: rientrare nella cartella con `C:\`.
+
 Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.

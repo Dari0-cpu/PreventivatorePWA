@@ -16,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  window.history.replaceState(null, '', '/'); // la schermata aperta sta nell'indirizzo
   vi.restoreAllMocks();
   const db = getDb();
   await Promise.all(['rcee_tipo2', 'drafts', 'meta'].map((t) => db.table(t).clear()));

@@ -4,6 +4,7 @@ import { formatEuro, lineTotal, parseAmount, round2, sum } from '../../core/mone
 import { sanitizeQuoteDoc } from '../../core/sanitize';
 import { formatDate, todayIso } from '../../lib/format';
 import { noteBodyToQuoteHtml } from '../../notes/noteModel';
+import { emptyStatusFields, needsFollowUp, quoteStatus, statusDetail } from './status';
 
 /** Anagrafica emittente di partenza (modificabile e persistita). */
 export const DEFAULT_ISSUER = {
@@ -144,6 +145,7 @@ export function createEmptyQuote() {
     notes: '',
     show_total: false,
     show_signatures: true,
+    ...emptyStatusFields(),
     issuer: loadIssuer(),
     client: createEmptyClient(),
     sections: [createEmptySection('Preventivo di spesa')],
@@ -206,7 +208,7 @@ export function isQuoteBlank(doc) {
 }
 
 export function duplicateQuote(doc) {
-  const copy = { ...doc, quote_number: '', date: todayIso() };
+  const copy = { ...doc, ...emptyStatusFields(), quote_number: '', date: todayIso() };
   delete copy.id;
   delete copy.created_at;
   delete copy.updated_at;
@@ -389,7 +391,9 @@ export function describeQuote(item) {
   return {
     title: `Preventivo N° ${item.quote_number || '—'}`,
     subtitle: [item.client?.name || 'Cliente senza nome', item.object_title].filter(Boolean).join(' · '),
-    meta: `${formatDate(item.date) || '—'} · ${formatEuro(computeQuoteTotals(item.sections).total)}`,
+    meta: formatDate(item.date) || '—',
+    amount: formatEuro(computeQuoteTotals(item.sections).total),
+    badge: { label: statusDetail(item), tone: needsFollowUp(item) ? 'warn' : quoteStatus(item).tone },
   };
 }
 

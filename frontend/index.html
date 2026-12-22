@@ -14,17 +14,11 @@
           var t = window.localStorage.getItem('crima_theme') || 'light';
           document.documentElement.setAttribute('data-theme', t);
           var m = document.querySelector('meta[name=theme-color]');
-          if (m) m.setAttribute('content', t === 'dark' ? '#0b1220' : '#14532d');
+          if (m) m.setAttribute('content', t === 'dark' ? '#1b1b1b' : '#14532d');
         } catch (e) {}
       })();
     </script>
     <title>Preventivatore · Cri.Ma Impianti</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-    />
   </head>
   <body>
     <div id="root"></div>

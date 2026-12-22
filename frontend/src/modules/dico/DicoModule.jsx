@@ -74,6 +74,7 @@ const LABELS = {
 export default function DicoModule({ state, issuer, onPrint, isPrinting = false }) {
   return (
     <ModuleWorkspace
+      sidePreview={false} // il disegno CAD usa tutta la larghezza
       state={state}
       labels={LABELS}
       searchText={dicoSearchText}

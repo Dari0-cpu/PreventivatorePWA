@@ -295,7 +295,7 @@ export function ToolboxView() {
                 </div>
                 <div>
                   <div className="eyebrow">Taglia commerciale consigliata</div>
-                  <strong style={{ fontSize: 18, color: '#14532d' }}>
+                  <strong style={{ fontSize: 18, color: 'var(--acc-text)' }}>
                     {(nextCommercialSize(num(kwInput) * BTU_PER_KW * 0.96, SPLIT_SIZES_BTU) / 1000).toFixed(0)}
                     .000 BTU/h
                   </strong>
@@ -418,7 +418,7 @@ export function ToolboxView() {
           {splitResult ? (
             <div
               className="section-card"
-              style={{ marginTop: 16, background: '#f0fdf4', borderColor: '#bbf7d0' }}
+              style={{ marginTop: 16, background: 'var(--acc-soft)', borderColor: 'var(--acc-border)' }}
             >
               <div className="grid-3">
                 <div>
@@ -434,7 +434,7 @@ export function ToolboxView() {
                 </div>
                 <div>
                   <div className="eyebrow">Taglia Split consigliata</div>
-                  <strong style={{ fontSize: 20, color: '#14532d' }}>
+                  <strong style={{ fontSize: 20, color: 'var(--acc-text)' }}>
                     {(splitResult.taglia / 1000).toFixed(0)}.000 BTU/h ({fmt(splitResult.tagliaKw, 2)} kW)
                   </strong>
                 </div>
@@ -644,7 +644,7 @@ export function ToolboxView() {
           ) : vasoResult ? (
             <div
               className="section-card"
-              style={{ marginTop: 16, background: '#f0fdf4', borderColor: '#bbf7d0' }}
+              style={{ marginTop: 16, background: 'var(--acc-soft)', borderColor: 'var(--acc-border)' }}
             >
               <div className="grid-3">
                 <div>
@@ -659,7 +659,7 @@ export function ToolboxView() {
                 </div>
                 <div>
                   <div className="eyebrow">Taglia vaso consigliata</div>
-                  <strong style={{ fontSize: 20, color: '#14532d' }}>
+                  <strong style={{ fontSize: 20, color: 'var(--acc-text)' }}>
                     {vasoResult.taglia} Litri
                   </strong>
                   <div className="small muted">
@@ -738,7 +738,7 @@ export function ToolboxView() {
               style={{
                 marginTop: 14,
                 paddingTop: 12,
-                borderTop: '1px dashed var(--border, #cbd5e1)',
+                borderTop: '1px dashed var(--line-strong)',
               }}
             >
               <div className="eyebrow" style={{ marginBottom: 8 }}>
@@ -789,8 +789,8 @@ export function ToolboxView() {
               className="section-card"
               style={{
                 marginTop: 16,
-                background: fgasCalc.rule.required ? '#fffbeb' : '#f0fdf4',
-                borderColor: fgasCalc.rule.required ? '#fde68a' : '#bbf7d0',
+                background: fgasCalc.rule.required ? 'var(--warn-soft)' : 'var(--acc-soft)',
+                borderColor: fgasCalc.rule.required ? 'var(--warn-border)' : 'var(--acc-border)',
               }}
             >
               <div className="grid-3">
@@ -815,7 +815,7 @@ export function ToolboxView() {
                   <strong
                     style={{
                       fontSize: 20,
-                      color: fgasCalc.rule.required ? '#92400e' : '#14532d',
+                      color: fgasCalc.rule.required ? 'var(--warn)' : 'var(--acc-text)',
                     }}
                   >
                     {fmt(fgasCalc.tco2Total, 2)} tCO₂eq

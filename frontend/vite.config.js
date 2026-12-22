@@ -25,11 +25,11 @@ export default defineConfig({
           { src: '/icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-        // L'app usa navigazione a stato (non ci sono deep link): gli shortcut aprono la home.
+        // Ogni schermata ha il suo indirizzo (core/useView.js).
         shortcuts: [
-          { name: 'Nuovo preventivo', url: '/', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
-          { name: 'Rapporto intervento', url: '/', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
-          { name: 'Calendario', url: '/', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+          { name: 'Nuovo preventivo', url: '/#/editor', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+          { name: 'Rapporto intervento', url: '/#/interventi', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+          { name: 'Calendario', url: '/#/calendar', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {

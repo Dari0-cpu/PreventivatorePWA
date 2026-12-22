@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  window.history.replaceState(null, '', '/'); // la schermata aperta sta nell'indirizzo
   vi.restoreAllMocks();
   const db = getDb();
   await Promise.all(['rcee_tipo1', 'verbali_tecnici', 'drafts', 'meta'].map((t) => db.table(t).clear()));
@@ -98,6 +99,7 @@ describe('AppShell + RCEE Tipo 1', () => {
     fireEvent.change(screen.getByLabelText(/Ragione Sociale \/ Cliente/), { target: { value: 'Bozza Srl' } });
     await waitFor(async () => expect(await getDb().table('drafts').get('rcee_tipo1')).toBeTruthy(), { timeout: 3000 });
     cleanup();
+    window.history.replaceState(null, '', '/'); // si riparte dalla dashboard
 
     await openRcee1();
     await screen.findByText('Bozza ripristinata');

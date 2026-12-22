@@ -42,6 +42,7 @@ const snapshot = (doc) => JSON.stringify(doc);
  *  - `docs`             archivio (sempre aggiornato)
  *  - `save()`           salva (assegna id e numero al primo salvataggio) e cancella la bozza
  *  - `create(...args)`  documento nuovo (`createEmpty(...args)`); `select(item)` ne apre uno salvato
+ *  - `patch(id, campi)` cambia solo quei campi in archivio, senza salvare il resto
  *  - `remove(id)`       elimina; se era quello aperto ne apre uno nuovo
  *  - `dirty`            modificato dall'ultimo salvataggio / apertura
  *  - `restored`         true se all'avvio è stata ripresa una bozza non salvata
@@ -143,6 +144,25 @@ export function useModuleDocument({
     }
   }, [repository, clearDraft, numberField]);
 
+  /**
+   * Aggiorna solo alcuni campi di un documento in archivio (es. lo stato). Se è quello aperto,
+   * le modifiche non salvate restano dove sono e restano "non salvate".
+   */
+  const patch = useCallback(
+    async (id, fields) => {
+      const stored = await repository.get(id);
+      if (!stored) return null;
+      const saved = await repository.save({ ...stored, ...fields });
+      if (docRef.current?.id === id) {
+        const merged = { ...fields, updated_at: saved.updated_at };
+        setDoc((current) => ({ ...current, ...merged }));
+        setBaseline((current) => snapshot({ ...JSON.parse(current), ...merged }));
+      }
+      return saved;
+    },
+    [repository],
+  );
+
   const remove = useCallback(
     async (id) => {
       await repository.remove(id);
@@ -151,5 +171,5 @@ export function useModuleDocument({
     [repository, open, createEmpty],
   );
 
-  return { docs, loaded, doc, setDoc, save, create, select, remove, dirty, ready, restored, saving };
+  return { docs, loaded, doc, setDoc, save, create, select, patch, remove, dirty, ready, restored, saving };
 }
