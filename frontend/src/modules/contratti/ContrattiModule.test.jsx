@@ -42,7 +42,7 @@ describe('ContrattiModule', () => {
     await waitFor(() => expect(onIntervento).toHaveBeenCalledTimes(1));
     const [saved] = await repo.list();
     expect(saved).toMatchObject({ id: 'cnt_mf1_old1', titolo_copertina: 'CONTRATTO CONDOMINIO AURORA' });
-    fireEvent.click(screen.getByRole('button', { name: /3\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
     expect(within(document.querySelector('.doc-frame')).getAllByText(/CONTRATTO CONDOMINIO AURORA/).length).toBeGreaterThan(0);
   });
 });

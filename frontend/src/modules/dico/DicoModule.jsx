@@ -67,7 +67,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questa Dichiarazione di Conformità?',
   deleteTitle: 'Elimina DiCo',
   formTab: 'Compila DiCo',
-  previewTab: '5. Anteprima & Stampa',
+  signTab: '5. Firma',
+  previewTab: '6. Anteprima & Stampa',
 };
 
 /** Modulo Di.Co. 37/08: archivio, modelli, compilazione (con CAD) e anteprima. */

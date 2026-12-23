@@ -757,7 +757,7 @@ const formatCivico = (civ) => {
                     <strong>{c.esito || '—'}</strong>
                     {c.note ? <div style={{ marginTop: 3 }}>{c.note}</div> : null}
                   </td>
-                  <td>
+                  <td data-sign-box>
                     <div>{c.tecnico || '—'}</div>
                     <div
                       style={{

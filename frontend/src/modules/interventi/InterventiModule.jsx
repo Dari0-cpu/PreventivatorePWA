@@ -165,7 +165,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo Rapporto di Intervento?',
   deleteTitle: 'Elimina scheda',
   formTab: 'Compila rapporto',
-  previewTab: '4. Anteprima & Stampa',
+  signTab: '4. Firma',
+  previewTab: '5. Anteprima & Stampa',
 };
 
 /** Modulo Rapporti di Intervento: archivio, compilazione e anteprima. */

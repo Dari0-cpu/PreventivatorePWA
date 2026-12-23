@@ -28,7 +28,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo RCEE Tipo 1?',
   deleteTitle: 'Elimina RCEE Tipo 1',
   formTab: 'Compila rapporto',
-  previewTab: '4. Anteprima & Stampa',
+  signTab: '4. Firma',
+  previewTab: '5. Anteprima & Stampa',
 };
 
 /**

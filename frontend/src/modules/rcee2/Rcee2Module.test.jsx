@@ -59,7 +59,7 @@ describe('Rcee2Module', () => {
     await waitFor(() => expect(screen.getByLabelText('N° Rapporto RCEE Tipo 2').value).toBe('1'));
     fireEvent.click(screen.getByRole('button', { name: 'Svuota misure' }));
     await screen.findByText('Misure svuotate: compila in loco');
-    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
     const frame = document.querySelector('.doc-frame');
     expect(within(frame).getByText('Rapporto di controllo di efficienza energetica Tipo 2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Stampa \/ PDF RCEE 2/ }));

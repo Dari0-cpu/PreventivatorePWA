@@ -129,6 +129,12 @@ export function createFakeSupabase({ userId = 'user-1', signedIn = true } = {}) 
             const blob = files.get(`${bucket}/${path}`);
             return blob ? { data: blob, error: null } : { data: null, error: { message: 'not found' } };
           },
+          async list(folder, { search = '' } = {}) {
+            if (state.offline) return { data: null, error: { message: 'offline' } };
+            const prefix = `${bucket}/${folder}/`;
+            const names = [...files.keys()].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+            return { data: names.filter((name) => name.includes(search)).map((name) => ({ name })), error: null };
+          },
           async remove(paths) {
             paths.forEach((path) => files.delete(`${bucket}/${path}`));
             return { data: null, error: null };

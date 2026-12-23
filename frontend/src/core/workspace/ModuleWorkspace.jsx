@@ -1,9 +1,11 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useConfirm } from '../feedback';
 import { StatusBadge } from '../ui/StatusBadge';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import { useStored } from '../ui/useStored';
 import { FitPage } from './FitPage';
+
+const SignatureStudio = lazy(() => import('../signatures/SignatureStudio'));
 
 /**
  * Cornice comune dei moduli documento: archivio con ricerca, "Nuovo", "Salva", "Stampa / PDF",
@@ -14,11 +16,11 @@ import { FitPage } from './FitPage';
  * @param {object} p
  * @param {object} p.state          risultato di useModuleDocument
  * @param {object} p.labels         { archive, archiveSuffix?, newDoc, save, print, printing?, search, empty, saved(doc), confirmDelete,
- *                                    deleteTitle?, formTab, previewTab }
+ *                                    deleteTitle?, formTab, signTab, previewTab }
  * @param {Function} p.searchText   (doc) => testo minuscolo su cui cerca l'archivio
  * @param {Function} p.describe     (doc) => { title, subtitle, meta, amount?, badge?: { label, tone } } per la riga d'archivio
  * @param {Function} p.renderForm   ({ doc, setDoc, notify }) => nodo
- * @param {Function} p.renderPreview ({ doc }) => nodo
+ * @param {Function} p.renderPreview ({ doc, signing? }) => nodo (signing: scheda Firma, solo il documento)
  * @param {Function} [p.onNew]      di serie state.create()
  * @param {Function} p.onPrint
  * @param {boolean} [p.isPrinting]
@@ -106,6 +108,7 @@ export function ModuleWorkspace({
   const status = restored && dirty ? 'Bozza ripristinata' : dirty ? 'Modifiche non salvate' : '';
   const tabs = [
     { id: 'compila', label: labels.formTab },
+    { id: 'firma', label: labels.signTab },
     { id: 'preview', label: labels.previewTab },
   ];
 
@@ -251,6 +254,11 @@ export function ModuleWorkspace({
         ) : (
           <div className="stack-md">{renderForm({ doc, setDoc, notify })}</div>
         )
+      ) : activeTab === 'firma' ? (
+        <Suspense fallback={null}>
+          {/* key: un altro documento riparte da capo (selezione, annulla) */}
+          <SignatureStudio key={doc.id || 'nuovo'} doc={doc} setDoc={setDoc} renderPreview={renderPreview} />
+        </Suspense>
       ) : (
         <>
           <div className="doc-frame">

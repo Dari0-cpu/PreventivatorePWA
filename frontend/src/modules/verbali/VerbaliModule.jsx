@@ -101,7 +101,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo Verbale?',
   deleteTitle: 'Elimina verbale',
   formTab: '1. Compila Verbale',
-  previewTab: '2. Anteprima & Stampa (1 pag. A4)',
+  signTab: '2. Firma',
+  previewTab: '3. Anteprima & Stampa (1 pag. A4)',
 };
 
 /**

@@ -37,7 +37,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questa pratica RAEE?',
   deleteTitle: 'Elimina pratica RAEE',
   formTab: 'Compila pratica',
-  previewTab: '3. Anteprima & Stampa',
+  signTab: '3. Firma',
+  previewTab: '4. Anteprima & Stampa',
 };
 
 /** Stato della pratica, giacenza in D6 e azioni rapide. */
@@ -122,7 +123,9 @@ export function RaeeModule({ state, issuer, printMode, onChangePrintMode, onPrin
           <SchemaForm schema={raeeSchema} doc={doc} onChange={setDoc} />
         </>
       )}
-      renderPreview={({ doc }) => (
+      renderPreview={({ doc, signing }) => signing ? (
+        <SchemaPrint schema={raeeSchema} doc={doc} issuer={issuer} />
+      ) : (
         <>
           <div className="panel chip-row">
             <button type="button" className={`chip ${printMode !== 'schedario' ? 'is-chip-selected' : ''}`} onClick={() => onChangePrintMode('ddt')}>

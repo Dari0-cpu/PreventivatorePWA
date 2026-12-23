@@ -82,7 +82,7 @@ describe('LibrettoModule', () => {
     fireEvent.click(screen.getByRole('button', { name: /Trasforma in Di\.Co\./ }));
     await waitFor(() => expect(onDico).toHaveBeenCalledTimes(1));
     expect(onDico.mock.calls[0][0].id).toBe('lib_old1');
-    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
     expect(within(document.querySelector('.doc-frame')).getAllByText(/Daikin/).length).toBeGreaterThan(0);
   });
 
