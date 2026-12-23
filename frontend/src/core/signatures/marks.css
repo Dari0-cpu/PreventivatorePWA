@@ -1,0 +1,26 @@
+/* Timbri e firme sul documento (anteprima, scheda Firma e stampa). */
+.sm-root {
+  display: contents;
+}
+
+.sm-node {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  pointer-events: none;
+}
+
+.sm-node > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.sm-node:not([data-state='ready']) > img {
+  visibility: hidden;
+}
+
+.sm-node[data-state='missing'] {
+  outline: 0.4mm dashed #b91c1c;
+}

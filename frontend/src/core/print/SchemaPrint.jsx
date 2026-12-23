@@ -1,4 +1,5 @@
 import React from 'react';
+import { SignMarks } from '../signatures/SignMarks';
 import { getPath, resolveOptions, visibleFields, visibleSections } from '../forms/schema';
 import { CheckboxGrid, DataTable, DocHeader, FieldGrid, NotesBlock, PhotoGrid, SignatureBlock } from './blocks';
 import { PrintDocument, PrintSection } from './PrintDocument';
@@ -115,7 +116,15 @@ function renderSection(section, doc, schemaHideEmpty) {
  *   title(doc), subtitle(doc), numberPath, datePath, hideEmpty, footer(doc), keepSectionsTogether
  * Opzioni per campo in `field.print`: width, hidden, label, format(value, doc), hideEmpty, minRows, columns...
  */
-export function SchemaPrint({ schema, doc, issuer = {} }) {
+export function SchemaPrint(props) {
+  return (
+    <SignMarks doc={props.doc}>
+      <SchemaLayout {...props} />
+    </SignMarks>
+  );
+}
+
+function SchemaLayout({ schema, doc, issuer = {} }) {
   const options = schema.print || {};
   const Layout = options.layout;
   if (Layout && Layout !== 'auto') {

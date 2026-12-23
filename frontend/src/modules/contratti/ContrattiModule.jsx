@@ -27,7 +27,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo Contratto di Manutenzione?',
   deleteTitle: 'Elimina contratto',
   formTab: 'Compila contratto',
-  previewTab: '3. Anteprima & Stampa',
+  signTab: '3. Firma',
+  previewTab: '4. Anteprima & Stampa',
 };
 
 /** Modulo Contratti di Manutenzione: archivio, compilazione e anteprima. */

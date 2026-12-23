@@ -62,7 +62,7 @@ describe('AppShell + RCEE Tipo 1', () => {
     await waitFor(() => expect(screen.getByLabelText('N° Rapporto RCEE Tipo 1').value).toBe('8'));
 
     // anteprima = stampa dello schema con tutti i dati del rapporto vecchio
-    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
     const frame = document.querySelector('.doc-frame');
     expect(frame.textContent).toContain('Vaillant');
     expect(frame.textContent).toContain('97,2 %');

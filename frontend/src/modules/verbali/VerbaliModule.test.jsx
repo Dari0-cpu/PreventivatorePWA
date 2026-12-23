@@ -145,7 +145,7 @@ describe('VerbaliModule', () => {
     const onPrint = vi.fn();
     render(<App db={freshDb()} onPrint={onPrint} />);
     typeCommittente('Rossi Mario');
-    fireEvent.click(screen.getByRole('button', { name: /2\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /3\. Anteprima/ }));
     const frame = document.querySelector('.doc-frame');
     expect(within(frame).getByText('Verbale di prova di tenuta impianto gas')).toBeTruthy();
     expect(within(frame).getAllByText('Rossi Mario').length).toBeGreaterThan(0);

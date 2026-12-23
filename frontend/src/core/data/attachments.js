@@ -12,6 +12,8 @@ import { makeId } from './repository';
  */
 
 export const BUCKET = 'allegati';
+/** Sottocartella dei timbri e delle firme dell'account: si aprono solo dall'account che li ha caricati. */
+export const SIGNATURE_FOLDER = 'firme';
 
 const EXT_BY_MIME = {
   'image/jpeg': 'jpg',
@@ -62,12 +64,12 @@ export function createAttachments({
   const store = () => db.table('attachments');
 
   /** Salva un file in locale e lo mette in coda per l'upload. Ritorna il riferimento da tenere nel documento. */
-  async function add(blob, { caption = '' } = {}) {
+  async function add(blob, { caption = '', folder = '' } = {}) {
     const userId = await getUserId();
     if (!userId) throw new Error('Accesso richiesto per salvare allegati.');
     const id = makeId();
     const ext = EXT_BY_MIME[blob.type] || 'bin';
-    const path = `${userId}/${id}.${ext}`;
+    const path = [userId, folder, `${id}.${ext}`].filter(Boolean).join('/');
     await store().put({
       id,
       path,
@@ -106,6 +108,9 @@ export function createAttachments({
 
   /** Blob dell'allegato: dalla copia locale, altrimenti scaricato e messo in cache. */
   async function getBlob(ref) {
+    // Il server lo vieta già; qui vale anche per la copia sul dispositivo
+    const [owner, folder] = ref.path.split('/');
+    if (folder === SIGNATURE_FOLDER && owner !== (await getUserId())) return null;
     const local = await store().get(ref.id);
     if (local?.blob) return local.blob;
     if (!supabase) return null;

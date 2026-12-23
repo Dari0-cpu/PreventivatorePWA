@@ -30,7 +30,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questa scheda Banca Dati F-Gas?',
   deleteTitle: 'Elimina scheda F-Gas',
   formTab: 'Compila scheda',
-  previewTab: '3. Anteprima & Stampa',
+  signTab: '3. Firma',
+  previewTab: '4. Anteprima & Stampa',
 };
 
 const BANNER = { done: 'var(--acc-text)', pending: 'var(--warn)', urgent: 'var(--danger)', overdue: 'var(--danger)', neutral: 'var(--mute)' };

@@ -51,7 +51,7 @@ describe('RaeeModule', () => {
     expect(onPrint).toHaveBeenLastCalledWith('ddt');
     fireEvent.click(screen.getByRole('button', { name: 'Stampa Schedario' }));
     expect(onPrint).toHaveBeenLastCalledWith('schedario');
-    fireEvent.click(screen.getByRole('button', { name: /3\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
     fireEvent.click(screen.getByRole('button', { name: /Schedario Carico/ }));
     expect(within(document.querySelector('.doc-frame')).getByText('Schedario di carico e scarico RAEE')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Documento di Trasporto RAEE/ }));

@@ -64,7 +64,7 @@ describe('InterventiModule', () => {
     await waitFor(() => expect(onFgas).toHaveBeenCalledTimes(1));
     expect(onFgas.mock.calls[0][0]).toMatchObject({ id: 'int_old1', rapporto_number: '7' });
 
-    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
     expect(preview().getByAltText('Firma Cliente').getAttribute('src')).toBe(PIXEL);
     expect(preview().getByAltText('Guasto').getAttribute('src')).toBe(PIXEL);
     expect(preview().getByText('Flessibile inox')).toBeTruthy();

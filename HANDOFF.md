@@ -62,4 +62,12 @@
 - Provato in Edge headless con dati finti (desktop, tablet, telefono, tema scuro). Mai provato con Supabase vero né su telefono vero.
 - Su Windows, se vitest dice "failed to find the current suite", il terminale è in `c:\` minuscolo: rientrare nella cartella con `C:\`.
 
+## 7. Timbro e firma (branch `feat/timbro-firma`, 23/12/2026, non committato)
+- Scheda **Firma** in tutti i moduli, prima di Anteprima (`core/signatures/`, montata da `ModuleWorkspace`). Dati in `doc.sign_marks`: nessuna migrazione SQL.
+- **Posizione**: mm rispetto a un elemento del documento (`anchors.js`), non al foglio: i salti pagina di stampa non la spostano. Un riquadro firma con classi nuove va segnato con `data-sign-box`.
+- `SchemaPrint` avvolge ogni documento con `SignMarks`: una stampa che non passa da lì non mostra i timbri.
+- **Libreria**: `<user_id>/firme/` nel bucket privato `allegati` (immagini + `elenco.json`). Serve la migrazione 0002. All'uscita si cancella dal dispositivo.
+- In anteprima e stampa timbro e firma dello stesso punto sono fusi in una sola immagine a 240 dpi. Se un'immagine manca, la stampa si ferma con un avviso.
+- Provato in Edge headless (10 moduli, PDF, larghezza telefono) con Supabase finto. Mai provato con Supabase vero né su telefono vero.
+
 Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.

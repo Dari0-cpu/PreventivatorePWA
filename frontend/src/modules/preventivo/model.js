@@ -212,6 +212,7 @@ export function duplicateQuote(doc) {
   delete copy.id;
   delete copy.created_at;
   delete copy.updated_at;
+  delete copy.sign_marks; // timbro e firma valgono per l'originale
   return copy;
 }
 

@@ -1,0 +1,205 @@
+/* Scheda Firma. */
+.ss-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.ss-tools,
+.ss-inspector,
+.ss-group,
+.ss-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ss-tools,
+.ss-inspector { padding: 14px; }
+.ss-tools p { margin: 0; }
+.ss-hint { font-weight: 600; }
+
+.ss-assets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ss-asset { position: relative; }
+
+.ss-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 116px;
+  padding: 8px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r);
+  /* carta: il tratto è scuro anche col tema scuro */
+  background: #ffffff;
+  color: #1c1c1b;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.ss-pick.is-armed {
+  border-color: #15803d;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.25);
+}
+
+.ss-thumb {
+  width: 100%;
+  height: 46px;
+  object-fit: contain;
+}
+
+.ss-forget {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #666663;
+  cursor: pointer;
+}
+
+.ss-forget:hover { color: #b91c1c; background: #fef2f2; }
+
+.ss-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+
+.ss-slider input[type='range'] { width: 100%; accent-color: var(--acc-text); }
+
+.ss-warning {
+  padding: 8px 10px;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: #7c2d12;
+  font-size: var(--fs-sm);
+}
+
+/* Foglio: sempre largo quanto un A4, così posizioni e a capo sono quelli di stampa */
+.ss-sheet { outline-offset: 2px; }
+.ss-sheet.is-armed { cursor: crosshair; }
+.ss-sheet .sm-root > * { width: 210mm; margin-inline: auto; }
+.ss-scroll { overflow: auto; }
+.ss-sheet .fit-page { overflow: clip; }
+
+.ss-sheet .sm-node {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+
+.ss-sheet .sm-node.is-selected {
+  outline: calc(1.5px * var(--ss-k, 1)) solid #15803d;
+  z-index: 3;
+}
+
+.sm-handle { display: none; }
+
+.ss-sheet .is-selected > .sm-handle {
+  position: absolute;
+  display: block;
+  width: calc(16px * var(--ss-k, 1));
+  height: calc(16px * var(--ss-k, 1));
+  border: calc(2px * var(--ss-k, 1)) solid #ffffff;
+  border-radius: 50%;
+  background: #15803d;
+  box-shadow: 0 0 calc(3px * var(--ss-k, 1)) rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+
+/* area da toccare più grande del pallino */
+.ss-sheet .is-selected > .sm-handle::after {
+  content: '';
+  position: absolute;
+  inset: calc(-12px * var(--ss-k, 1));
+}
+
+.sm-handle.is-resize {
+  right: calc(-9px * var(--ss-k, 1));
+  bottom: calc(-9px * var(--ss-k, 1));
+  cursor: nwse-resize;
+}
+
+.sm-handle.is-rotate {
+  left: calc(50% - 8px * var(--ss-k, 1));
+  top: calc(-34px * var(--ss-k, 1));
+  cursor: grab;
+}
+
+.ss-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  display: none;
+  transform-origin: 0 0;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.ss-ghost > * { position: absolute; max-width: none; }
+
+.ss-checker {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: repeating-conic-gradient(#e5e5e2 0 25%, #ffffff 0 50%) 0 0 / 18px 18px;
+}
+
+.ss-checker > canvas {
+  max-width: 100%;
+  max-height: 194px;
+}
+
+.ss-actions { justify-content: flex-end; }
+
+@media (min-width: 1024px) {
+  .ss-layout { grid-template-columns: 270px minmax(0, 1fr); }
+  .ss-side {
+    display: grid;
+    gap: 12px;
+    position: sticky;
+    top: 74px;
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+  }
+}
+
+/* Telefono: i comandi dell'elemento scelto stanno in basso, il foglio non salta */
+@media (max-width: 1023px) {
+  .ss-side { display: contents; }
+  .ss-sheet .sm-node { scroll-margin-bottom: 260px; }
+  .ss-inspector {
+    order: 3;
+    position: sticky;
+    bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + 6px);
+    z-index: 5;
+    gap: 4px;
+    padding: 10px 12px;
+    box-shadow: var(--sh);
+  }
+  .ss-inspector .ss-slider {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    align-items: center;
+  }
+  .ss-pick { width: 104px; }
+  .ss-forget { width: 32px; height: 32px; }
+}

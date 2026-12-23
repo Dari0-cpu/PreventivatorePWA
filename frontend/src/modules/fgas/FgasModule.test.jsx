@@ -53,7 +53,7 @@ describe('FgasModule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copia dati per portale' }));
     await screen.findByText(/Dati copiati/);
     expect(writeText.mock.calls[0][0]).toContain('Gelati');
-    fireEvent.click(screen.getByRole('button', { name: /3\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
     expect(within(document.querySelector('.doc-frame')).getByText('Scheda comunicazione Banca Dati F-Gas')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Stampa / PDF' }));
     expect(onPrint).toHaveBeenCalledTimes(1);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { marksSettled } from '../signatures/render';
 import { sanitizeFileName } from './values';
 
 /**
@@ -39,6 +40,7 @@ function withTimeout(promise, ms) {
 
 /** Aspetta che i font siano pronti e le immagini del documento (firme, foto) decodificate. */
 export async function waitForPrintAssets(doc = document, timeoutMs = ASSET_TIMEOUT_MS) {
+  await withTimeout(marksSettled(), timeoutMs);
   const waits = [];
   if (doc.fonts?.ready) waits.push(doc.fonts.ready.catch(() => {}));
 
@@ -82,6 +84,11 @@ export async function runPrint({
   await prepare?.();
   if (win) await nextFrame(win); // lascia a React il tempo di ridisegnare l'area di stampa
   await waitForPrintAssets(doc);
+
+  // Mai un documento che dovrebbe essere firmato e non lo è
+  if (doc.querySelector(".print-area .sm-node:not([data-state='ready'])")) {
+    return { ok: false, error: 'Timbro o firma non disponibili: controlla la connessione e riprova.' };
+  }
 
   const name = typeof fileName === 'function' ? fileName() : fileName;
   const previousTitle = doc.title;

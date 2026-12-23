@@ -1,5 +1,7 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { forgetSignatures } from '../signatures/library';
+import { clearMarkImages } from '../signatures/render';
 import { LoginScreen } from './LoginScreen';
 import { AuthContext } from './authContext';
 
@@ -36,6 +38,12 @@ export function AuthGate({ children }) {
   }, []);
 
   const signOut = async () => {
+    clearMarkImages();
+    try {
+      await forgetSignatures();
+    } catch (err) {
+      console.error('Pulizia timbri e firme:', err); // non deve impedire l'uscita
+    }
     if (supabase) await supabase.auth.signOut();
   };
 

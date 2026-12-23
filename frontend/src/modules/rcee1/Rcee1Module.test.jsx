@@ -168,7 +168,7 @@ describe('Rcee1Module', () => {
     const onPrint = vi.fn();
     render(<App db={freshDb()} onPrint={onPrint} />);
     typeResponsabile('Condominio Aurora');
-    fireEvent.click(screen.getByRole('button', { name: /4\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
     const frame = document.querySelector('.doc-frame');
     expect(within(frame).getByText('Rapporto di controllo di efficienza energetica Tipo 1')).toBeTruthy();
     expect(within(frame).getAllByText('Condominio Aurora').length).toBeGreaterThan(0);

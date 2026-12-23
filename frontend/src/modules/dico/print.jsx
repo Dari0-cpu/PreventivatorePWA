@@ -595,7 +595,7 @@ export function DicoPrint({ doc: dico, issuer }) {
               <div><strong>Impresa:</strong> {companyName}</div>
               <div><strong>Committente:</strong> {dico.client?.name || '—'}</div>
               <div><strong>Ubicazione:</strong> {locationLine || '—'}</div>
-              <div className="dico-cartiglio-sign">
+              <div className="dico-cartiglio-sign" data-sign-box>
                 <span>Data: {formatDate(dico.date) || '—'}</span>
                 <span>Timbro e Firma R.T.</span>
               </div>

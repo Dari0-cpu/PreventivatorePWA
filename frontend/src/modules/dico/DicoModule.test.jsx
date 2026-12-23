@@ -55,7 +55,7 @@ describe('DicoModule', () => {
     fireEvent.click(screen.getByRole('button', { name: /Archivio DiCo/ }));
     fireEvent.click(screen.getByText('Verdi Anna'));
     await waitFor(() => expect(screen.getByLabelText('Protocollo / N° DiCo').value).toBe('4'));
-    fireEvent.click(screen.getByRole('button', { name: /5\. Anteprima/ }));
+    fireEvent.click(screen.getByRole('button', { name: /6\. Anteprima/ }));
     const preview = within(document.querySelector('.doc-frame'));
     expect(preview.getByText('Caldaia murale')).toBeTruthy();
     expect(preview.getByAltText('Centrale').getAttribute('src')).toBe(PIXEL);

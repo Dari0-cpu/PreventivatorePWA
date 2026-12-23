@@ -26,7 +26,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo Libretto Impianto?',
   deleteTitle: 'Elimina libretto',
   formTab: 'Compila libretto',
-  previewTab: '4. Anteprima & Stampa',
+  signTab: '4. Firma',
+  previewTab: '5. Anteprima & Stampa',
 };
 
 /** Modulo Libretto Impianto: archivio, compilazione (con lettura targhette) e anteprima. */

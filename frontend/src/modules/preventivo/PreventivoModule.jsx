@@ -31,7 +31,8 @@ const LABELS = {
   confirmDelete: 'Eliminare definitivamente questo preventivo dall’archivio?',
   deleteTitle: 'Elimina preventivo',
   formTab: '1. Compila',
-  previewTab: '2. Anteprima & Stampa',
+  signTab: '2. Firma',
+  previewTab: '3. Anteprima & Stampa',
 };
 
 const FILTERS = [
