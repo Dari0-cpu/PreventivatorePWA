@@ -117,6 +117,8 @@ export const ContrattiModule = lazy(() =>
   import('../modules/contratti/ContrattiModule').then((m) => ({ default: m.ContrattiModule })),
 );
 
+export const FirmaDocumentiView = lazy(() => import('../firma/FirmaDocumentiView'));
+
 export const FgasModule = lazy(() =>
   import('../modules/fgas/FgasModule').then((m) => ({ default: m.FgasModule })),
 );

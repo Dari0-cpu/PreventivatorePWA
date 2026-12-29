@@ -3,7 +3,7 @@ import { makeId } from '../id';
 /**
  * Timbri e firme messi su un documento: `doc.sign_marks`.
  *
- * { id, kind: 'timbro'|'firma', image: {id,path,caption}, anchor, x, y, w, ratio, angle, opacity }
+ * { id, kind: 'timbro'|'firma'|'data', image: {id,path,caption} (data: {id,src}), anchor, x, y, w, ratio, angle, opacity }
  *   x, y   centro, in mm rispetto all'elemento `anchor` (vedi anchors.js)
  *   w      larghezza in mm; ratio = altezza / larghezza
  *
@@ -28,14 +28,17 @@ export function snapAngle(degrees) {
 
 /** Larghezza di partenza: sta in un riquadro firma. */
 function startWidth(kind, ratio) {
+  if (kind === 'data') return 26;
   return kind === 'timbro' ? Math.min(52, 26 / ratio) : Math.min(42, 24 / ratio);
 }
 
-/** Elementi creati da un clic. Con timbro e firma insieme, la firma va un po' sopra il timbro. */
+const ORDER = ['timbro', 'firma', 'data'];
+
+/** Elementi creati da un clic. Con timbro e firma insieme, la firma va un po' sopra il timbro; la data sotto. */
 export function createMarks(assets, spot) {
   const both = assets.length > 1;
   return [...assets]
-    .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'timbro' ? -1 : 1))
+    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     .map((asset) => {
       const shift = both && asset.kind === 'firma' ? 5 : 0;
       return {
@@ -45,7 +48,7 @@ export function createMarks(assets, spot) {
         ratio: asset.ratio,
         anchor: spot.anchor,
         x: round(spot.x + shift),
-        y: round(spot.y + shift / 2),
+        y: round(spot.y + (both && asset.kind === 'data' ? 18 : shift / 2)),
         w: clampWidth(startWidth(asset.kind, asset.ratio)),
         angle: 0,
         opacity: 0.96,

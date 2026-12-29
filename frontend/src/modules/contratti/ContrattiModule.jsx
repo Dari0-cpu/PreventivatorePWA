@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { SchemaForm } from '../../core/forms';
 import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
 import { formatEuro } from '../../core/money';
 import { formatDate } from '../../lib/format';
+import { CalendarioEditor } from './CalendarioEditor';
 import { computeContrattoAnnualFee, contrattoSearchText, getContrattoClientDisplay } from './model';
 import { contrattoSchema } from './schema';
 
@@ -32,7 +33,30 @@ const LABELS = {
 };
 
 /** Modulo Contratti di Manutenzione: archivio, compilazione e anteprima. */
-export function ContrattiModule({ state, issuer, onPrint, onSchedule, onCreateIntervento, isPrinting = false }) {
+export function ContrattiModule({ state, issuer, onPrint, onSchedule, onCreateIntervento, onPreviewCalendario, onPrintCalendario, isPrinting = false }) {
+  const [calendarioOf, setCalendarioOf] = useState(null); // contratto di cui è aperto il calendario
+  const { patch } = state;
+  const saveCalendario = useCallback(
+    async (calendario) => {
+      if (!(await patch(calendarioOf.id, { calendario }))) throw new Error('il contratto non è più in archivio');
+    },
+    [patch, calendarioOf],
+  );
+
+  if (calendarioOf) {
+    return (
+      <CalendarioEditor
+        contratto={calendarioOf}
+        issuer={issuer}
+        onSave={saveCalendario}
+        onPreview={onPreviewCalendario}
+        onPrint={onPrintCalendario}
+        onClose={() => setCalendarioOf(null)}
+        isPrinting={isPrinting}
+      />
+    );
+  }
+
   return (
     <ModuleWorkspace
       state={state}
@@ -41,8 +65,26 @@ export function ContrattiModule({ state, issuer, onPrint, onSchedule, onCreateIn
       describe={describeContratto}
       onPrint={onPrint}
       isPrinting={isPrinting}
+      renderItemActions={(item) => (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCalendarioOf(item)}>
+          Calendario PDF
+        </button>
+      )}
       renderToolbar={({ doc, notify }) => (
         <>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={async () => {
+              try {
+                setCalendarioOf(await state.save());
+              } catch (err) {
+                notify(`Salvataggio non riuscito: ${err?.message || 'errore'}`);
+              }
+            }}
+          >
+            Genera Calendario PDF
+          </button>
           {onSchedule ? (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSchedule(doc)}>
               Programma in Calendario →

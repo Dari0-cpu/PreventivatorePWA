@@ -56,6 +56,9 @@
   object-fit: contain;
 }
 
+
+.ss-date { width: 150px; }
+
 .ss-forget {
   position: absolute;
   top: 2px;

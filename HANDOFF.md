@@ -71,3 +71,8 @@
 - Provato in Edge headless (10 moduli, PDF, larghezza telefono) con Supabase finto. Mai provato con Supabase vero né su telefono vero.
 
 Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer commit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+
+## 8. Firma Documenti e Calendario manutenzione (branch `feat/firma-documenti-calendario`, 29/12/2026)
+- **Firma Documenti** (`src/firma/`): PDF esterni. pdf.js li mostra, `@cantoo/pdf-lib` ci scrive; ogni pagina è un `data-sign-box` per lo stesso `SignatureStudio` dei moduli (`withDate` aggiunge la data). Il file resta in memoria nell'AppShell: non va online e sparisce chiudendo l'app. PDF protetti rifiutati.
+- **Calendario** (`modules/contratti/calendario*`, `CalendarioEditor.jsx`): salvato in `contratto.calendario`, nessuna migrazione SQL. Le date evitano fine settimana, feste, ponti, agosto e Natale (`problemaData`). In stampa sostituisce il contratto tramite `calendarioPrint` nell'AppShell.
+- Numeri degli articoli: unica fonte `articleNumbers` in `contratti/model.js`.

@@ -1,4 +1,5 @@
 import { resolveAnchor } from './anchors';
+import { dataUrlToBlob } from '../data/attachments';
 import { boundsOf } from './marks';
 
 /**
@@ -39,7 +40,7 @@ export function clearMarkImages() {
 export function loadMarkImage(ref, attachments) {
   if (!images.has(ref.id)) {
     const promise = (async () => {
-      const blob = await attachments.getBlob(ref);
+      const blob = ref.src ? dataUrlToBlob(ref.src) : await attachments.getBlob(ref);
       if (!blob) return null;
       const img = new Image();
       await new Promise((resolve, reject) => {
@@ -56,7 +57,11 @@ export function loadMarkImage(ref, attachments) {
   return images.get(ref.id);
 }
 
-async function bake(marks, key, attachments) {
+const keyOf = (marks) => JSON.stringify(marks.map((m) => [m.image.id, m.x, m.y, m.w, m.ratio, m.angle, m.opacity]));
+
+/** Più elementi in una sola immagine (data URL) grande `boundsOf(marks)`; null se ne manca una. */
+export async function bakeMarks(marks, attachments) {
+  const key = keyOf(marks);
   if (baked.has(key)) return baked.get(key);
   const loaded = await Promise.all(marks.map((mark) => loadMarkImage(mark.image, attachments)));
   if (loaded.some((img) => !img)) return null;
@@ -117,7 +122,7 @@ function show(node, promise) {
   );
 }
 
-const nameOf = (kind) => (kind === 'timbro' ? 'Timbro' : 'Firma');
+const nameOf = (kind) => ({ timbro: 'Timbro', firma: 'Firma', data: 'Data' })[kind];
 
 function attach(anchorEl, node) {
   if (getComputedStyle(anchorEl).position === 'static') anchorEl.style.position = 'relative';
@@ -170,15 +175,14 @@ export function syncMarks(root, marks, { attachments, editing = false, selectedI
       return;
     }
 
-    const key = JSON.stringify(group.map((m) => [m.image.id, m.x, m.y, m.w, m.ratio, m.angle, m.opacity]));
-    const node = take(`${group.map((m) => m.id).join()}|${key}`, () => {
+    const node = take(`${group.map((m) => m.id).join()}|${keyOf(group)}`, () => {
       const created = createNode([...new Set(group.map((mark) => nameOf(mark.kind)))].join(' e '));
       const box = boundsOf(group);
       created.style.left = `calc(50% + ${mm(box.left)})`;
       created.style.top = mm(box.top);
       created.style.width = mm(box.width);
       created.style.height = mm(box.height);
-      show(created, bake(group, key, attachments));
+      show(created, bakeMarks(group, attachments));
       return created;
     });
     attach(el, node);

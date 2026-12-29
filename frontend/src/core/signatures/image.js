@@ -71,6 +71,21 @@ export function cleanPhoto(source, { removeBackground = true, threshold = DEFAUL
   return out;
 }
 
+/** Testo (la data) come immagine trasparente, da posare come una firma. */
+export function textAsset(text) {
+  const canvas = canvasOf(1, 1);
+  const font = '600 96px Inter, Arial, sans-serif';
+  canvas.getContext('2d').font = font;
+  canvas.width = Math.ceil(canvas.getContext('2d').measureText(text).width) + 8;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d'); // ridimensionare azzera lo stato
+  ctx.font = font;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1c1c1b';
+  ctx.fillText(text, 4, 50);
+  return { id: 'data', kind: 'data', name: text, ratio: canvas.height / canvas.width, image: { id: `data:${text}`, src: canvas.toDataURL('image/png') } };
+}
+
 export function toPng(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Immagine non salvata.'))), 'image/png');
