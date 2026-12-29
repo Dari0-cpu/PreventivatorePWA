@@ -255,6 +255,33 @@ export function createDefaultClausole(profilo = 'standard') {
   };
 }
 
+/** Numero di ogni articolo: dipende da quali clausole sono attive. */
+export function articleNumbers(contratto) {
+  const cl = contratto.clausole;
+  const articleOrder = [
+    { key: 'parti_oggetto', enabled: true },
+    { key: 'requisiti', enabled: Boolean(cl.requisiti_dm37) },
+    { key: 'rct_personale', enabled: Boolean(cl.rct_personale) },
+    { key: 'servizio', enabled: true },
+    { key: 'assistenza_extra', enabled: Boolean(cl.assistenza_extra) },
+    { key: 'esclusioni', enabled: true },
+    { key: 'mancato_accesso', enabled: Boolean(cl.mancato_accesso) },
+    { key: 'obblighi_cliente', enabled: true },
+    { key: 'durata_risoluzione', enabled: true },
+    { key: 'corrispettivi', enabled: true },
+    { key: 'tariffe_extra', enabled: Boolean(cl.tariffe_extra) },
+    { key: 'smaltimento_rifiuti', enabled: Boolean(cl.smaltimento_rifiuti) },
+    { key: 'privacy', enabled: true },
+    { key: 'modifiche_foro', enabled: true },
+  ].filter((a) => a.enabled);
+
+  const artNum = {};
+  articleOrder.forEach((a, idx) => {
+    artNum[a.key] = idx + 1;
+  });
+  return artNum;
+}
+
 /** Contratto nuovo, senza id né numero: li assegna il primo salvataggio. */
 export function createEmptyContratto(profilo = 'standard') {
   const today = todayIso();

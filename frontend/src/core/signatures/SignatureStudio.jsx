@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirm } from '../feedback';
 import { AttachmentImage } from '../forms/AttachmentImage';
+import { formatDateIt, nowDate } from '../forms/datetime';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import { FitPage } from '../workspace/FitPage';
 import { locate, PX_PER_MM, scaleOf } from './anchors';
 import { AssetDialog } from './AssetDialog';
+import { textAsset } from './image';
 import { getSignatureLibrary } from './library';
 import { clampWidth, createMarks, duplicateMark, MARKS_FIELD, marksOf, MAX_W, MIN_W, removeMark, snapAngle, updateMark } from './marks';
 import { placeNode } from './render';
@@ -15,6 +17,10 @@ const KINDS = [
   { id: 'timbro', title: 'Timbro', add: 'Carica timbro' },
   { id: 'firma', title: 'Firma', add: 'Carica firma' },
 ];
+
+const NOTHING = { timbro: null, firma: null, data: false };
+const ARTICLE = { timbro: 'il timbro', firma: 'la firma', data: 'la data' };
+const SELECTED = { timbro: 'Timbro selezionato', firma: 'Firma selezionata', data: 'Data selezionata' };
 
 const round = (n) => Math.round(n * 100) / 100;
 const centerOf = (node) => {
@@ -55,12 +61,14 @@ function Slider({ label, value, unit, ...range }) {
 /**
  * Scheda "Firma": si sceglie timbro, firma o entrambi, si clicca sul documento e si sistema.
  * Ciò che si vede qui è lo stesso documento di anteprima e stampa.
+ * `withDate` aggiunge la data tra le cose da posare (PDF esterni).
  */
-export default function SignatureStudio({ doc, setDoc, renderPreview, library = getSignatureLibrary() }) {
+export default function SignatureStudio({ doc, setDoc, renderPreview, withDate = false, library = getSignatureLibrary() }) {
   const confirm = useConfirm();
   const { items, status, refresh } = useLibrary(library);
   const canHover = useMediaQuery('(hover: hover)');
-  const [armed, setArmed] = useState({ timbro: null, firma: null });
+  const [armed, setArmed] = useState(NOTHING);
+  const [date, setDate] = useState(nowDate);
   const [selectedId, setSelectedId] = useState(null);
   const [lost, setLost] = useState([]);
   const [uploading, setUploading] = useState(null); // { kind, file }
@@ -76,7 +84,8 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
 
   const marks = marksOf(doc);
   const selected = marks.find((mark) => mark.id === selectedId) || null;
-  const armedItems = KINDS.map(({ id }) => items.find((item) => item.id === armed[id])).filter(Boolean);
+  const dateAsset = useMemo(() => (armed.data && date ? textAsset(formatDateIt(date)) : null), [armed.data, date]);
+  const armedItems = [...KINDS.map(({ id }) => items.find((item) => item.id === armed[id])), dateAsset].filter(Boolean);
 
   /* ---------------- modifiche con annulla ---------------- */
 
@@ -138,7 +147,7 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
     const created = createMarks(armedItems, spot);
     commit([...marks, ...created]);
     setSelectedId(created[created.length - 1].id);
-    setArmed({ timbro: null, firma: null });
+    setArmed(NOTHING);
   };
 
   const onPointerDown = (event) => {
@@ -218,7 +227,7 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
       event.stopPropagation();
       undo();
     } else if (event.key === 'Escape') {
-      setArmed({ timbro: null, firma: null });
+      setArmed(NOTHING);
       setSelectedId(null);
     } else if (selected && (event.key === 'Delete' || event.key === 'Backspace')) {
       event.preventDefault();
@@ -304,7 +313,7 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
   );
 
   const hint = armedItems.length
-    ? `Ora clicca sul foglio dove vuoi ${armedItems.length > 1 ? 'timbro e firma' : armedItems[0].kind === 'timbro' ? 'il timbro' : 'la firma'}.`
+    ? `Ora clicca sul foglio dove vuoi ${armedItems.map((item) => ARTICLE[item.kind]).join(' e ')}.`
     : items.length
       ? 'Scegli timbro, firma o entrambi, poi clicca sul foglio.'
       : status === 'loading'
@@ -348,6 +357,24 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
           </section>
         ))}
 
+        {withDate ? (
+          <section className="ss-group">
+            <span className="eyebrow">Data</span>
+            <div className="ss-assets">
+              <input type="date" className="input ss-date" aria-label="Data da mettere" value={date} onChange={(e) => setDate(e.target.value)} />
+              <button
+                type="button"
+                className={`chip ${armed.data ? 'is-chip-selected' : ''}`}
+                aria-pressed={armed.data}
+                disabled={!date}
+                onClick={() => setArmed((current) => ({ ...current, data: !current.data }))}
+              >
+                Metti la data
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         <div className="chip-row">
           <button type="button" className="btn btn-ghost btn-sm" onClick={undo} disabled={!canUndo}>Annulla</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll} disabled={!marks.length}>Togli tutto</button>
@@ -374,7 +401,7 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
 
         {selected ? (
           <section className="panel ss-inspector">
-            <span className="eyebrow">{selected.kind === 'timbro' ? 'Timbro selezionato' : 'Firma selezionata'}</span>
+            <span className="eyebrow">{SELECTED[selected.kind]}</span>
             <Slider label="Larghezza" unit=" mm" min={MIN_W} max={MAX_W} step={1} value={selected.w}
               onChange={(e) => change({ w: Number(e.target.value) }, `w:${selected.id}`)} />
             <Slider label="Rotazione" unit="°" min={-180} max={180} step={1} value={selected.angle}
@@ -413,7 +440,7 @@ export default function SignatureStudio({ doc, setDoc, renderPreview, library = 
           {ghosts.map((ghost) => (
             <AttachmentImage
               key={ghost.kind}
-              value={ghost.image}
+              value={ghost.image.src || ghost.image}
               style={{
                 left: `${ghost.x - ghost.w / 2}mm`,
                 top: `${ghost.y - (ghost.w * ghost.ratio) / 2}mm`,

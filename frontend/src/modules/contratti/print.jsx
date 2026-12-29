@@ -5,6 +5,7 @@ import {
   PERIODICITA_VISITE,
   QUALIFICHE_RESPONSABILE,
   TIPOLOGIE_CONTRATTO,
+  articleNumbers,
   computeContrattoAnnualFee,
   computeVoceServizioTotals,
   normalizeContratto,
@@ -125,28 +126,7 @@ export function ContrattoPrint({ doc, issuer }) {
     Boolean(norm.include_rcee_tipo1) ||
     Boolean(norm.obbligo_controllo_perdite_5t);
 
-  // Calcolo dinamico dei numeri di articolo per mantenere riferimenti incrociati sempre esatti
-  const articleOrder = [
-    { key: 'parti_oggetto', enabled: true },
-    { key: 'requisiti', enabled: Boolean(cl.requisiti_dm37) },
-    { key: 'rct_personale', enabled: Boolean(cl.rct_personale) },
-    { key: 'servizio', enabled: true },
-    { key: 'assistenza_extra', enabled: Boolean(cl.assistenza_extra) },
-    { key: 'esclusioni', enabled: true },
-    { key: 'mancato_accesso', enabled: Boolean(cl.mancato_accesso) },
-    { key: 'obblighi_cliente', enabled: true },
-    { key: 'durata_risoluzione', enabled: true },
-    { key: 'corrispettivi', enabled: true },
-    { key: 'tariffe_extra', enabled: Boolean(cl.tariffe_extra) },
-    { key: 'smaltimento_rifiuti', enabled: Boolean(cl.smaltimento_rifiuti) },
-    { key: 'privacy', enabled: true },
-    { key: 'modifiche_foro', enabled: true },
-  ].filter((a) => a.enabled);
-
-  const artNum = {};
-  articleOrder.forEach((a, idx) => {
-    artNum[a.key] = idx + 1;
-  });
+  const artNum = articleNumbers(contratto);
 
   // Richiami dinamici per Art. 1456 c.c. (solo articoli realmente obbligazioni dell'Impresa)
   const impresaObligationArts = [
@@ -278,7 +258,7 @@ export function ContrattoPrint({ doc, issuer }) {
                 <div className="cnt-cover-field">
                   <span className="cnt-cover-k">Data Stipula &amp; Struttura</span>
                   <span className="cnt-cover-v">
-                    {formatDate(contratto.date) || '____/____/____'} · {articleOrder.length}{' '}
+                    {formatDate(contratto.date) || '____/____/____'} · {Object.keys(artNum).length}{' '}
                     Articoli
                   </span>
                 </div>

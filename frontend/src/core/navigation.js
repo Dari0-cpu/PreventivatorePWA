@@ -15,6 +15,7 @@ export const NAV_ITEMS = [
   { id: 'archive', label: 'Archivio', group: 'commerciale', icon: 'archive', badge: 'quotes' },
   { id: 'clienti', label: 'Clienti', group: 'commerciale', icon: 'users', badge: 'clienti' },
   { id: 'contratti', label: 'Contratti Manut.', group: 'commerciale', icon: 'contract', badge: 'contratti' },
+  { id: 'firma', label: 'Firma Documenti', group: 'commerciale', icon: 'signature' },
   { id: 'interventi', label: 'Rapporti Interv.', group: 'cantiere', icon: 'wrench', badge: 'interventi' },
   { id: 'verbali', label: 'Verbali Rapidi', group: 'cantiere', icon: 'fileCheck', badge: 'verbali' },
   { id: 'toolbox', label: 'Toolbox Calcoli', group: 'cantiere', icon: 'calculator' },

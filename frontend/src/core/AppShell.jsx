@@ -87,6 +87,7 @@ import {
   Rcee2Module,
   VerbaliModule,
   ContrattiModule,
+  FirmaDocumentiView,
   DicoModule,
   InterventiModule,
   LibrettoModule,
@@ -264,6 +265,13 @@ const IconCalculator = () => (
   </svg>
 );
 
+const IconSignature = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 16c3-9 6-11 7-9s-3 9-1 9 3-5 5-5 0 5 2 5 2-1 4-2" />
+    <line x1="3" y1="21" x2="21" y2="21" />
+  </svg>
+);
+
 const ThemeToggleBtn = ({ theme, onToggle }) => {
   const isDark = theme === 'dark';
   return (
@@ -317,6 +325,7 @@ const ThemeToggleBtn = ({ theme, onToggle }) => {
   );
 };
 
+const LazyFirma = withSuspense(FirmaDocumentiView);
 const LazyFgas = withSuspense(FgasModule);
 const LazyRaee = withSuspense(RaeeModule);
 const LazyRcee1 = withSuspense(Rcee1Module);
@@ -340,6 +349,7 @@ const NAV_ICONS = {
   snowflake: IconSnowflake,
   recycle: IconRecycle,
   users: IconUsers,
+  signature: IconSignature,
 };
 
 const isView = (id) => NAV_ITEMS.some((item) => item.id === id);
@@ -500,6 +510,8 @@ export default function AppShell() {
   const raees = raeeState.docs;
   const activeRaee = raeeState.doc;
   const [raeePrintMode, setRaeePrintMode] = useState('ddt');
+  const [calendarioPrint, setCalendarioPrint] = useState(null); // calendario aperto dentro Contratti
+  const [signSession, setSignSession] = useState(null); // PDF aperto in Firma Documenti
 
   const { print: runPrintFlow, isPrinting, error: printError, clearError: clearPrintError } = usePrint();
   const [newNoteTrigger, setNewNoteTrigger] = useState(0);
@@ -833,6 +845,12 @@ export default function AppShell() {
     });
   };
 
+  const handlePrintCalendario = (calendario, save) =>
+    runPrintFlow({
+      save,
+      fileName: buildPrintFileName('Calendario_Manutenzione', String(calendario.anno), calendario.committente || 'Cliente'),
+    });
+
   /* --- Azioni modulo Rapporti di Intervento --- */
   const openInterventoDraft = (draft) => {
     interventiState.create();
@@ -1131,6 +1149,10 @@ export default function AppShell() {
           ? `${todayEventsCount} ${todayEventsCount === 1 ? 'impegno' : 'impegni'} in programma oggi`
           : 'Nessun impegno pendente per oggi',
     },
+    firma: {
+      title: 'Firma Documenti',
+      sub: 'Timbro, firma e data su qualsiasi PDF',
+    },
     toolbox: {
       title: 'Toolbox da Cantiere',
       sub: 'BTU/kW · Stima Split · Vaso Espansione · Calcolatore F-Gas (Offline)',
@@ -1160,6 +1182,7 @@ export default function AppShell() {
     if (activeView === 'raee' && raeePrintMode === 'schedario') {
       return <RaeeLedgerPrint doc={activeRaee} docs={raees} issuer={issuer} />;
     }
+    if (activeView === 'contratti' && calendarioPrint) return calendarioPrint;
     const key = activeView === 'archive' ? 'editor' : activeView; // l'archivio stampa il preventivo aperto
     const entry = MODULES[key];
     if (!entry) return null;
@@ -1426,6 +1449,10 @@ export default function AppShell() {
 
             {activeView === 'toolbox' ? React.createElement(ToolboxView) : null}
 
+            {activeView === 'firma'
+              ? React.createElement(LazyFirma, { session: signSession, setSession: setSignSession })
+              : null}
+
 
             {activeView === 'rcee1'
               ? React.createElement(LazyRcee1, {
@@ -1442,6 +1469,8 @@ export default function AppShell() {
                   state: contrattiState,
                   issuer,
                   onPrint: handlePrintContratto,
+                  onPreviewCalendario: setCalendarioPrint,
+                  onPrintCalendario: handlePrintCalendario,
                   onSchedule: handleScheduleFromContratto,
                   onCreateIntervento: handleCreateInterventoFromContratto,
                   isPrinting,

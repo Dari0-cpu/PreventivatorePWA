@@ -2192,6 +2192,11 @@ a {
 
 /* ---------------- Stampa PDF ---------------- */
 @media print {
+  /* Con "Grafica in background" attiva il fondo dell'app finirebbe sul foglio */
+  body {
+    background: #ffffff;
+  }
+
   .app-shell,
   .app-sidebar,
   .app-topbar,
