@@ -5,6 +5,7 @@ import { SchemaPrint } from '../../core/print';
 import { ModuleWorkspace } from '../../core/workspace/ModuleWorkspace';
 import { formatDate } from '../../lib/format';
 import { buildFgasPortalClipboardText, computeFgasDeadlineInfo, fgasSearchText, getFgasOperatorDisplay } from './model';
+import { PortalePanel } from './PortalePanel';
 import { fgasSchema } from './schema';
 
 function describeFgas(item) {
@@ -73,23 +74,26 @@ function DeadlineBanner({ doc, notify, onSchedule }) {
   );
 }
 
-/** Modulo Schede F-Gas: archivio, compilazione e anteprima. */
-export function FgasModule({ state, issuer, onPrint, onSchedule, isPrinting = false }) {
+/** Modulo Schede F-Gas: invio al portale, archivio, compilazione e anteprima. */
+export function FgasModule({ state, libretti, issuer, onPrint, onSchedule, isPrinting = false }) {
   return (
-    <ModuleWorkspace
-      state={state}
-      labels={LABELS}
-      searchText={fgasSearchText}
-      describe={describeFgas}
-      onPrint={onPrint}
-      isPrinting={isPrinting}
-      renderForm={({ doc, setDoc, notify }) => (
-        <>
-          <DeadlineBanner doc={doc} notify={notify} onSchedule={onSchedule} />
-          <SchemaForm schema={fgasSchema} doc={doc} onChange={setDoc} />
-        </>
-      )}
-      renderPreview={({ doc }) => <SchemaPrint schema={fgasSchema} doc={doc} issuer={issuer} />}
-    />
+    <>
+      <PortalePanel state={state} libretti={libretti} />
+      <ModuleWorkspace
+        state={state}
+        labels={LABELS}
+        searchText={fgasSearchText}
+        describe={describeFgas}
+        onPrint={onPrint}
+        isPrinting={isPrinting}
+        renderForm={({ doc, setDoc, notify }) => (
+          <>
+            <DeadlineBanner doc={doc} notify={notify} onSchedule={onSchedule} />
+            <SchemaForm schema={fgasSchema} doc={doc} onChange={setDoc} />
+          </>
+        )}
+        renderPreview={({ doc }) => <SchemaPrint schema={fgasSchema} doc={doc} issuer={issuer} />}
+      />
+    </>
   );
 }

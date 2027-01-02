@@ -76,3 +76,9 @@ Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer comm
 - **Firma Documenti** (`src/firma/`): PDF esterni. pdf.js li mostra, `@cantoo/pdf-lib` ci scrive; ogni pagina è un `data-sign-box` per lo stesso `SignatureStudio` dei moduli (`withDate` aggiunge la data). Il file resta in memoria nell'AppShell: non va online e sparisce chiudendo l'app. PDF protetti rifiutati.
 - **Calendario** (`modules/contratti/calendario*`, `CalendarioEditor.jsx`): salvato in `contratto.calendario`, nessuna migrazione SQL. Le date evitano fine settimana, feste, ponti, agosto e Natale (`problemaData`). In stampa sostituisce il contratto tramite `calendarioPrint` nell'AppShell.
 - Numeri degli articoli: unica fonte `articleNumbers` in `contratti/model.js`.
+
+## 9. File XML per il portale F-Gas (branch `feat/fgas-portale-xml`, 02/01/2027)
+- `modules/fgas/portale.js`: controlli, XML per "Inserimento massivo" di interventi.fgas.it, lettura del file di ritorno. Schema ufficiale pubblico: interventi.fgas.it/#!/schemi (XSD 1.05). `PortalePanel.jsx`: schermata.
+- `datiPortale.js` è generato da elenco comuni ISTAT + lista gas del portale: rigenerarlo se cambiano.
+- Validato con l'XSD ufficiale (603 interventi, tutte le combinazioni) e in Edge headless. Mai caricato sul portale vero: serve l'accesso dell'impresa.
+- Nuovi campi solo dentro il documento: nessuna migrazione SQL.
