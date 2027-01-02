@@ -159,6 +159,27 @@ describe('dal libretto al file', () => {
   });
 });
 
+describe('dati che il portale rifiuta', () => {
+  it('numeri di esempio, civico senza numero, troppi circuiti; i caratteri invisibili contano come vuoto', () => {
+    expect(problemiInvio(scheda({ certificato_impresa: 'FGAS-IMP-DEMO-01', patentino_tecnico: 'PR-DEMO-0001' }))).toEqual([]); // valgono i predefiniti veri
+    window.localStorage.setItem('crima_fgas_cert_defaults_v1', JSON.stringify({ certificato_impresa: 'FGAS-IMP-DEMO-01', patentino_tecnico: 'PR-DEMO-0001' }));
+    expect(percorsi(scheda())).toEqual(['certificato_impresa', 'patentino_tecnico']);
+    saveFgasCertDefaults({ certificato_impresa: 'IMP-1', patentino_tecnico: 'PR-2' });
+    saveFgasCertDefaults({ patentino_tecnico: 'PR-DEMO-0001' });
+    expect(loadFgasCertDefaults().patentino_tecnico).toBe('PR-2');
+
+    const conCivico = (civico) => percorsi(createFgasFromLibretto(libretto({ ubicazione: { ...libretto().ubicazione, civico } })));
+    expect(conCivico('SC')).toHaveLength(1);
+    expect(conCivico('snc')).toEqual([]);
+    expect(conCivico('12/B')).toEqual([]);
+    expect(percorsi(scheda({ apparecchi: [{ ...scheda().apparecchi[0], num_circuiti: '10', circuito_numero: '1' }] }))).toEqual(['apparecchi.0.num_circuiti']);
+
+    const vuoto = createFgasFromLibretto(libretto({ codice_catasto: '\u3164' }));
+    const xml = creaXmlInterventi([vuoto]);
+    expect(xml).not.toMatch(/\u3164|rif_catasto/);
+  });
+});
+
 describe('doppioni e risposta del portale', () => {
   const risposta = (root = 'lista_app') => `<${root}><app tipo="2"><codice_univoco>01*123456*12345678</codice_univoco><matricola>j-001</matricola><marca>DAIKIN &amp; CO</marca></app></${root}>`;
 

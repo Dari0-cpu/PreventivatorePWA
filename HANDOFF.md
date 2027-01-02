@@ -80,5 +80,6 @@ Regole di lavoro: niente push/PR senza richiesta, risposte caveman, trailer comm
 ## 9. File XML per il portale F-Gas (branch `feat/fgas-portale-xml`, 02/01/2027)
 - `modules/fgas/portale.js`: controlli, XML per "Inserimento massivo" di interventi.fgas.it, lettura del file di ritorno. Schema ufficiale pubblico: interventi.fgas.it/#!/schemi (XSD 1.05). `PortalePanel.jsx`: schermata.
 - `datiPortale.js` è generato da elenco comuni ISTAT + lista gas del portale: rigenerarlo se cambiano.
-- Validato con l'XSD ufficiale (603 interventi, tutte le combinazioni) e in Edge headless. Mai caricato sul portale vero: serve l'accesso dell'impresa.
+- Validato con l'XSD ufficiale (603 interventi, tutte le combinazioni) e in Edge headless. Mai caricato da noi sul portale vero: serve l'accesso dell'impresa.
+- Primo caricamento vero (Dario, 02/01/2027): rifiutato, testo dell'errore non noto. Il file aveva certificato e patentino di esempio (`...DEMO...`, salvati sul dispositivo), civico "SC" e un carattere invisibile nel catasto. Ora: `certificatoFinto` li blocca, tutti i dati restano correggibili (`campiModifica`), una scheda esportata o trasmessa si può rimettere in lista. Da riprovare sul portale con i numeri veri.
 - Nuovi campi solo dentro il documento: nessuna migrazione SQL.

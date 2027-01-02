@@ -113,7 +113,11 @@ export function loadFgasCertDefaults() {
   }
 }
 
-/** Un dato vuoto non cancella il predefinito: le schede vecchie non hanno tutti i campi. */
+/** Numeri di prova ("PR-DEMO-0001", "FGAS-IMP-DEMO-01"): il portale li cerca nel Registro e li rifiuta. */
+export const certificatoFinto = (v) => /demo|esempio|prova|test|xxx|\.\.\./i.test(String(v ?? '')) || (String(v ?? '').trim() !== '' && !/\d/.test(v));
+const certVero = (v) => (v && !certificatoFinto(v) ? v : '');
+
+/** Un dato vuoto o finto non cancella il predefinito: le schede vecchie non hanno tutti i campi. */
 export function saveFgasCertDefaults(certs) {
   const old = loadFgasCertDefaults();
   const tecnico_nome = certs?.tecnico_nome || old.tecnico_nome;
@@ -122,8 +126,8 @@ export function saveFgasCertDefaults(certs) {
     window.localStorage.setItem(
       FGAS_CERT_DEFAULTS_KEY,
       JSON.stringify({
-        certificato_impresa: certs?.certificato_impresa || old.certificato_impresa,
-        patentino_tecnico: certs?.patentino_tecnico || (same ? old.patentino_tecnico : ''),
+        certificato_impresa: certVero(certs?.certificato_impresa) || old.certificato_impresa,
+        patentino_tecnico: certVero(certs?.patentino_tecnico) || (same ? old.patentino_tecnico : ''),
         tecnico_nome,
         tecnico_cf: certs?.tecnico_cf || (same ? old.tecnico_cf : ''),
       }),
@@ -375,7 +379,7 @@ export function createFgasFromLibretto(libretto) {
             String(m.fluido_utenze || '').toLowerCase() === 'acqua' ||
             Boolean(m.potenza_termica_kw);
 
-          const circuiti = Math.min(10, Math.max(1, Number.parseInt(m.num_circuiti, 10) || 1));
+          const circuiti = Math.min(9, Math.max(1, Number.parseInt(m.num_circuiti, 10) || 1));
           const dati = {
             sigla: m.sigla || `GF ${idx + 1}`,
             tipologia_apparecchiatura: isWaterHeater

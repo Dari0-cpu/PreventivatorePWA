@@ -7,8 +7,9 @@ import { createDrafts } from '../../core/data/drafts';
 import { createRepository } from '../../core/data/repository';
 import { freshDb } from '../../core/data/testing/helpers';
 import { useModuleDocument } from '../../core/data/useModuleDocument';
-import { createEmptyFgas, createFgasFromLibretto, isFgasBlank } from './model';
+import { createEmptyFgas, createFgasFromLibretto, isFgasBlank, loadFgasCertDefaults } from './model';
 import { PortalePanel } from './PortalePanel';
+import { withCertDefaults } from './repository';
 
 const libretto = (n, resp = {}) => ({
   id: `lib${n}`,
@@ -35,7 +36,7 @@ afterEach(() => {
 });
 
 function Panel({ db, libretti, aperta }) {
-  const repository = React.useMemo(() => createRepository({ table: 'schede_fgas', db, supabase: null, numbering: { field: 'scheda_number' } }), [db]);
+  const repository = React.useMemo(() => withCertDefaults(createRepository({ table: 'schede_fgas', db, supabase: null, numbering: { field: 'scheda_number' } })), [db]);
   const drafts = React.useMemo(() => createDrafts({ db }), [db]);
   const state = useModuleDocument({ moduleId: 'schede_fgas', repository, createEmpty: () => aperta || createEmptyFgas(), isBlank: isFgasBlank, numberField: 'scheda_number', drafts });
   repo = repository;
@@ -49,15 +50,16 @@ const scrivi = (label, value) => {
 };
 const scriviImpresa = async () => {
   scrivi(/certificato F-Gas dell’impresa/, 'IMP-1');
-  await waitFor(() => expect(screen.queryByLabelText(/certificato F-Gas dell’impresa/)).toBeNull());
+  await screen.findByText(/certificato IMP-1/);
   scrivi(/patentino F-Gas/, 'PR-2');
+  await screen.findByText(/patentino PR-2/);
 };
 
 describe('PortalePanel', () => {
   it('due libretti -> un file; poi la risposta del portale chiude le schede', async () => {
     render(<Panel db={freshDb()} libretti={[libretto(1), libretto(2, { email: '' })]} />);
-    fireEvent.click(screen.getByLabelText(/Libretto N° 1/));
-    fireEvent.click(screen.getByLabelText(/Libretto N° 2/));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Libretto N° 1/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Libretto N° 2/ }));
     await scriviImpresa();
     await screen.findByRole('button', { name: 'Scarica file per il portale (1)' });
 
@@ -86,5 +88,46 @@ describe('PortalePanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /segna trasmesse \(1\)/ }));
     await waitFor(async () => expect((await repo.list())[0].trasmessa).toBe(true));
     expect(await files[0].text()).toContain('<matricola>J001</matricola>');
+  });
+
+  it('numeri finti rifiutati; dopo lo scarico patentino e destinazione d’uso si correggono e la scheda riparte', async () => {
+    window.localStorage.setItem('crima_fgas_cert_defaults_v1', JSON.stringify({ certificato_impresa: 'FGAS-IMP-DEMO-01', patentino_tecnico: 'PR-DEMO-0001' }));
+    render(<Panel db={freshDb()} libretti={[]} />);
+    await repo.save({ ...createFgasFromLibretto(libretto(1)), id: 's1' });
+    await screen.findByText('Mancano i dati dell’impresa');
+    expect(screen.getByRole('button', { name: 'Scarica file per il portale (0)' }).disabled).toBe(true);
+    await scriviImpresa();
+    fireEvent.click(await screen.findByRole('button', { name: 'Scarica file per il portale (1)' }));
+    await screen.findByText(/Nel file del/);
+
+    scrivi(/patentino F-Gas/, 'PR-3');
+    await waitFor(async () => expect(await repo.get('s1')).toMatchObject({ patentino_tecnico: 'PR-3', certificato_impresa: 'IMP-1', esportata_il: '' }));
+    await waitFor(() => expect(loadFgasCertDefaults().patentino_tecnico).toBe('PR-3'));
+    fireEvent.click(screen.getByRole('button', { name: /^Modifica Scheda/ }));
+    fireEvent.change(screen.getByLabelText('Destinazione d’uso'), { target: { value: 'E.8' } });
+    await waitFor(async () => expect((await repo.get('s1')).destinazione_uso).toBe('E.8'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Scarica file per il portale (1)' }));
+    await waitFor(() => expect(files).toHaveLength(2));
+    const xml = await files[1].text();
+    expect(xml).toContain('PR-3');
+    expect(xml).toContain('E.8');
+
+    fireEvent.click(await screen.findByRole('button', { name: /segna trasmesse \(1\)/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Rimetti da inviare/ }));
+    await screen.findByRole('button', { name: 'Scarica file per il portale (1)' });
+    expect(await repo.get('s1')).toMatchObject({ trasmessa: false, esportata_il: '' });
+  });
+
+  it('il nuovo patentino non tocca le schede di un altro tecnico né quelle trasmesse', async () => {
+    render(<Panel db={freshDb()} libretti={[]} />);
+    const base = { ...createFgasFromLibretto(libretto(1)), certificato_impresa: 'IMP-1', patentino_tecnico: 'PR-2' };
+    await repo.save({ ...base, id: 'altro', tecnico_nome: 'Luca Verdi', patentino_tecnico: '' });
+    await repo.save({ ...base, id: 'fatta', trasmessa: true });
+    await repo.save({ ...base, id: 'mia' });
+    await waitFor(() => expect(screen.getAllByText(/^Scheda N°/)).toHaveLength(3));
+    scrivi('N° patentino F-Gas del tecnico', 'PR-9');
+    await waitFor(async () => expect((await repo.get('mia')).patentino_tecnico).toBe('PR-9'));
+    expect((await repo.get('altro')).patentino_tecnico).toBe('');
+    expect((await repo.get('fatta')).patentino_tecnico).toBe('PR-2');
   });
 });
