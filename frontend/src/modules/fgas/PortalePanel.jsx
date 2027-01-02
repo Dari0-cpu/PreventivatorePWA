@@ -4,8 +4,10 @@ import { getPath, setPath } from '../../core/forms/schema';
 import { StatusBadge } from '../../core/ui/StatusBadge';
 import { formatDate, todayIso } from '../../lib/format';
 import {
+  DESTINAZIONI_USO_PORTALE,
   TIPI_INTERVENTO_FGAS,
   computeFgasDeadlineInfo,
+  certificatoFinto,
   createFgasFromLibretto,
   getFgasLocationDisplay,
   getFgasOperatorDisplay,
@@ -13,7 +15,7 @@ import {
   loadFgasCertDefaults,
   saveFgasCertDefaults,
 } from './model';
-import { applicaRisposta, conCertificati, creaXmlInterventi, daComunicare, indicizzaMatricole, leggiRispostaPortale, problemiInvio } from './portale';
+import { applicaRisposta, campiModifica, conCertificati, creaXmlInterventi, daComunicare, indicizzaMatricole, leggiRispostaPortale, problemiInvio } from './portale';
 import './portale.css';
 
 const PORTALE_URL = 'https://interventi.fgas.it/';
@@ -29,8 +31,8 @@ function scaricaXml(xml) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-/** Un dato mancante: si conferma uscendo dal campo o con Invio. */
-function CampoMancante({ problema, onFix }) {
+/** Un dato da scrivere o correggere: si conferma uscendo dal campo o con Invio. */
+function CampoDato({ problema, onFix }) {
   const id = useId();
   if (!problema.path) return <p className="portale-blocco">{problema.label}</p>;
   const conferma = (value) => {
@@ -40,7 +42,7 @@ function CampoMancante({ problema, onFix }) {
     <div className="portale-campo">
       <label htmlFor={id}>{problema.label}</label>
       {problema.options ? (
-        <select id={id} className="select" value="" onChange={(e) => conferma(e.target.value)}>
+        <select id={id} className="select" value={problema.value} onChange={(e) => conferma(e.target.value)}>
           <option value="">Scegli…</option>
           {problema.options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -64,9 +66,12 @@ function CampoMancante({ problema, onFix }) {
   );
 }
 
-function Riga({ riga, scelta, onScegli, onFix }) {
+function Riga({ riga, scelta, modifica, onScegli, onModifica, onFix }) {
   const { doc, problemi } = riga;
   const propri = problemi.filter((p) => !p.impresa);
+  const daScrivere = new Set(propri.map((p) => p.path));
+  const campi = [...(scelta || modifica ? propri : []), ...(modifica ? campiModifica(doc).filter((c) => !daScrivere.has(c.path)) : [])];
+  const uso = DESTINAZIONI_USO_PORTALE.find((d) => d.value === doc.destinazione_uso)?.label;
   const scadenza = computeFgasDeadlineInfo(doc.data_intervento, false);
   const macchine = daComunicare(doc).map((a) => [a.fabbricante, a.modello, a.fluido_frigorigeno, a.kg_presenti && `${a.kg_presenti} kg`].filter(Boolean).join(' '));
   const tipo = TIPI_INTERVENTO_FGAS.find((t) => t.id === doc.tipo_intervento)?.label;
@@ -76,7 +81,7 @@ function Riga({ riga, scelta, onScegli, onFix }) {
         <input type="checkbox" checked={scelta} onChange={(e) => onScegli(e.target.checked)} />
         <span>
           <strong>{`${riga.titolo} · ${getFgasOperatorDisplay(doc.operatore) || 'Senza cliente'}`}</strong>
-          <small className="muted">{[tipo, formatDate(doc.data_intervento), getFgasLocationDisplay(doc), ...macchine].filter(Boolean).join(' · ')}</small>
+          <small className="muted">{[tipo, formatDate(doc.data_intervento), getFgasLocationDisplay(doc), uso, ...macchine].filter(Boolean).join(' · ')}</small>
         </span>
       </label>
       <span className="portale-stato">
@@ -87,11 +92,14 @@ function Riga({ riga, scelta, onScegli, onFix }) {
         ) : (
           <StatusBadge tone="ok">Pronta</StatusBadge>
         )}
+        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={modifica} aria-label={`Modifica ${riga.titolo}`} onClick={onModifica}>
+          {modifica ? 'Chiudi' : 'Modifica'}
+        </button>
       </span>
-      {scelta && propri.length ? (
+      {campi.length ? (
         <div className="portale-campi">
-          {propri.map((p) => (
-            <CampoMancante key={p.path || p.label} problema={p} onFix={onFix} />
+          {campi.map((p) => (
+            <CampoDato key={p.path || p.label} problema={p} onFix={onFix} />
           ))}
         </div>
       ) : null}
@@ -104,6 +112,7 @@ export function PortalePanel({ state, libretti = [] }) {
   const toast = useToast();
   const { docs, doc, setDoc, save, patch, add, dirty } = state;
   const [scelte, setScelte] = useState({});
+  const [inModifica, setInModifica] = useState({});
   const [occupato, setOccupato] = useState(false);
   const [, rileggiPredefiniti] = useReducer((n) => n + 1, 0);
   const fileRef = useRef(null);
@@ -129,8 +138,10 @@ export function PortalePanel({ state, libretti = [] }) {
   const righe = [...schede, ...daLibretto].map((r) => ({ ...r, problemi: problemiInvio(r.doc, indice) }));
   const scelteOra = righe.filter(scelta);
   const pronte = scelteOra.filter((r) => !r.problemi.length);
-  const impresa = [...new Map(scelteOra.flatMap((r) => r.problemi.filter((p) => p.impresa)).map((p) => [p.path, p])).values()];
-  const inAttesa = docs.filter((d) => d.esportata_il && !d.trasmessa);
+  const predefiniti = loadFgasCertDefaults();
+  const problemiImpresa = new Map(righe.flatMap((r) => r.problemi.filter((p) => p.impresa)).map((p) => [p.path, p]));
+  const trasmesse = docs.filter((d) => d.trasmessa);
+  const inAttesa = schede.map((r) => r.doc).filter((d) => d.esportata_il);
 
   const provaA = async (azione) => {
     setOccupato(true);
@@ -143,24 +154,43 @@ export function PortalePanel({ state, libretti = [] }) {
     }
   };
 
-  const correggiImpresa = (path, value) => {
-    saveFgasCertDefaults({ ...loadFgasCertDefaults(), [path]: value });
-    rileggiPredefiniti();
-  };
+  // Vale per tutte le schede non trasmesse che hanno il numero vecchio, vuoto o finto.
+  // Una scheda corretta dopo lo scarico torna fra quelle da mettere nel prossimo file.
+  const correggiImpresa = (path, value) =>
+    provaA(async () => {
+      if (!value) return;
+      const numero = path === 'certificato_impresa' || path === 'patentino_tecnico';
+      if (numero && certificatoFinto(value)) throw new Error('questo è un numero di esempio, serve quello vero del certificato');
+      const stessoTecnico = (d) => !d.tecnico_nome || d.tecnico_nome === predefiniti.tecnico_nome;
+      const daCambiare = (d) =>
+        !d.trasmessa &&
+        (path === 'certificato_impresa' || stessoTecnico(d)) &&
+        (!d[path] || d[path] === predefiniti[path] || (numero && certificatoFinto(d[path])));
+      for (const d of docs.filter((x) => x.id !== doc.id && daCambiare(x))) await patch(d.id, { [path]: value, esportata_il: '' });
+      if (daCambiare(doc)) setDoc((corrente) => ({ ...corrente, [path]: value, esportata_il: '' }));
+      saveFgasCertDefaults({ ...predefiniti, [path]: value });
+      rileggiPredefiniti();
+    });
 
   const correggi = (riga) => (path, value) =>
     provaA(async () => {
       if (riga.doc === doc) {
-        setDoc((corrente) => setPath(corrente, path, value));
+        setDoc((corrente) => ({ ...setPath(corrente, path, value), esportata_il: '' }));
         return;
       }
       const nuovo = setPath(riga.doc, path, value);
       if (riga.libretto) {
-        await add(nuovo); // dal primo dato corretto il libretto diventa una scheda in archivio
+        const { id } = await add(nuovo); // dal primo dato corretto il libretto diventa una scheda in archivio
+        setInModifica((m) => ({ ...m, [id]: m[riga.key] }));
         return;
       }
       const campo = path.split('.')[0];
-      await patch(riga.doc.id, { [campo]: getPath(nuovo, campo) });
+      await patch(riga.doc.id, { [campo]: getPath(nuovo, campo), esportata_il: '' });
+    });
+
+  const rimetti = (lista) =>
+    provaA(async () => {
+      for (const scheda of lista) await patch(scheda.id, { esportata_il: '', trasmessa: false, data_trasmissione: '' });
     });
 
   const scarica = () =>
@@ -201,7 +231,15 @@ export function PortalePanel({ state, libretti = [] }) {
   const elenco = (lista) => (
     <ul className="portale-lista">
       {lista.map((r) => (
-        <Riga key={r.key} riga={r} scelta={scelta(r)} onScegli={(v) => setScelte((s) => ({ ...s, [r.key]: v }))} onFix={correggi(r)} />
+        <Riga
+          key={r.key}
+          riga={r}
+          scelta={scelta(r)}
+          modifica={Boolean(inModifica[r.key])}
+          onScegli={(v) => setScelte((s) => ({ ...s, [r.key]: v }))}
+          onModifica={() => setInModifica((m) => ({ ...m, [r.key]: !m[r.key] }))}
+          onFix={correggi(r)}
+        />
       ))}
     </ul>
   );
@@ -220,14 +258,20 @@ export function PortalePanel({ state, libretti = [] }) {
         </button>
       </div>
 
-      {impresa.length ? (
-        <div className="portale-campi portale-impresa">
-          <strong>Dati della vostra impresa: si scrivono una volta sola</strong>
-          {impresa.map((p) => (
-            <CampoMancante key={p.path} problema={p} onFix={correggiImpresa} />
+      <details open={problemiImpresa.size > 0}>
+        <summary>{`Dati della vostra impresa: certificato ${predefiniti.certificato_impresa || 'mancante'} · patentino ${predefiniti.patentino_tecnico || 'mancante'}`}</summary>
+        <div className="portale-campi">
+          <p className="portale-blocco">Valgono per tutte le schede. I numeri devono essere identici a quelli del Registro F-Gas.</p>
+          {[
+            ['certificato_impresa', 'N° certificato F-Gas dell’impresa'],
+            ['patentino_tecnico', 'N° patentino F-Gas del tecnico'],
+            ['tecnico_nome', 'Nome e cognome del tecnico'],
+            ['tecnico_cf', 'Codice fiscale del tecnico'],
+          ].map(([path, label]) => (
+            <CampoDato key={path} problema={{ path, label: problemiImpresa.get(path)?.label || label, value: predefiniti[path] }} onFix={correggiImpresa} />
           ))}
         </div>
-      ) : null}
+      </details>
 
       {righeSchede.length ? elenco(righeSchede) : <p className="small muted">Nessuna scheda da inviare.</p>}
 
@@ -235,6 +279,22 @@ export function PortalePanel({ state, libretti = [] }) {
         <details open={!righeSchede.length || righeLibretti.some(scelta)}>
           <summary>{`Libretti senza scheda F-Gas (${righeLibretti.length})`}</summary>
           {elenco(righeLibretti)}
+        </details>
+      ) : null}
+
+      {trasmesse.length ? (
+        <details>
+          <summary>{`Già segnate trasmesse (${trasmesse.length})`}</summary>
+          <ul className="portale-lista">
+            {trasmesse.map((d) => (
+              <li key={d.id} className="portale-riga">
+                <span>{`Scheda N° ${d.scheda_number || '—'} · ${getFgasOperatorDisplay(d.operatore)} · ${formatDate(d.data_intervento)}`}</span>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={occupato} aria-label={`Rimetti da inviare Scheda N° ${d.scheda_number}`} onClick={() => rimetti([d])}>
+                  Rimetti da inviare
+                </button>
+              </li>
+            ))}
+          </ul>
         </details>
       ) : null}
 
@@ -249,6 +309,11 @@ export function PortalePanel({ state, libretti = [] }) {
         {inAttesa.length ? (
           <button type="button" className="btn btn-ghost btn-sm" disabled={occupato} onClick={segnaTrasmesse}>
             {`Ho comunicato: segna trasmesse (${inAttesa.length})`}
+          </button>
+        ) : null}
+        {inAttesa.length ? (
+          <button type="button" className="btn btn-ghost btn-sm" disabled={occupato} onClick={() => rimetti(inAttesa)}>
+            {`Il portale ha rifiutato: rimetti in lista (${inAttesa.length})`}
           </button>
         ) : null}
         <button type="button" className="btn btn-ghost btn-sm" disabled={occupato} onClick={() => fileRef.current?.click()}>

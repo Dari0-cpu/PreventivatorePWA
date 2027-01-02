@@ -1,7 +1,7 @@
 // File XML per l'inserimento massivo su interventi.fgas.it.
 // Regole: schema FGAS-ComunicazioneInterventi.xsd 1.05 (interventi.fgas.it/#!/schemi) e
-// "Manuale Comunicazione Interventi" cap. 6-13. Un solo errore blocca l'intero file sul portale:
-// per questo `problemiInvio` controlla ogni scheda prima, e chi ha problemi resta fuori.
+// "Manuale Comunicazione Interventi" cap. 6-13. `problemiInvio` controlla ogni scheda prima del
+// portale: chi ha problemi resta fuori dal file.
 import { todayIso } from '../../lib/format';
 import { COMUNI_ISTAT, GAS_PORTALE } from './datiPortale';
 import {
@@ -9,11 +9,13 @@ import {
   ESITI_CONTROLLO_PERDITE,
   ORIGINI_GAS_AGGIUNTO,
   TIPOLOGIE_APPARECCHIATURA_FGAS,
+  certificatoFinto,
   loadFgasCertDefaults,
   parseKw,
 } from './model';
 
-const str = (v) => String(v ?? '').trim();
+// Via anche i caratteri invisibili (U+3164 e simili) incollati al posto di un campo vuoto
+const str = (v) => String(v ?? '').replace(/[\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]/gu, '').trim();
 const filled = (v) => str(v) !== '';
 const key = (v) => str(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -105,15 +107,17 @@ export function dividiNome(completo, cf) {
 
 /* ------------------------- lettura della scheda ------------------------ */
 
-/** Certificati e tecnico mancanti si prendono dai predefiniti del dispositivo. */
+const vero = (v) => (certificatoFinto(v) ? '' : str(v));
+
+/** Certificati e tecnico mancanti (o finti) si prendono dai predefiniti del dispositivo. */
 export function conCertificati(doc) {
   const base = loadFgasCertDefaults();
   const stesso = !filled(doc.tecnico_nome) || str(doc.tecnico_nome) === str(base.tecnico_nome);
   return {
     ...doc,
-    certificato_impresa: str(doc.certificato_impresa) || base.certificato_impresa,
+    certificato_impresa: vero(doc.certificato_impresa) || base.certificato_impresa,
     tecnico_nome: str(doc.tecnico_nome) || base.tecnico_nome,
-    patentino_tecnico: str(doc.patentino_tecnico) || (stesso ? base.patentino_tecnico : ''),
+    patentino_tecnico: vero(doc.patentino_tecnico) || (stesso ? base.patentino_tecnico : ''),
     tecnico_cf: str(doc.tecnico_cf) || (stesso ? base.tecnico_cf : ''),
   };
 }
@@ -210,12 +214,13 @@ export function problemiInvio(raw, indice) {
   };
   const apparecchi = daComunicare(doc);
   const stessoTecnico = str(doc.tecnico_nome) === str(loadFgasCertDefaults().tecnico_nome);
-  const comune = (path) => ({ impresa: !filled(raw[path]) && (path === 'certificato_impresa' || stessoTecnico) });
+  const comune = (path) => ({ impresa: path === 'certificato_impresa' || stessoTecnico });
+  const numero = (path, label) => manca(!vero(doc[path]), path, label + (filled(doc[path]) ? ' (numero finto: il portale lo rifiuta)' : ''), doc[path], comune(path));
 
-  manca(!filled(doc.certificato_impresa), 'certificato_impresa', 'N° certificato F-Gas dell’impresa', '', comune('certificato_impresa'));
-  manca(!filled(doc.patentino_tecnico), 'patentino_tecnico', `N° patentino F-Gas di ${doc.tecnico_nome}`, '', comune('patentino_tecnico'));
+  numero('certificato_impresa', 'N° certificato F-Gas dell’impresa');
+  numero('patentino_tecnico', `N° patentino F-Gas di ${doc.tecnico_nome}`);
   manca(!cfPersonaValido(doc.tecnico_cf), 'tecnico_cf', `Codice fiscale di ${doc.tecnico_nome}${filled(doc.tecnico_cf) ? ' (non valido)' : ''}`, doc.tecnico_cf, comune('tecnico_cf'));
-  manca(cfPersonaValido(doc.tecnico_cf) && !dividiNome(doc.tecnico_nome, doc.tecnico_cf), 'tecnico_nome', 'Nome e cognome del tecnico (non corrisponde al codice fiscale)', doc.tecnico_nome);
+  manca(cfPersonaValido(doc.tecnico_cf) && !dividiNome(doc.tecnico_nome, doc.tecnico_cf), 'tecnico_nome', 'Nome e cognome del tecnico (non corrisponde al codice fiscale)', doc.tecnico_nome, comune('tecnico_nome'));
 
   if (!apparecchi.length) return [{ path: null, label: 'Nessun F-gas: i refrigeranti naturali (R290, CO₂…) non vanno comunicati' }];
 
@@ -233,6 +238,8 @@ export function problemiInvio(raw, indice) {
     if (!luogo.indirizzo || !luogo.civico) {
       if (doc.same_luogo || !luogo.indirizzo) manca(true, `${da}.indirizzo`, 'Indirizzo con civico (es. Via Po 1, oppure Via Po snc)', doc[da]?.indirizzo);
       else manca(true, 'luogo.civico', 'Civico (snc se non c’è)');
+    } else {
+      manca(!/\d|^s\.?n\.?c\.?$/i.test(luogo.civico), `${da}.civico`, `Civico: «${luogo.civico}» non è un numero (snc se non c’è)`, luogo.civico);
     }
     manca(!DESTINAZIONI_USO_PORTALE.some((d) => d.value === doc.destinazione_uso), 'destinazione_uso', 'Destinazione d’uso', '', { options: DESTINAZIONI_USO_PORTALE });
   }
@@ -252,7 +259,7 @@ export function problemiInvio(raw, indice) {
     campo(filled(codice) && !CODICE_UNIVOCO.test(codice), 'codice_univoco_banca_dati', 'codice univoco del portale (es. 01*123456*12345678, vuoto se non c’è)');
     campo(!codice && !filled(app.fabbricante), 'fabbricante', 'marca');
     campo(!GAS.has(key(app.fluido_frigorigeno)), 'fluido_frigorigeno', `gas${filled(app.fluido_frigorigeno) ? ` «${app.fluido_frigorigeno}» non è nell’elenco del portale` : ''}`);
-    campo(!(circuiti >= 1 && circuiti <= 10 && Number.isInteger(circuiti)), 'num_circuiti', 'numero circuiti (da 1 a 10)');
+    campo(!(circuiti >= 1 && circuiti <= 9 && Number.isInteger(circuiti)), 'num_circuiti', 'numero circuiti (da 1 a 9)');
     campo(circuiti > 1 && !(Number.isInteger(Number(app.circuito_numero)) && app.circuito_numero >= 1 && app.circuito_numero <= circuiti), 'circuito_numero', `numero del circuito (da 1 a ${circuiti})`);
 
     if (tipo === 'installazione') {
@@ -279,6 +286,46 @@ export function problemiInvio(raw, indice) {
       campo(gas === '3' && !filled(app.gas_impianto_nome) && !filled(app.modello), 'modello', 'modello (serve per il gas riciclato)');
     }
   });
+  return out;
+}
+
+/** I dati della scheda che finiscono nel file, sempre correggibili dal riquadro di invio. */
+export function campiModifica(raw) {
+  const doc = conCertificati(raw);
+  const op = doc.operatore || {};
+  const da = doc.same_luogo ? 'operatore' : 'luogo';
+  const luogo = doc[da] || {};
+  const out = [];
+  const campo = (path, label, value, extra = {}) => out.push({ path, label, value: str(value), ...extra });
+  campo('data_intervento', 'Data intervento', doc.data_intervento, { type: 'date' });
+  if (filled(op.ragione_sociale) || !filled(op.cognome)) campo('operatore.ragione_sociale', 'Nome o ragione sociale del cliente', op.ragione_sociale);
+  else {
+    campo('operatore.nome', 'Nome del cliente', op.nome);
+    campo('operatore.cognome', 'Cognome del cliente', op.cognome);
+  }
+  campo('operatore.codice_fiscale', 'Codice fiscale del cliente', op.codice_fiscale);
+  campo('operatore.p_iva', 'P.IVA del cliente', op.p_iva);
+  campo('operatore.email', 'Email del cliente', op.email);
+  campo(`${da}.indirizzo`, 'Indirizzo impianto', luogo.indirizzo);
+  if (!doc.same_luogo) campo('luogo.civico', 'Civico', luogo.civico);
+  campo(`${da}.comune`, 'Comune impianto', luogo.comune);
+  campo('destinazione_uso', 'Destinazione d’uso', doc.destinazione_uso, { options: DESTINAZIONI_USO_PORTALE });
+  (doc.apparecchi || []).forEach((app, i) => {
+    if (isNaturale(app)) return;
+    const nome = doc.apparecchi.length > 1 ? `${app.sigla || `Macchina ${i + 1}`}: ` : '';
+    const riga = (id, label, extra) => campo(`apparecchi.${i}.${id}`, nome + label, app[id], extra);
+    riga('tipologia_apparecchiatura', 'tipo macchina', { options: TIPOLOGIE_APPARECCHIATURA_FGAS.map((t) => ({ value: t, label: t })) });
+    riga('matricola', 'matricola');
+    riga('fabbricante', 'marca');
+    riga('modello', 'modello');
+    riga('fluido_frigorigeno', 'gas');
+    riga('kg_presenti', 'kg di gas presenti');
+    riga('kg_aggiunti', 'kg di gas aggiunti');
+  });
+  campo('certificato_impresa', 'Certificato dell’impresa di questa scheda', doc.certificato_impresa);
+  campo('tecnico_nome', 'Tecnico di questa scheda', doc.tecnico_nome);
+  campo('patentino_tecnico', 'Patentino di questa scheda', doc.patentino_tecnico);
+  campo('tecnico_cf', 'Codice fiscale del tecnico di questa scheda', doc.tecnico_cf);
   return out;
 }
 
