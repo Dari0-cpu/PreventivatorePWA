@@ -42,6 +42,7 @@ const snapshot = (doc) => JSON.stringify(doc);
  *  - `docs`             archivio (sempre aggiornato)
  *  - `save()`           salva (assegna id e numero al primo salvataggio) e cancella la bozza
  *  - `create(...args)`  documento nuovo (`createEmpty(...args)`); `select(item)` ne apre uno salvato
+ *  - `add(doc)`         salva un altro documento in archivio senza aprirlo
  *  - `patch(id, campi)` cambia solo quei campi in archivio, senza salvare il resto
  *  - `remove(id)`       elimina; se era quello aperto ne apre uno nuovo
  *  - `dirty`            modificato dall'ultimo salvataggio / apertura
@@ -171,5 +172,5 @@ export function useModuleDocument({
     [repository, open, createEmpty],
   );
 
-  return { docs, loaded, doc, setDoc, save, create, select, patch, remove, dirty, ready, restored, saving };
+  return { docs, loaded, doc, setDoc, save, create, select, add: repository.save, patch, remove, dirty, ready, restored, saving };
 }

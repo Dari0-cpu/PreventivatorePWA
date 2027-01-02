@@ -2,10 +2,12 @@ import { defineSchema } from '../../core/forms/schema';
 import { todayIso } from '../../lib/format';
 import {
   CAUSE_PERDITA_FGAS,
+  DESTINAZIONI_USO_PORTALE,
   DESTINAZIONI_GAS_RECUPERATO,
   ESITI_CONTROLLO_PERDITE,
   GWP_FGAS_MAP,
   ORIGINI_GAS_AGGIUNTO,
+  PROFILI_OPERATORE,
   TIPI_INTERVENTO_FGAS,
   TIPOLOGIE_APPARECCHIATURA_FGAS,
   calcFgasTco2,
@@ -27,6 +29,7 @@ const number = (id, label, extra = {}) => ({ id, type: 'number', label, ...extra
 const date = (id, label, extra = {}) => ({ id, type: 'date', label, now: false, ...extra });
 const check = (id, label, extra = {}) => ({ id, type: 'checkbox', label, ...extra });
 const select = (id, label, options, extra = {}) => ({ id, type: 'select', label, options, allowBlank: false, default: options[0], ...extra });
+const nonVergine = (row) => Boolean(row.kg_aggiunti) && row.origine_gas_aggiunto !== ORIGINI_GAS_AGGIUNTO[0];
 const otherSite = (doc) => !doc.same_luogo;
 const luogo = (id, label, extra = {}) => text(`luogo.${id}`, label, { when: otherSite, ...extra });
 
@@ -97,6 +100,7 @@ const sections = [
       select('documento_tipo', 'Tipo documento fiscale', ['Fattura', 'Ricevuta fiscale / Scontrino', 'Intervento in garanzia / Contratto']),
       text('documento_numero', 'Numero fattura / documento', { placeholder: 'Es. 142/2026' }),
       date('documento_data', 'Data documento'),
+      check('venduta_da_noi', 'Macchina venduta da noi (vendita non ancora comunicata al portale)', { wide: true, when: (doc) => doc.tipo_intervento === 'installazione' }),
       text('source_libretto_number', 'Rif. Libretto Impianto N°'),
       text('source_intervento_number', 'Rif. Rapporto Intervento N°'),
       text('codice_catasto', 'Codice Catasto Impianto (Lazio)'),
@@ -116,6 +120,7 @@ const sections = [
       text('certificato_impresa', 'N° Certificato Impresa F-Gas', { placeholder: 'Es. FGAS-IMP-...' }),
       text('patentino_tecnico', 'N° Patentino Persona F-Gas', { placeholder: 'Es. PR-...' }),
       text('tecnico_nome', 'Nome Tecnico Certificato'),
+      text('tecnico_cf', 'Codice Fiscale Tecnico', { uppercase: true }),
     ],
   },
   {
@@ -133,6 +138,7 @@ const sections = [
       },
       text('operatore.cognome', 'Cognome (se privato / legale rapp.)'),
       text('operatore.nome', 'Nome'),
+      { id: 'operatore.profilo', type: 'select', label: 'Profilo per il portale', placeholder: 'Automatico', options: PROFILI_OPERATORE },
       text('operatore.p_iva', 'P.IVA', { uppercase: true }),
       text('operatore.codice_fiscale', 'Codice Fiscale', { uppercase: true }),
       text('operatore.telefono', 'Telefono'),
@@ -141,6 +147,7 @@ const sections = [
       text('operatore.comune', 'Comune Operatore'),
       text('operatore.cap', 'CAP'),
       text('operatore.provincia', 'Provincia', { uppercase: true }),
+      { id: 'destinazione_uso', type: 'select', label: 'Destinazione d’uso edificio', options: DESTINAZIONI_USO_PORTALE },
       check('same_luogo', 'Il sito di installazione coincide con l’indirizzo dell’Operatore', { wide: true }),
       luogo('indirizzo', 'Indirizzo sito installazione'),
       luogo('civico', 'Civico'),
@@ -177,6 +184,7 @@ const sections = [
           text('fluido_frigorigeno', 'Fluido F-Gas', { default: 'R32', placeholder: 'Es. R32, R410A, R134A', suggestions: Object.keys(GWP_FGAS_MAP), onChange: fillGwp }),
           number('gwp', 'GWP (auto)', { default: '675' }),
           number('kg_presenti', 'Carica presente (kg)', { placeholder: 'Es. 1,45' }),
+          number('carico_massimo_kg', 'Carico massimo (kg)', { placeholder: 'Vuoto = carica presente + aggiunta' }),
           number('kg_aggiunti', 'Gas aggiunto (kg)', { placeholder: '0 se nessuno' }),
           number('kg_recuperati', 'Gas recuperato (kg)', { placeholder: '0 se nessuno' }),
           {
@@ -189,9 +197,14 @@ const sections = [
           check('ermeticamente_sigillata', 'Apparecchiatura ermeticamente sigillata'),
           check('sistema_rilevamento_perdite', 'Sistema automatico rilevamento perdite (leak detector)'),
           check('fornito_da_terzi', 'Gas aggiunto fornito dal cliente / terzi'),
-          text('codice_univoco_banca_dati', 'Codice Univoco Banca Dati (se già censita)'),
+          text('codice_univoco_banca_dati', 'Codice Univoco Banca Dati (se già censita)', { placeholder: 'Es. 01*123456*12345678' }),
           number('anno_costruzione', 'Anno costruzione'),
+          text('data_installazione', 'Data o anno di installazione', { placeholder: 'Es. 2019 oppure 12/05/2019', when: (_row, root) => !['installazione', 'smantellamento'].includes(root?.tipo_intervento) }),
+          number('num_circuiti', 'Numero circuiti', { default: '1' }),
+          number('circuito_numero', 'Circuito di questa riga', { placeholder: '1, 2…', when: (row) => Number(row.num_circuiti) > 1 }),
           select('origine_gas_aggiunto', 'Origine gas aggiunto', ORIGINI_GAS_AGGIUNTO),
+          text('gas_impianto_nome', 'Impianto che ha rigenerato / riciclato il gas', { placeholder: 'Vuoto se riciclato da noi sulla stessa macchina', when: nonVergine }),
+          text('gas_impianto_comune', 'Comune di quell’impianto', { when: nonVergine }),
           select('destinazione_gas_recuperato', 'Destinazione gas recuperato', DESTINAZIONI_GAS_RECUPERATO),
           {
             id: 'esito_controllo_perdite',

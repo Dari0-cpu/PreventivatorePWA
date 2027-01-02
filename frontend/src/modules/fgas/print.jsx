@@ -134,7 +134,7 @@ export function FgasPrint({ doc: scheda, issuer: issuerProp }) {
 
       <PrintSection title="1. Tipologia intervento, documento di riferimento e impresa certificata F-Gas">
         <CheckboxGrid
-          columns={4}
+          columns={5}
           title="Tipo intervento"
           items={TIPI_INTERVENTO_FGAS.map((t) => ({ key: t.id, label: t.label, checked: scheda.tipo_intervento === t.id }))}
         />

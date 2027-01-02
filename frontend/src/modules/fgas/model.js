@@ -1,6 +1,6 @@
 // Scheda Banca Dati F-Gas: dati e regole. Campi e stampa stanno in schema.js e print.jsx;
 // l'archivio è il repository condiviso (core/data).
-import { GWP_MAP, parseKw } from '../libretto/model';
+import { GWP_MAP, TERZO_RESPONSABILE_CRIMA, parseKw } from '../libretto/model';
 import { formatDate, todayIso } from '../../lib/format';
 import { makeId } from '../../core/id';
 
@@ -26,7 +26,8 @@ export const GWP_FGAS_MAP = {
 export const TIPI_INTERVENTO_FGAS = [
   { id: 'installazione', label: 'Installazione' },
   { id: 'controllo_perdite', label: 'Controllo perdite' },
-  { id: 'manutenzione_riparazione', label: 'Manutenzione / Riparazione' },
+  { id: 'manutenzione_riparazione', label: 'Manutenzione' },
+  { id: 'riparazione', label: 'Riparazione' },
   { id: 'smantellamento', label: 'Smantellamento' },
 ];
 
@@ -37,6 +38,26 @@ export const TIPOLOGIE_APPARECCHIATURA_FGAS = [
   'Scaldacqua a pompa di calore',
   'Chiller / Gruppo frigorifero',
   'Cella frigorifera / Banco frigo',
+];
+
+/** Codici del portale (gli stessi del libretto: E.1, E.2…). */
+export const DESTINAZIONI_USO_PORTALE = [
+  { value: 'E.1', label: 'E.1 Residenza' },
+  { value: 'E.2', label: 'E.2 Uffici' },
+  { value: 'E.3', label: 'E.3 Ospedali e cliniche' },
+  { value: 'E.4', label: 'E.4 Attività ricreative e di culto' },
+  { value: 'E.5', label: 'E.5 Attività commerciali' },
+  { value: 'E.6', label: 'E.6 Attività sportive' },
+  { value: 'E.7', label: 'E.7 Scuole' },
+  { value: 'E.8', label: 'E.8 Industria e artigianato' },
+  { value: 'A', label: 'Altro' },
+];
+
+export const PROFILI_OPERATORE = [
+  { value: '1', label: 'Privato' },
+  { value: '2', label: 'Ente pubblico' },
+  { value: '3', label: 'Impresa' },
+  { value: '4', label: 'Altro (condominio, studio, associazione)' },
 ];
 
 export const ORIGINI_GAS_AGGIUNTO = [
@@ -72,6 +93,7 @@ export const DEFAULT_FGAS_CERTS = {
   certificato_impresa: '',
   patentino_tecnico: '',
   tecnico_nome: 'Mario Pimpini',
+  tecnico_cf: TERZO_RESPONSABILE_CRIMA.codice_fiscale,
 };
 
 export function loadFgasCertDefaults() {
@@ -79,24 +101,31 @@ export function loadFgasCertDefaults() {
     const raw = window.localStorage.getItem(FGAS_CERT_DEFAULTS_KEY);
     if (!raw) return { ...DEFAULT_FGAS_CERTS };
     const parsed = JSON.parse(raw) || {};
+    const tecnico_nome = parsed.tecnico_nome || DEFAULT_FGAS_CERTS.tecnico_nome;
     return {
       certificato_impresa: parsed.certificato_impresa || '',
       patentino_tecnico: parsed.patentino_tecnico || '',
-      tecnico_nome: parsed.tecnico_nome || DEFAULT_FGAS_CERTS.tecnico_nome,
+      tecnico_nome,
+      tecnico_cf: parsed.tecnico_cf || (tecnico_nome === DEFAULT_FGAS_CERTS.tecnico_nome ? DEFAULT_FGAS_CERTS.tecnico_cf : ''),
     };
   } catch {
     return { ...DEFAULT_FGAS_CERTS };
   }
 }
 
+/** Un dato vuoto non cancella il predefinito: le schede vecchie non hanno tutti i campi. */
 export function saveFgasCertDefaults(certs) {
+  const old = loadFgasCertDefaults();
+  const tecnico_nome = certs?.tecnico_nome || old.tecnico_nome;
+  const same = tecnico_nome === old.tecnico_nome;
   try {
     window.localStorage.setItem(
       FGAS_CERT_DEFAULTS_KEY,
       JSON.stringify({
-        certificato_impresa: certs?.certificato_impresa || '',
-        patentino_tecnico: certs?.patentino_tecnico || '',
-        tecnico_nome: certs?.tecnico_nome || DEFAULT_FGAS_CERTS.tecnico_nome,
+        certificato_impresa: certs?.certificato_impresa || old.certificato_impresa,
+        patentino_tecnico: certs?.patentino_tecnico || (same ? old.patentino_tecnico : ''),
+        tecnico_nome,
+        tecnico_cf: certs?.tecnico_cf || (same ? old.tecnico_cf : ''),
       }),
     );
   } catch {
@@ -230,14 +259,20 @@ export function createEmptyFgasApparecchio(index = 1, overrides = {}) {
     modello: '',
     matricola: '',
     anno_costruzione: '',
+    data_installazione: '',
+    num_circuiti: '1',
+    circuito_numero: '',
     ermeticamente_sigillata: false,
     sistema_rilevamento_perdite: false,
 
     fluido_frigorigeno: 'R32',
     gwp: '675',
     kg_presenti: '',
+    carico_massimo_kg: '',
     kg_aggiunti: '',
     origine_gas_aggiunto: ORIGINI_GAS_AGGIUNTO[0],
+    gas_impianto_nome: '',
+    gas_impianto_comune: '',
     fornito_da_terzi: false,
     kg_recuperati: '',
     destinazione_gas_recuperato: DESTINAZIONI_GAS_RECUPERATO[0],
@@ -269,9 +304,11 @@ export function createEmptyFgas() {
     documento_tipo: 'Fattura',
     documento_numero: '',
     documento_data: '',
+    venduta_da_noi: false,
 
     // Operatore (Proprietario / Gestore impianto)
     operatore: {
+      profilo: '',
       ragione_sociale: '',
       cognome: '',
       nome: '',
@@ -287,6 +324,7 @@ export function createEmptyFgas() {
 
     // Luogo di installazione
     same_luogo: true,
+    destinazione_uso: '',
     luogo: {
       indirizzo: '',
       civico: '',
@@ -305,8 +343,10 @@ export function createEmptyFgas() {
     certificato_impresa: certs.certificato_impresa,
     patentino_tecnico: certs.patentino_tecnico,
     tecnico_nome: certs.tecnico_nome,
+    tecnico_cf: certs.tecnico_cf,
 
     // Stato trasmissione Banca Dati F-Gas
+    esportata_il: '', // giorno in cui è finita in un file per il portale
     trasmessa: false,
     data_trasmissione: '',
     numero_pratica_banca_dati: '',
@@ -318,12 +358,14 @@ export function createEmptyFgas() {
 export function createFgasFromLibretto(libretto) {
   const base = createEmptyFgas();
   const ub = libretto?.ubicazione || {};
-  const resp = libretto?.responsabile || {};
+  // Con il Terzo Responsabile (noi) l'operatore resta il committente, non la nostra impresa
+  const resp = libretto?.responsabile?.qualifica === 'terzo_responsabile' ? {} : libretto?.responsabile || {};
+  const isNuova = ['nuova_installazione', 'sostituzione_generatore'].includes(libretto?.tipologia_intervento);
   const macchine = Array.isArray(libretto?.macchine_frigo) ? libretto.macchine_frigo : [];
 
   const apparecchi =
     macchine.length > 0
-      ? macchine.map((m, idx) => {
+      ? macchine.flatMap((m, idx) => {
           const gasKey = String(m.fluido_frigorigeno || '')
             .toUpperCase()
             .replace(/[^A-Z0-9]/g, '');
@@ -333,7 +375,8 @@ export function createFgasFromLibretto(libretto) {
             String(m.fluido_utenze || '').toLowerCase() === 'acqua' ||
             Boolean(m.potenza_termica_kw);
 
-          return createEmptyFgasApparecchio(idx + 1, {
+          const circuiti = Math.min(10, Math.max(1, Number.parseInt(m.num_circuiti, 10) || 1));
+          const dati = {
             sigla: m.sigla || `GF ${idx + 1}`,
             tipologia_apparecchiatura: isWaterHeater
               ? 'Scaldacqua a pompa di calore'
@@ -344,13 +387,27 @@ export function createFgasFromLibretto(libretto) {
             modello: m.modello || '',
             matricola: m.matricola || '',
             anno_costruzione: m.anno_fabbricazione || '',
+            // Uguale alla data del libretto = valore proposto dall'app, non la vera data dell'impianto esistente
+            data_installazione: !isNuova && m.data_installazione !== libretto.date ? formatDate(m.data_installazione) : '',
+            num_circuiti: String(circuiti),
             ermeticamente_sigillata: isWaterHeater,
             fluido_frigorigeno: m.fluido_frigorigeno || 'R32',
             gwp,
             kg_presenti: m.carica_refrigerante_kg || '',
             esito_controllo_perdite: 'non_applicabile',
             note_apparecchio: m.note || '',
-          });
+          };
+          if (circuiti === 1) return [createEmptyFgasApparecchio(idx + 1, dati)];
+          // Il portale vuole una riga per circuito: i kg di ciascuno il libretto non li ha
+          return Array.from({ length: circuiti }, (_, c) =>
+            createEmptyFgasApparecchio(idx + 1, {
+              ...dati,
+              sigla: `${dati.sigla} · circuito ${c + 1}`,
+              circuito_numero: String(c + 1),
+              kg_presenti: '',
+              note_apparecchio: [`Carica totale macchina: ${dati.kg_presenti || '—'} kg`, dati.note_apparecchio].filter(Boolean).join(' · '),
+            }),
+          );
         })
       : [createEmptyFgasApparecchio(1)];
 
@@ -361,11 +418,7 @@ export function createFgasFromLibretto(libretto) {
 
   return {
     ...base,
-    tipo_intervento:
-      libretto?.tipologia_intervento === 'nuova_installazione' ||
-      libretto?.tipologia_intervento === 'sostituzione_generatore'
-        ? 'installazione'
-        : 'manutenzione_riparazione',
+    tipo_intervento: isNuova ? 'installazione' : 'manutenzione_riparazione',
     data_intervento: libretto?.date || todayIso(),
     source_libretto_id: libretto?.id || '',
     source_libretto_number: libretto?.libretto_number || '',
@@ -384,6 +437,7 @@ export function createFgasFromLibretto(libretto) {
       email: resp.email || '',
     },
     same_luogo: false,
+    destinazione_uso: String(ub.destinazione_uso || '').match(/^E\.\d/)?.[0] || '',
     luogo: {
       indirizzo: ub.indirizzo || '',
       civico: ub.civico || '',

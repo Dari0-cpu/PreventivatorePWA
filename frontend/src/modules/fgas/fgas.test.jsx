@@ -117,6 +117,9 @@ function Harness({ initial }) {
 const currentDoc = () => JSON.parse(screen.getByTestId('doc').textContent);
 const openTab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
 
+// Campi nati col file per il portale: le schede vecchie non li hanno
+const NUOVI_PORTALE = ['venduta_da_noi', 'tecnico_cf', 'operatore.profilo', 'destinazione_uso'];
+
 describe('schema e modulo', () => {
   it('nessun campo obbligatorio; percorsi e campi di riga coincidono col formato salvato', () => {
     expect(validateDoc(fgasSchema, createEmptyFgas())).toEqual([]);
@@ -125,6 +128,7 @@ describe('schema e modulo', () => {
     for (const field of fields) {
       if (field.type === 'computed') continue;
       const path = field.path || field.id;
+      if (NUOVI_PORTALE.includes(path)) continue;
       expect(getPath(saved, path), path).not.toBeUndefined();
     }
     const repeater = fields.find((f) => f.id === 'apparecchi');

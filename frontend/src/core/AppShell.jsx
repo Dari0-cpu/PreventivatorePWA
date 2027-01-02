@@ -1416,6 +1416,7 @@ export default function AppShell() {
             {activeView === 'fgas'
               ? React.createElement(LazyFgas, {
                   state: fgasState,
+                  libretti,
                   issuer,
                   onPrint: handlePrintFgas,
                   onSchedule: handleScheduleFgasAlert,
